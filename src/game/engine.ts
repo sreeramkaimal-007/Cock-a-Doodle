@@ -1,9 +1,10 @@
 import { 
-  PlayerState, LevelConfig, Camera, Particle, FloatingText, Platform, SaveData, Enemy, TreasureChest, ChickenGender, CockatriceBoss, ArmorType, SwordType, FarmerMiniBoss, EmoteId, ShieldSnatchCutscene
+  PlayerState, LevelConfig, Camera, Particle, FloatingText, Platform, SaveData, Enemy, TreasureChest, ChickenGender, CockatriceBoss, ArmorType, CombArmorType, SwordType, FarmerMiniBoss, EmoteId, ShieldSnatchCutscene
 } from './types';
 import { getLevelConfig } from './levels';
 import { audio } from './audio';
 import { getEmoteDefinition } from './emotes';
+import { getCombArmorDefinition } from './combArmor';
 
 export interface GameEngineCallbacks {
   onLevelClear: (levelId: number, coinsEarned: number) => void;
@@ -42,6 +43,7 @@ export class GameEngine {
   private canvasHeight = 540;
   public swordType: SwordType = 'none';
   public armorType: ArmorType = 'none';
+  public combArmorType: CombArmorType = 'none';
   public hasShield: boolean = false;
   public shieldSnatchCutscene: ShieldSnatchCutscene | null = null;
   private stepTimer = 0;
@@ -84,6 +86,7 @@ export class GameEngine {
       saveData.encounteredEnemies.forEach(id => this.reportedEncounters.add(id));
     }
     this.armorType = saveData.armor || 'none';
+    this.combArmorType = saveData.comb_armor || 'none';
     this.swordType = saveData.sword || 'none';
     this.hasShield = Boolean(saveData.hasShield);
 
@@ -101,7 +104,8 @@ export class GameEngine {
     const stage = this.getStageForLevel(levelId, saveData.unlockedLevel || 1);
     const gender = saveData.gender || 'rooster';
     const size = this.getSizeForStage(stage, gender);
-    const maxHP = 3 + (saveData.upgrades?.extraHearts || 0);
+    const combHeartBonus = this.combArmorType === 'phoenix_crown' ? 1 : 0;
+    const maxHP = 3 + (saveData.upgrades?.extraHearts || 0) + combHeartBonus;
 
     // Only clear equipment if playing Level 1 as an actual baby chick on a fresh run!
     // When replaying Level 1 as an evolved chicken (juvenile, teen, or adult), all gear is preserved!
@@ -791,8 +795,9 @@ export class GameEngine {
           hitY + hitH > enemy.y
         ) {
           const ironBeakBonus = this.saveData.upgrades?.ironBeak || 0;
+          const combDmgBonus = this.combArmorType === 'spiked_diadem' ? 1 : 0;
           const baseDmg = this.swordType === 'netherite' ? 10 : (this.swordType === 'coral' ? 8 : (this.swordType === 'diamond' ? 6 : (this.swordType === 'gold' ? 4 : (this.swordType === 'iron' ? 2 : 1))));
-          const dmg = baseDmg + ironBeakBonus;
+          const dmg = baseDmg + ironBeakBonus + combDmgBonus;
           this.damageEnemy(enemy, dmg);
         }
       });
@@ -809,8 +814,9 @@ export class GameEngine {
           hitY + hitH > f.y
         ) {
           const ironBeakBonus = this.saveData.upgrades?.ironBeak || 0;
+          const combDmgBonus = this.combArmorType === 'spiked_diadem' ? 1 : 0;
           const baseDmg = this.swordType === 'netherite' ? 8 : (this.swordType === 'coral' ? 7 : (this.swordType === 'diamond' ? 5 : (this.swordType === 'gold' ? 4 : (this.swordType === 'iron' ? 2 : 1))));
-          const dmg = f.mode === 'baby_encounter' ? 1 : (baseDmg + ironBeakBonus);
+          const dmg = f.mode === 'baby_encounter' ? 1 : (baseDmg + ironBeakBonus + combDmgBonus);
           this.damageFarmer(f, dmg);
         }
       }
@@ -919,8 +925,9 @@ export class GameEngine {
           hitY + hitH > falcon.y - 14
         ) {
           const ironBeakBonus = this.saveData.upgrades?.ironBeak || 0;
+          const combDmgBonus = this.combArmorType === 'spiked_diadem' ? 1 : 0;
           const baseDmg = this.swordType === 'netherite' ? 5 : this.swordType === 'coral' ? 5 : this.swordType === 'diamond' ? 4 : 2;
-          const dmg = baseDmg + ironBeakBonus;
+          const dmg = baseDmg + ironBeakBonus + combDmgBonus;
           falcon.health -= dmg;
           falcon.hurtTimer = 0.3;
           audio.playFalconScreech();
@@ -985,8 +992,9 @@ export class GameEngine {
         );
         if (dist < 94 && (shark.state === 'lunging' || shark.state === 'telegraph' || shark.state === 'submerging')) {
           const ironBeakBonus = this.saveData.upgrades?.ironBeak || 0;
+          const combDmgBonus = this.combArmorType === 'spiked_diadem' ? 1 : 0;
           const baseDmg = this.swordType === 'coral' ? 6 : this.swordType === 'netherite' ? 5 : this.swordType === 'diamond' ? 4 : 3;
-          const dmg = baseDmg + ironBeakBonus;
+          const dmg = baseDmg + ironBeakBonus + combDmgBonus;
           shark.health -= dmg;
           shark.hurtTimer = 0.35;
           audio.playEnemyDefeat();
@@ -1813,6 +1821,9 @@ export class GameEngine {
     let baseSpeed = p.stage === 'adult' ? 270 : p.stage === 'teen' ? 250 : p.stage === 'juvenile' ? 230 : 210;
     if (this.saveData.upgrades?.speedBoost) {
       baseSpeed *= (1 + this.saveData.upgrades.speedBoost * 0.15);
+    }
+    if (this.combArmorType === 'phoenix_crown') {
+      baseSpeed *= 1.1;
     }
     if (p.isBlocking) baseSpeed *= 0.55;
     if (p.isCrouching) baseSpeed *= 0.42;
@@ -5276,6 +5287,10 @@ export class GameEngine {
             this.addFloatingText('+2 LUCKY CORN!', c.x, c.y - 15, '#fde047');
           }
         }
+        if (this.combArmorType === 'sunburst_plume' && Math.random() < 0.2) {
+          earned += 1;
+          this.addFloatingText('+1 SUNBURST BONUS!', c.x, c.y - 28, '#fbbf24');
+        }
         this.coinsEarnedThisLevel += earned;
         audio.playCoin();
         this.addCoinSparkles(c.x, c.y);
@@ -5486,6 +5501,54 @@ export class GameEngine {
       });
     }
     this.callbacks.onSaveDataUpdate?.({ armor });
+    this.callbacks.onStatsUpdate(
+      this.player.health,
+      this.coinsEarnedThisLevel,
+      this.player.stage,
+      this.armorType,
+      this.swordType,
+      this.hasShield
+    );
+  }
+
+  public equipCombArmor(combArmor: CombArmorType) {
+    const prevComb = this.combArmorType;
+    this.combArmorType = combArmor;
+    this.saveData.comb_armor = combArmor;
+
+    // Update Phoenix Flame Crest max heart bonus live
+    const prevBonus = prevComb === 'phoenix_crown' ? 1 : 0;
+    const nextBonus = combArmor === 'phoenix_crown' ? 1 : 0;
+    if (nextBonus !== prevBonus) {
+      const baseMax = 3 + (this.saveData.upgrades?.extraHearts || 0);
+      this.player.maxHealth = baseMax + nextBonus;
+      if (nextBonus > prevBonus) {
+        this.player.health = Math.min(this.player.maxHealth, this.player.health + 1);
+      } else {
+        this.player.health = Math.min(this.player.maxHealth, this.player.health);
+      }
+    }
+
+    const cx = this.player.x + this.player.width / 2;
+    const cy = this.player.y + this.player.height / 2;
+    audio.playCoin();
+    const def = getCombArmorDefinition(combArmor);
+    const label = def ? `${def.name.toUpperCase()} EQUIPPED!` : 'COMB GEAR UNEQUIPPED';
+    const color = def ? def.palette.bright : '#94a3b8';
+    this.addFloatingText(`👑 ${label}`, cx, this.player.y - 22, color);
+    for (let i = 0; i < 12; i++) {
+      this.particles.push({
+        x: cx,
+        y: this.player.y,
+        vx: (Math.random() - 0.5) * 140,
+        vy: -40 - Math.random() * 90,
+        size: 3 + Math.random() * 2,
+        color,
+        life: 0.45,
+        maxLife: 0.45,
+      });
+    }
+    this.callbacks.onSaveDataUpdate?.({ comb_armor: combArmor });
     this.callbacks.onStatsUpdate(
       this.player.health,
       this.coinsEarnedThisLevel,
@@ -5860,6 +5923,11 @@ export class GameEngine {
       actualDamage = amount - 1;
     }
 
+    // Comb Armor frost damage mitigation
+    if (this.combArmorType === 'frost_tiara') {
+      actualDamage = Math.max(0.5, Math.round(actualDamage * 0.75 * 2) / 2);
+    }
+
     // Shield block damage mitigation
     if (this.player.isBlocking) {
       actualDamage = Math.max(1, Math.floor(actualDamage * 0.5));
@@ -5876,7 +5944,8 @@ export class GameEngine {
 
     this.tookDamageThisLevel = true;
     this.player.health -= actualDamage;
-    this.player.invulnerableTimer = difficulty === 'easy' ? 1.7 : (difficulty === 'hard' ? 0.9 : 1.2);
+    const combGraceBonus = this.combArmorType === 'copper_crest' ? 0.25 : 0;
+    this.player.invulnerableTimer = (difficulty === 'easy' ? 1.7 : (difficulty === 'hard' ? 0.9 : 1.2)) + combGraceBonus;
     this.player.knockbackTimer = 0.22;
     this.player.vx = dir * 200;
     this.player.vy = -260;

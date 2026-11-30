@@ -33,6 +33,15 @@
           "type": "string",
           "description": "Equipped armor type (none, iron, gold, diamond, netherite, coral)."
         },
+        "comb_armor": {
+          "type": "string",
+          "enum": ["none", "copper_crest", "spiked_diadem", "sunburst_plume", "frost_tiara", "phoenix_crown"],
+          "description": "Equipped special comb equipment item for the chicken's comb."
+        },
+        "unlockedCombArmors": {
+          "type": "array",
+          "description": "List of unlocked special comb armor item IDs (max 10)."
+        },
         "sword": {
           "type": "string",
           "description": "Equipped sword type (none, iron, gold, diamond, coral, netherite)."

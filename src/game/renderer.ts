@@ -1,11 +1,12 @@
 import { 
   PlayerState, Platform, Coin, TreasureChest, BrushPickup, Checkpoint,
   VolcanoHazard, BoulderHazard, ThundercloudHazard, Enemy, Particle, FloatingText, Camera, LevelConfig,
-  ChickenGender, ArmorType, SwordType, GrowthStage, CockatriceBoss, BossFireProjectile, SilkieSamFriend, FarmerMiniBoss,
+  ChickenGender, ArmorType, CombArmorType, SwordType, GrowthStage, CockatriceBoss, BossFireProjectile, SilkieSamFriend, FarmerMiniBoss,
   DesertFalcon, DesertBonePile, SandCatWildlife, DesertCactus, ShieldSnatchCutscene,
   AxeStump, ChoppableTree, WoodLogPickup, CoastalRaft, SeaRock, SeaShark, CoastalSeagull, SeaFish, SeaFishSpecies
 } from './types';
 import { getSkinPalette } from './skins';
+import { getCombArmorDefinition } from './combArmor';
 import { audio } from './audio';
 
 export class GameRenderer {
@@ -10698,7 +10699,7 @@ export class GameRenderer {
     time: number,
     equippedArmor?: ArmorType,
     equippedSword?: SwordType,
-    extraOptions?: { hasCrown?: boolean; skin?: string }
+    extraOptions?: { hasCrown?: boolean; skin?: string; combArmor?: CombArmorType }
   ) {
     const sx = player.x - camera.x;
     const sy = player.y - camera.y;
@@ -10829,6 +10830,7 @@ export class GameRenderer {
         walkAnimTimer: player.walkAnimTimer,
         invulnerable: player.invulnerableTimer > 0,
         skin: extraOptions?.skin,
+        combArmor: extraOptions?.combArmor,
         fireResistActive: Boolean(player.fireResistTimer && player.fireResistTimer > 0),
       }
     );
@@ -11175,6 +11177,7 @@ export class GameRenderer {
       walkAnimTimer?: number;
       invulnerable?: boolean;
       skin?: string;
+      combArmor?: CombArmorType;
       fireResistActive?: boolean;
     }
   ) {
@@ -11219,6 +11222,7 @@ export class GameRenderer {
       walkAnimTimer?: number;
       invulnerable?: boolean;
       skin?: string;
+      combArmor?: CombArmorType;
       fireResistActive?: boolean;
     }
   ) {
@@ -11411,7 +11415,7 @@ export class GameRenderer {
         ctx.fillRect(10, -0.5 + walkBounce, 1, 1);
 
         // 6. Visible Pixel Armor on Baby Rooster
-        this.drawPixelArmor(ctx, 'rooster', 'baby', armor, walkBounce, halfW, halfH, opts.skin, time);
+        this.drawPixelArmor(ctx, 'rooster', 'baby', armor, walkBounce, halfW, halfH, opts.skin, time, Boolean(opts.combArmor && opts.combArmor !== 'none'));
 
         // 7. Jointed orange legs & 3-toed chick feet
         const footY = isJumping ? halfH - 4 : halfH - 1.5;
@@ -11522,7 +11526,7 @@ export class GameRenderer {
         ctx.fillRect(9, 1.5 + walkBounce, 3.5, 1.5);
 
         // 4. Visible Pixel Armor on Hen Baby Chick
-        this.drawPixelArmor(ctx, 'hen', 'baby', armor, walkBounce, halfW, halfH, opts.skin, time);
+        this.drawPixelArmor(ctx, 'hen', 'baby', armor, walkBounce, halfW, halfH, opts.skin, time, Boolean(opts.combArmor && opts.combArmor !== 'none'));
 
         // 5. Cute Peach-Orange Feet
         const footY = isJumping ? halfH - 4 : halfH - 1.5;
@@ -11664,7 +11668,7 @@ export class GameRenderer {
         ctx.fillRect(11, -1 + walkBounce, 1.2, 1); // nares
 
         // 8. Visible Pixel Armor on Juvenile Rooster
-        this.drawPixelArmor(ctx, 'rooster', 'juvenile', armor, walkBounce, halfW, halfH, opts.skin, time);
+        this.drawPixelArmor(ctx, 'rooster', 'juvenile', armor, walkBounce, halfW, halfH, opts.skin, time, Boolean(opts.combArmor && opts.combArmor !== 'none'));
 
         // 9. Dynamic Wing with flight quill layering
         let wingAngle = -0.15;
@@ -11801,7 +11805,7 @@ export class GameRenderer {
         ctx.fillRect(10, 1 + walkBounce, 4, 1.5);
 
         // 7. Visible Pixel Armor on Juvenile Hen
-        this.drawPixelArmor(ctx, 'hen', 'juvenile', armor, walkBounce, halfW, halfH, opts.skin, time);
+        this.drawPixelArmor(ctx, 'hen', 'juvenile', armor, walkBounce, halfW, halfH, opts.skin, time, Boolean(opts.combArmor && opts.combArmor !== 'none'));
 
         // 8. Rounded Wing with warm cinnamon coverts
         let wingAngle = -0.1;
@@ -11949,7 +11953,7 @@ export class GameRenderer {
         ctx.fillRect(12, -1 + walkBounce, 1.5, 1);
 
         // 8. Visible Pixel Armor on Teen Rooster
-        this.drawPixelArmor(ctx, 'rooster', 'teen', armor, walkBounce, halfW, halfH, opts.skin, time);
+        this.drawPixelArmor(ctx, 'rooster', 'teen', armor, walkBounce, halfW, halfH, opts.skin, time, Boolean(opts.combArmor && opts.combArmor !== 'none'));
 
         // 9. Powerful Scaled Legs with Sharp Calcified Fighting Spurs!
         const footY = isJumping ? halfH - 4 : halfH - 1.5;
@@ -12070,7 +12074,7 @@ export class GameRenderer {
         ctx.fillRect(11, 1.5 + walkBounce, 5, 2);
 
         // 6. Visible Pixel Armor on Teen Hen
-        this.drawPixelArmor(ctx, 'hen', 'teen', armor, walkBounce, halfW, halfH, opts.skin, time);
+        this.drawPixelArmor(ctx, 'hen', 'teen', armor, walkBounce, halfW, halfH, opts.skin, time, Boolean(opts.combArmor && opts.combArmor !== 'none'));
 
         // 7. Clean, agile legs (no spurs)
         const footY = isJumping ? halfH - 4 : halfH - 1.5;
@@ -12233,7 +12237,7 @@ export class GameRenderer {
         ctx.fillRect(15, -1.5 + walkBounce, 1.8, 1.2);
 
         // 7. Visible Pixel Armor on Adult Rooster
-        this.drawPixelArmor(ctx, 'rooster', 'adult', armor, walkBounce, halfW, halfH, opts.skin, time);
+        this.drawPixelArmor(ctx, 'rooster', 'adult', armor, walkBounce, halfW, halfH, opts.skin, time, Boolean(opts.combArmor && opts.combArmor !== 'none'));
 
         // 8. Dinosaurian Scaled Legs with Horizontal Tarsal Scales & Fighting Spurs!
         const footY = isJumping ? halfH - 4 : halfH - 1.5;
@@ -12380,7 +12384,7 @@ export class GameRenderer {
         ctx.fillRect(13.5, 1 + walkBounce, 5.5, 2);
 
         // 6. Visible Pixel Armor on Adult Hen
-        this.drawPixelArmor(ctx, 'hen', 'adult', armor, walkBounce, halfW, halfH, opts.skin, time);
+        this.drawPixelArmor(ctx, 'hen', 'adult', armor, walkBounce, halfW, halfH, opts.skin, time, Boolean(opts.combArmor && opts.combArmor !== 'none'));
 
         // 7. Sturdy scaled avian feet (no spurs, true to biology!)
         const footY = isJumping ? halfH - 4 : halfH - 1.5;
@@ -12400,6 +12404,11 @@ export class GameRenderer {
           this.drawSword(ctx, walkBounce, isAttacking, sword, true);
         }
       }
+    }
+
+    // Draw dedicated Comb Armor equipment directly on the chicken's comb
+    if (opts.combArmor && opts.combArmor !== 'none') {
+      this.drawCombArmor(ctx, gender, stage, opts.combArmor, walkBounce, halfW, halfH, time);
     }
 
     // Draw Shield when blocking
@@ -13009,7 +13018,8 @@ export class GameRenderer {
     halfW: number,
     halfH: number,
     skin?: string,
-    time: number = 0
+    time: number = 0,
+    skipCombHelmet: boolean = false
   ) {
     if (!armor || armor === 'none') return;
     const isNetherite = armor === 'netherite';
@@ -13190,31 +13200,33 @@ export class GameRenderer {
         ctx.fill();
       }
 
-      // A. Baby Comb Helmet / Crown Diadem (aligned directly over baby crest/tuft)
-      const hW = Math.max(8, Math.floor((9 * babyScale) / 2) * 2);
-      const babyHelmCenterX = isRooster ? 0 : -0.5;
-      const hX = Math.round(babyHelmCenterX - hW / 2);
-      const hY = Math.round(-halfH - 3.5 + walkBounce);
-      const midX = Math.round(babyHelmCenterX - 1);
+      // A. Baby Comb Helmet / Crown Diadem (aligned directly over baby crest/tuft; skipped if custom comb_armor equipped)
+      if (!skipCombHelmet) {
+        const hW = Math.max(8, Math.floor((9 * babyScale) / 2) * 2);
+        const babyHelmCenterX = isRooster ? 0 : -0.5;
+        const hX = Math.round(babyHelmCenterX - hW / 2);
+        const hY = Math.round(-halfH - 3.5 + walkBounce);
+        const midX = Math.round(babyHelmCenterX - 1);
 
-      ctx.fillStyle = pal.dark;
-      ctx.fillRect(hX - 1, hY - 1, hW + 2, 5);
-      ctx.fillStyle = pal.base;
-      ctx.fillRect(hX, hY, hW, 3);
-      ctx.fillStyle = pal.bright;
-      ctx.fillRect(hX + 1, hY, hW - 2, 1);
-      // 3 Straight, symmetrical upright crest tips
-      ctx.fillStyle = pal.dark;
-      ctx.fillRect(hX + 1, hY - 3, 2, 3);
-      ctx.fillRect(midX, hY - 4, 2, 4);
-      ctx.fillRect(hX + hW - 3, hY - 3, 2, 3);
-      ctx.fillStyle = accentTrim;
-      ctx.fillRect(hX + 1, hY - 2, 2, 2);
-      ctx.fillRect(midX, hY - 3, 2, 3);
-      ctx.fillRect(hX + hW - 3, hY - 2, 2, 2);
-      // Center baby rune gem
-      ctx.fillStyle = gemAccent;
-      ctx.fillRect(midX, hY + 1, 2, 2);
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(hX - 1, hY - 1, hW + 2, 5);
+        ctx.fillStyle = pal.base;
+        ctx.fillRect(hX, hY, hW, 3);
+        ctx.fillStyle = pal.bright;
+        ctx.fillRect(hX + 1, hY, hW - 2, 1);
+        // 3 Straight, symmetrical upright crest tips
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(hX + 1, hY - 3, 2, 3);
+        ctx.fillRect(midX, hY - 4, 2, 4);
+        ctx.fillRect(hX + hW - 3, hY - 3, 2, 3);
+        ctx.fillStyle = accentTrim;
+        ctx.fillRect(hX + 1, hY - 2, 2, 2);
+        ctx.fillRect(midX, hY - 3, 2, 3);
+        ctx.fillRect(hX + hW - 3, hY - 2, 2, 2);
+        // Center baby rune gem
+        ctx.fillStyle = gemAccent;
+        ctx.fillRect(midX, hY + 1, 2, 2);
+      }
 
       // B. Straight Centered Baby Breastplate (Cuirass)
       ctx.fillStyle = pal.dark;
@@ -13292,78 +13304,80 @@ export class GameRenderer {
     const hx = Math.round(helmCenterX - helmW / 2);
     const hy = Math.round(-halfH - helmYOffset + walkBounce);
 
-    // Straight level browplate band
-    ctx.fillStyle = pal.dark;
-    ctx.fillRect(hx - 1, hy - 1, helmW + 2, 6);
-    ctx.fillStyle = pal.base;
-    ctx.fillRect(hx, hy, helmW, 4);
-    ctx.fillStyle = pal.bright;
-    ctx.fillRect(hx, hy, helmW, 1.5);
-    ctx.fillStyle = pal.shadow;
-    ctx.fillRect(hx, hy + 3, helmW, 1);
-    // Symmetrical corner brow rivets
-    ctx.fillStyle = pal.shine;
-    ctx.fillRect(hx + 1, hy + 1.5, 1.5, 1.5);
-    ctx.fillRect(hx + helmW - 2.5, hy + 1.5, 1.5, 1.5);
-
-    // Straight, Upright, Symmetrical Pixel Comb Crest Fins (tallest peak dead-center on comb)
-    const finSpecs = isJuvenile
-      ? [
-          { dx: -4, w: 2, h: 4 },
-          { dx: -1, w: 2, h: 6 },
-          { dx: 2, w: 2, h: 4 },
-        ]
-      : isTeen
-      ? (isRooster
-        ? [
-            { dx: -6, w: 2, h: 4 },
-            { dx: -2.5, w: 2, h: 6 },
-            { dx: 0.5, w: 2, h: 8 },
-            { dx: 4, w: 2, h: 5 },
-          ]
-        : [
-            { dx: -5, w: 2, h: 4 },
-            { dx: -1.5, w: 3, h: 6 },
-            { dx: 3, w: 2, h: 4 },
-          ])
-      : (isRooster
-        ? [
-            { dx: -7, w: 2, h: 5 },
-            { dx: -4, w: 2, h: 8 },
-            { dx: -1, w: 2, h: 10 },
-            { dx: 2, w: 2, h: 8 },
-            { dx: 5, w: 2, h: 5 },
-          ]
-        : [
-            { dx: -6, w: 2, h: 4 },
-            { dx: -3.5, w: 2, h: 6 },
-            { dx: -1, w: 2, h: 7 },
-            { dx: 1.5, w: 2, h: 6 },
-            { dx: 4, w: 2, h: 4 },
-          ]);
-
-    for (const fin of finSpecs) {
-      const fx = Math.round(helmCenterX + fin.dx);
-      const fy = hy - fin.h;
+    if (!skipCombHelmet) {
+      // Straight level browplate band
       ctx.fillStyle = pal.dark;
-      ctx.fillRect(fx - 1, fy - 1, fin.w + 2, fin.h + 1);
+      ctx.fillRect(hx - 1, hy - 1, helmW + 2, 6);
       ctx.fillStyle = pal.base;
-      ctx.fillRect(fx, fy, fin.w, fin.h);
-      ctx.fillStyle = accentTrim;
-      ctx.fillRect(fx, fy, fin.w, Math.max(2, fin.h - 2));
+      ctx.fillRect(hx, hy, helmW, 4);
+      ctx.fillStyle = pal.bright;
+      ctx.fillRect(hx, hy, helmW, 1.5);
+      ctx.fillStyle = pal.shadow;
+      ctx.fillRect(hx, hy + 3, helmW, 1);
+      // Symmetrical corner brow rivets
       ctx.fillStyle = pal.shine;
-      ctx.fillRect(fx, fy, fin.w, 1.5);
-    }
+      ctx.fillRect(hx + 1, hy + 1.5, 1.5, 1.5);
+      ctx.fillRect(hx + helmW - 2.5, hy + 1.5, 1.5, 1.5);
 
-    // Centered Forehead Inlaid Rune Gem
-    const gemW = isJuvenile ? 2 : (isTeen ? 3 : 4);
-    const gemX = Math.round(helmCenterX - gemW / 2);
-    ctx.fillStyle = pal.dark;
-    ctx.fillRect(gemX - 1, hy - 0.5, gemW + 2, gemW + 1);
-    ctx.fillStyle = gemAccent;
-    ctx.fillRect(gemX, hy + 0.5, gemW, Math.max(2, gemW - 1));
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(gemX, hy + 0.5, 1, 1);
+      // Straight, Upright, Symmetrical Pixel Comb Crest Fins (tallest peak dead-center on comb)
+      const finSpecs = isJuvenile
+        ? [
+            { dx: -4, w: 2, h: 4 },
+            { dx: -1, w: 2, h: 6 },
+            { dx: 2, w: 2, h: 4 },
+          ]
+        : isTeen
+        ? (isRooster
+          ? [
+              { dx: -6, w: 2, h: 4 },
+              { dx: -2.5, w: 2, h: 6 },
+              { dx: 0.5, w: 2, h: 8 },
+              { dx: 4, w: 2, h: 5 },
+            ]
+          : [
+              { dx: -5, w: 2, h: 4 },
+              { dx: -1.5, w: 3, h: 6 },
+              { dx: 3, w: 2, h: 4 },
+            ])
+        : (isRooster
+          ? [
+              { dx: -7, w: 2, h: 5 },
+              { dx: -4, w: 2, h: 8 },
+              { dx: -1, w: 2, h: 10 },
+              { dx: 2, w: 2, h: 8 },
+              { dx: 5, w: 2, h: 5 },
+            ]
+          : [
+              { dx: -6, w: 2, h: 4 },
+              { dx: -3.5, w: 2, h: 6 },
+              { dx: -1, w: 2, h: 7 },
+              { dx: 1.5, w: 2, h: 6 },
+              { dx: 4, w: 2, h: 4 },
+            ]);
+
+      for (const fin of finSpecs) {
+        const fx = Math.round(helmCenterX + fin.dx);
+        const fy = hy - fin.h;
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(fx - 1, fy - 1, fin.w + 2, fin.h + 1);
+        ctx.fillStyle = pal.base;
+        ctx.fillRect(fx, fy, fin.w, fin.h);
+        ctx.fillStyle = accentTrim;
+        ctx.fillRect(fx, fy, fin.w, Math.max(2, fin.h - 2));
+        ctx.fillStyle = pal.shine;
+        ctx.fillRect(fx, fy, fin.w, 1.5);
+      }
+
+      // Centered Forehead Inlaid Rune Gem
+      const gemW = isJuvenile ? 2 : (isTeen ? 3 : 4);
+      const gemX = Math.round(helmCenterX - gemW / 2);
+      ctx.fillStyle = pal.dark;
+      ctx.fillRect(gemX - 1, hy - 0.5, gemW + 2, gemW + 1);
+      ctx.fillStyle = gemAccent;
+      ctx.fillRect(gemX, hy + 0.5, gemW, Math.max(2, gemW - 1));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(gemX, hy + 0.5, 1, 1);
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // 2. STRAIGHT, TAILORED CHEST PLATE / CUIRASS (Centered squarely on chest)
@@ -13477,9 +13491,11 @@ export class GameRenderer {
       ctx.fillStyle = '#fef9c3';
       ctx.fillRect(cuirassX + 2, cuirassY + 2, 1.5, 1.5);
       ctx.fillRect(cuirassX + cuirassW - 3.5, cuirassY + 2, 1.5, 1.5);
-      ctx.fillStyle = '#5eead4';
-      ctx.fillRect(hx + 1, hy - 3, 2, 2);
-      ctx.fillRect(hx + helmW - 3, hy - 3, 2, 2);
+      if (!skipCombHelmet) {
+        ctx.fillStyle = '#5eead4';
+        ctx.fillRect(hx + 1, hy - 3, 2, 2);
+        ctx.fillRect(hx + helmW - 3, hy - 3, 2, 2);
+      }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -13536,6 +13552,194 @@ export class GameRenderer {
       ctx.fillRect(tx + 1, ty + 1, tW - 2, 1.5);
       ctx.fillStyle = pal.shine;
       ctx.fillRect(tx + 1, ty + tH - 2, 2, 1.5);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Renders dedicated 'comb_armor' equipment items directly over the chicken's comb
+   * across Baby, Juvenile, Teen, and Adult stages for both Roosters and Hens.
+   */
+  public drawCombArmor(
+    ctx: CanvasRenderingContext2D,
+    gender: ChickenGender,
+    stage: GrowthStage,
+    combArmor: CombArmorType,
+    walkBounce: number,
+    halfW: number,
+    halfH: number,
+    time: number = 0
+  ) {
+    const def = getCombArmorDefinition(combArmor);
+    if (!def) return;
+    const pal = def.palette;
+    const isRooster = gender !== 'hen';
+    const isBaby = stage === 'baby' || stage === 'egg';
+    const isJuvenile = stage === 'juvenile';
+    const isTeen = stage === 'teen';
+
+    const babyScale = Math.min(halfW / 12, halfH / 12);
+    const helmW = isBaby
+      ? Math.max(8, Math.floor((9 * babyScale) / 2) * 2)
+      : isJuvenile
+      ? 12
+      : isTeen
+      ? (isRooster ? 16 : 14)
+      : (isRooster ? 18 : 16);
+
+    const helmCenterX = isBaby
+      ? (isRooster ? 0 : -0.5)
+      : isJuvenile
+      ? (isRooster ? 1.5 : 4.5)
+      : isTeen
+      ? (isRooster ? 6 : 5)
+      : (isRooster ? 5.5 : 6);
+
+    const helmYOffset = isBaby
+      ? 3.5
+      : isJuvenile
+      ? (isRooster ? 5 : 4.5)
+      : isTeen
+      ? (isRooster ? 6 : 5)
+      : (isRooster ? 6.5 : 6);
+
+    const hx = Math.round(helmCenterX - helmW / 2);
+    const hy = Math.round(-halfH - helmYOffset + walkBounce);
+    const bandH = isBaby ? 3 : 4;
+
+    ctx.save();
+
+    // Subtle magical comb aura for higher-tier comb gear
+    if (combArmor === 'frost_tiara' || combArmor === 'phoenix_crown' || combArmor === 'sunburst_plume') {
+      ctx.fillStyle = pal.glow;
+      ctx.beginPath();
+      ctx.ellipse(helmCenterX, hy - 2, helmW * 0.72, isBaby ? 5 : 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Base comb-guard band
+    ctx.fillStyle = pal.dark;
+    ctx.fillRect(hx - 1, hy - 1, helmW + 2, bandH + 2);
+    ctx.fillStyle = pal.base;
+    ctx.fillRect(hx, hy, helmW, bandH);
+    ctx.fillStyle = pal.bright;
+    ctx.fillRect(hx, hy, helmW, 1.5);
+    ctx.fillStyle = pal.shadow;
+    ctx.fillRect(hx, hy + bandH - 1, helmW, 1);
+
+    // Distinct silhouette per special comb item
+    if (combArmor === 'copper_crest') {
+      // Riveted hammered bronze comb hood
+      const domeW = Math.max(6, helmW - 2);
+      const domeH = isBaby ? 3 : (isJuvenile ? 5 : (isTeen ? 6 : 7));
+      const dx = Math.round(helmCenterX - domeW / 2);
+      ctx.fillStyle = pal.dark;
+      ctx.fillRect(dx - 1, hy - domeH - 1, domeW + 2, domeH + 1);
+      ctx.fillStyle = pal.base;
+      ctx.fillRect(dx, hy - domeH, domeW, domeH);
+      ctx.fillStyle = pal.bright;
+      ctx.fillRect(dx + 1, hy - domeH, domeW - 2, 2);
+      ctx.fillStyle = pal.shine;
+      ctx.fillRect(dx + 2, hy - domeH, Math.max(2, domeW - 5), 1);
+      // Corner rivets & emerald stud
+      ctx.fillStyle = pal.shine;
+      ctx.fillRect(hx + 1, hy + 1, 1.5, 1.5);
+      ctx.fillRect(hx + helmW - 2.5, hy + 1, 1.5, 1.5);
+      ctx.fillStyle = pal.gem;
+      ctx.fillRect(Math.round(helmCenterX - 1), hy + 0.5, 2, 2);
+    } else if (combArmor === 'spiked_diadem') {
+      // Sharp steel battle spikes along the comb ridge
+      const spikeCount = isBaby ? 3 : (isJuvenile ? 3 : 4);
+      const span = helmW - 2;
+      for (let i = 0; i < spikeCount; i++) {
+        const t = spikeCount === 1 ? 0.5 : i / (spikeCount - 1);
+        const sx = Math.round(hx + 1 + t * (span - 2));
+        const isFront = i === spikeCount - 1;
+        const sh = (isBaby ? 4 : isJuvenile ? 6 : isTeen ? 7 : 9) + (isFront ? 1 : 0);
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(sx - 1, hy - sh - 1, 4, sh + 1);
+        ctx.fillStyle = pal.bright;
+        ctx.fillRect(sx, hy - sh, 2, sh);
+        ctx.fillStyle = pal.shine;
+        ctx.fillRect(sx, hy - sh, 1, Math.max(2, sh - 2));
+      }
+      // Crimson war stripe & center ruby
+      ctx.fillStyle = pal.trim;
+      ctx.fillRect(hx + 1, hy + 1, helmW - 2, 1.5);
+      ctx.fillStyle = pal.gem;
+      ctx.fillRect(Math.round(helmCenterX - 1), hy + 0.5, 2.5, 2.5);
+    } else if (combArmor === 'sunburst_plume') {
+      // Radiant golden sunburst crest rays
+      const rayCount = isBaby ? 3 : 5;
+      const mid = (rayCount - 1) / 2;
+      for (let i = 0; i < rayCount; i++) {
+        const offset = i - mid;
+        const rx = Math.round(helmCenterX + offset * (isBaby ? 2.5 : 3) - 1);
+        const rh = Math.round((isBaby ? 5 : isJuvenile ? 7 : isTeen ? 8 : 10) - Math.abs(offset) * 1.6);
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(rx - 1, hy - rh - 1, 4, rh + 1);
+        ctx.fillStyle = pal.bright;
+        ctx.fillRect(rx, hy - rh, 2, rh);
+        ctx.fillStyle = pal.shine;
+        ctx.fillRect(rx, hy - rh, 2, 2);
+      }
+      // Center sun ruby
+      ctx.fillStyle = pal.dark;
+      ctx.fillRect(Math.round(helmCenterX - 2), hy - 0.5, 4, 4);
+      ctx.fillStyle = pal.gem;
+      ctx.fillRect(Math.round(helmCenterX - 1), hy + 0.5, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(helmCenterX - 1), hy + 0.5, 1, 1);
+    } else if (combArmor === 'frost_tiara') {
+      // Faceted crystalline ice tiara with gentle glint
+      const shimmer = Math.sin(time * 5) > 0.25;
+      const spires = isBaby
+        ? [{ dx: -3, h: 4 }, { dx: -1, h: 6 }, { dx: 1, h: 4 }]
+        : isJuvenile
+        ? [{ dx: -4, h: 5 }, { dx: -1, h: 8 }, { dx: 2, h: 5 }]
+        : [{ dx: -6, h: 5 }, { dx: -3.5, h: 7 }, { dx: -1, h: 10 }, { dx: 1.5, h: 7 }, { dx: 4, h: 5 }];
+      for (const sp of spires) {
+        const sx = Math.round(helmCenterX + sp.dx);
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(sx - 1, hy - sp.h - 1, 4, sp.h + 1);
+        ctx.fillStyle = pal.bright;
+        ctx.fillRect(sx, hy - sp.h, 2, sp.h);
+        ctx.fillStyle = pal.trim;
+        ctx.fillRect(sx, hy - sp.h, 2, Math.max(2, Math.floor(sp.h * 0.55)));
+        ctx.fillStyle = shimmer ? '#ffffff' : pal.shine;
+        ctx.fillRect(sx, hy - sp.h, 1, 2);
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(helmCenterX - 1), hy + 0.5, 2, 2);
+    } else if (combArmor === 'phoenix_crown') {
+      // Living ember flame plumes dancing along the royal comb crown
+      const flicker = Math.sin(time * 12) * 1.4;
+      const flames = isBaby
+        ? [{ dx: -3, h: 5 }, { dx: -1, h: 7 }, { dx: 1, h: 5 }]
+        : [{ dx: -6, h: 5 }, { dx: -3.5, h: 8 }, { dx: -1, h: 11 }, { dx: 1.5, h: 8 }, { dx: 4, h: 5 }];
+      for (let i = 0; i < flames.length; i++) {
+        const fl = flames[i];
+        const fx = Math.round(helmCenterX + fl.dx);
+        const fh = Math.max(3, Math.round(fl.h + (i % 2 === 0 ? flicker : -flicker * 0.7)));
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(fx - 1, hy - fh - 1, 4, fh + 1);
+        ctx.fillStyle = pal.base;
+        ctx.fillRect(fx, hy - fh, 2, fh);
+        ctx.fillStyle = pal.bright;
+        ctx.fillRect(fx, hy - fh, 2, Math.max(2, fh - 2));
+        ctx.fillStyle = pal.shine;
+        ctx.fillRect(fx, hy - fh, 2, 2);
+      }
+      // Golden royal diadem trim & fiery heart gem
+      ctx.fillStyle = pal.trim;
+      ctx.fillRect(hx + 1, hy + 1, helmW - 2, 1.5);
+      ctx.fillStyle = pal.dark;
+      ctx.fillRect(Math.round(helmCenterX - 2), hy - 0.5, 4, 4);
+      ctx.fillStyle = pal.gem;
+      ctx.fillRect(Math.round(helmCenterX - 1), hy + 0.5, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(helmCenterX - 1), hy + 0.5, 1, 1);
     }
 
     ctx.restore();

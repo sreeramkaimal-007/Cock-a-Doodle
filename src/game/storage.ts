@@ -1,6 +1,7 @@
-import { SaveData, ArmorType, SwordType, ChickenGender } from './types';
+import { SaveData, ArmorType, CombArmorType, SwordType, ChickenGender } from './types';
 import { CHICKEN_SKINS } from './skins';
 import { normalizeDailyChallengesSave } from './dailyChallenges';
+import { isValidCombArmor, UNLOCKABLE_COMB_ARMORS } from './combArmor';
 
 const SAVE_KEY = 'chick_jumpers_save_v1';
 
@@ -8,6 +9,7 @@ const DEFAULT_SAVE: SaveData = {
   unlockedLevel: 1,
   totalCoins: 0,
   armor: 'none',
+  comb_armor: 'none',
   sword: 'none',
   gender: 'rooster',
   hasSeenIntro: false,
@@ -34,6 +36,7 @@ const DEFAULT_SAVE: SaveData = {
   hasBrush: false,
   hasAxe: false,
   unlockedArmors: [],
+  unlockedCombArmors: ['copper_crest'],
   unlockedSwords: [],
 };
 
@@ -62,10 +65,26 @@ export function loadSaveData(): SaveData {
       parsedUnlockedSwords.push(parsedSword);
     }
 
+    const parsedCombArmor: CombArmorType = isValidCombArmor(parsed.comb_armor) ? parsed.comb_armor : 'none';
+    const parsedUnlockedCombArmors: CombArmorType[] = Array.isArray(parsed.unlockedCombArmors)
+      ? Array.from(
+          new Set([
+            'copper_crest',
+            ...parsed.unlockedCombArmors.filter(
+              (c: unknown) => typeof c === 'string' && UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>)
+            ),
+          ])
+        ) as CombArmorType[]
+      : ['copper_crest'];
+    if (parsedCombArmor !== 'none' && !parsedUnlockedCombArmors.includes(parsedCombArmor)) {
+      parsedUnlockedCombArmors.push(parsedCombArmor);
+    }
+
     return {
       unlockedLevel: effectiveUnlocked,
       totalCoins: typeof parsed.totalCoins === 'number' ? parsed.totalCoins : 0,
       armor: (['none', 'iron', 'gold', 'diamond', 'netherite', 'coral'].includes(parsed.armor) ? parsed.armor : 'none') as ArmorType,
+      comb_armor: parsedCombArmor,
       sword: parsedSword,
       preBossSword: (['none', 'iron', 'gold', 'diamond', 'coral'].includes(parsed.preBossSword) ? parsed.preBossSword : (parsedSword !== 'netherite' ? parsedSword : 'diamond')) as SwordType,
       gender: (parsed.gender === 'hen' ? 'hen' : 'rooster') as ChickenGender,
@@ -110,6 +129,7 @@ export function loadSaveData(): SaveData {
       unlockedArmors: Array.isArray(parsed.unlockedArmors)
         ? Array.from(new Set(parsed.unlockedArmors.filter((a: unknown) => typeof a === 'string' && ['iron', 'gold', 'diamond', 'netherite', 'coral'].includes(a)))) as ArmorType[]
         : (['iron', 'gold', 'diamond', 'netherite', 'coral'].includes(parsed.armor) ? [parsed.armor as ArmorType] : []),
+      unlockedCombArmors: parsedUnlockedCombArmors,
       unlockedSwords: parsedUnlockedSwords,
       upgrades: parsed.upgrades && typeof parsed.upgrades === 'object' ? parsed.upgrades : {
         extraHearts: 0,

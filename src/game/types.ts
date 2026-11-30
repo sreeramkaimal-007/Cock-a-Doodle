@@ -24,6 +24,7 @@ export type GameScreen =
   | 'BESTIARY';
 
 export type ArmorType = 'none' | 'iron' | 'gold' | 'diamond' | 'netherite' | 'coral';
+export type CombArmorType = 'none' | 'copper_crest' | 'spiked_diadem' | 'sunburst_plume' | 'frost_tiara' | 'phoenix_crown';
 export type SwordType = 'none' | 'iron' | 'gold' | 'diamond' | 'coral' | 'netherite';
 
 export interface PlayerStats {
@@ -31,6 +32,7 @@ export interface PlayerStats {
   speed: number;
   jumpForce: number;
   armor: ArmorType;
+  comb_armor: CombArmorType;
   sword: SwordType;
 }
 
@@ -739,6 +741,7 @@ export interface SaveData {
   unlockedLevel: number;
   totalCoins: number;
   armor: ArmorType;
+  comb_armor: CombArmorType;
   sword: SwordType;
   preBossSword?: SwordType;
   gender: ChickenGender;
@@ -779,5 +782,6 @@ export interface SaveData {
   hasBrush?: boolean;
   hasAxe?: boolean;
   unlockedArmors?: ArmorType[];
+  unlockedCombArmors?: CombArmorType[];
   unlockedSwords?: SwordType[];
 }

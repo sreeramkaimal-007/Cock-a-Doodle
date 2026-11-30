@@ -37,8 +37,8 @@ service cloud.firestore {
       return data.keys().hasAll(['userId', 'email'])
         && data.keys().hasOnly([
           'userId', 'email', 'displayName', 'unlockedLevel', 'totalCoins',
-          'gender', 'armor', 'sword', 'selectedSkin', 'unlockedSkins',
-          'unlockedBadges', 'unlockedArmors', 'unlockedSwords', 'upgrades',
+          'gender', 'armor', 'comb_armor', 'sword', 'selectedSkin', 'unlockedSkins',
+          'unlockedBadges', 'unlockedArmors', 'unlockedCombArmors', 'unlockedSwords', 'upgrades',
           'hasShield', 'hasAxe', 'hasBrush', 'hasCompletedGame',
           'shopClosedUntil', 'createdAt', 'updatedAt'
         ])
@@ -49,9 +49,11 @@ service cloud.firestore {
         && (!('totalCoins' in data) || (data.totalCoins is number && data.totalCoins >= 0))
         && (!('gender' in data) || (data.gender is string && (data.gender == 'rooster' || data.gender == 'hen')))
         && (!('armor' in data) || (data.armor is string && (data.armor == 'none' || data.armor == 'iron' || data.armor == 'gold' || data.armor == 'diamond' || data.armor == 'netherite' || data.armor == 'coral')))
+        && (!('comb_armor' in data) || (data.comb_armor is string && (data.comb_armor == 'none' || data.comb_armor == 'copper_crest' || data.comb_armor == 'spiked_diadem' || data.comb_armor == 'sunburst_plume' || data.comb_armor == 'frost_tiara' || data.comb_armor == 'phoenix_crown')))
         && (!('sword' in data) || (data.sword is string && (data.sword == 'none' || data.sword == 'iron' || data.sword == 'gold' || data.sword == 'diamond' || data.sword == 'coral' || data.sword == 'netherite')))
         && (!('selectedSkin' in data) || (data.selectedSkin is string && data.selectedSkin.size() <= 64))
         && (!('unlockedArmors' in data) || (data.unlockedArmors is list && data.unlockedArmors.size() <= 10))
+        && (!('unlockedCombArmors' in data) || (data.unlockedCombArmors is list && data.unlockedCombArmors.size() <= 10 && data.unlockedCombArmors.hasOnly(['copper_crest', 'spiked_diadem', 'sunburst_plume', 'frost_tiara', 'phoenix_crown'])))
         && (!('unlockedSwords' in data) || (data.unlockedSwords is list && data.unlockedSwords.size() <= 10))
         && (!('hasShield' in data) || data.hasShield is bool)
         && (!('hasAxe' in data) || data.hasAxe is bool)
@@ -98,8 +100,8 @@ service cloud.firestore {
         && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'displayName', 'unlockedLevel', 'totalCoins', 'gender',
-          'armor', 'sword', 'selectedSkin', 'unlockedSkins',
-          'unlockedBadges', 'unlockedArmors', 'unlockedSwords', 'upgrades',
+          'armor', 'comb_armor', 'sword', 'selectedSkin', 'unlockedSkins',
+          'unlockedBadges', 'unlockedArmors', 'unlockedCombArmors', 'unlockedSwords', 'upgrades',
           'hasShield', 'hasAxe', 'hasBrush', 'hasCompletedGame',
           'shopClosedUntil', 'updatedAt'
         ]);
