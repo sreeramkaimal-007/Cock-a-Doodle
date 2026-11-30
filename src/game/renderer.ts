@@ -13190,10 +13190,12 @@ export class GameRenderer {
         ctx.fill();
       }
 
-      // A. Straight, Snug Baby Comb Helmet / Crown Diadem (moves with walkBounce!)
+      // A. Baby Comb Helmet / Crown Diadem (aligned directly over baby crest/tuft)
       const hW = Math.max(8, Math.floor((9 * babyScale) / 2) * 2);
-      const hX = -hW / 2;
-      const hY = Math.round(-halfH - 2 + walkBounce);
+      const babyHelmCenterX = isRooster ? 0 : -0.5;
+      const hX = Math.round(babyHelmCenterX - hW / 2);
+      const hY = Math.round(-halfH - 3.5 + walkBounce);
+      const midX = Math.round(babyHelmCenterX - 1);
 
       ctx.fillStyle = pal.dark;
       ctx.fillRect(hX - 1, hY - 1, hW + 2, 5);
@@ -13204,15 +13206,15 @@ export class GameRenderer {
       // 3 Straight, symmetrical upright crest tips
       ctx.fillStyle = pal.dark;
       ctx.fillRect(hX + 1, hY - 3, 2, 3);
-      ctx.fillRect(-1, hY - 4, 2, 4);
+      ctx.fillRect(midX, hY - 4, 2, 4);
       ctx.fillRect(hX + hW - 3, hY - 3, 2, 3);
       ctx.fillStyle = accentTrim;
       ctx.fillRect(hX + 1, hY - 2, 2, 2);
-      ctx.fillRect(-1, hY - 3, 2, 3);
+      ctx.fillRect(midX, hY - 3, 2, 3);
       ctx.fillRect(hX + hW - 3, hY - 2, 2, 2);
       // Center baby rune gem
       ctx.fillStyle = gemAccent;
-      ctx.fillRect(-1, hY + 1, 2, 2);
+      ctx.fillRect(midX, hY + 1, 2, 2);
 
       // B. Straight Centered Baby Breastplate (Cuirass)
       ctx.fillStyle = pal.dark;
@@ -13270,12 +13272,25 @@ export class GameRenderer {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 1. STRAIGHT, SYMMETRICAL COMB HELMET (Anchored snugly on crown with walkBounce)
+    // 1. STRAIGHT, SYMMETRICAL COMB HELMET (Positioned directly over the chicken's comb)
     // ─────────────────────────────────────────────────────────────────────────
-    const helmW = isJuvenile ? 12 : (isTeen ? 14 : 16);
-    const helmCenterX = isRooster ? 1 : 0;
+    const helmW = isJuvenile
+      ? 12
+      : isTeen
+      ? (isRooster ? 16 : 14)
+      : (isRooster ? 18 : 16);
+    const helmCenterX = isJuvenile
+      ? (isRooster ? 1.5 : 4.5)
+      : isTeen
+      ? (isRooster ? 6 : 5)
+      : (isRooster ? 5.5 : 6);
+    const helmYOffset = isJuvenile
+      ? (isRooster ? 5 : 4.5)
+      : isTeen
+      ? (isRooster ? 6 : 5)
+      : (isRooster ? 6.5 : 6);
     const hx = Math.round(helmCenterX - helmW / 2);
-    const hy = Math.round(-halfH - (isJuvenile ? 2.5 : (isTeen ? 3.5 : 4.5)) + walkBounce);
+    const hy = Math.round(-halfH - helmYOffset + walkBounce);
 
     // Straight level browplate band
     ctx.fillStyle = pal.dark;
@@ -13291,7 +13306,7 @@ export class GameRenderer {
     ctx.fillRect(hx + 1, hy + 1.5, 1.5, 1.5);
     ctx.fillRect(hx + helmW - 2.5, hy + 1.5, 1.5, 1.5);
 
-    // Straight, Upright, Symmetrical Pixel Comb Crest Fins (tallest peak dead-center)
+    // Straight, Upright, Symmetrical Pixel Comb Crest Fins (tallest peak dead-center on comb)
     const finSpecs = isJuvenile
       ? [
           { dx: -4, w: 2, h: 4 },
@@ -13299,18 +13314,33 @@ export class GameRenderer {
           { dx: 2, w: 2, h: 4 },
         ]
       : isTeen
-      ? [
-          { dx: -5, w: 2, h: 4 },
-          { dx: -1.5, w: 3, h: 7 },
-          { dx: 3, w: 2, h: 4 },
-        ]
-      : [
-          { dx: -6, w: 2, h: 4 },
-          { dx: -3.5, w: 2, h: 6 },
-          { dx: -1, w: 2, h: 8 },
-          { dx: 1.5, w: 2, h: 6 },
-          { dx: 4, w: 2, h: 4 },
-        ];
+      ? (isRooster
+        ? [
+            { dx: -6, w: 2, h: 4 },
+            { dx: -2.5, w: 2, h: 6 },
+            { dx: 0.5, w: 2, h: 8 },
+            { dx: 4, w: 2, h: 5 },
+          ]
+        : [
+            { dx: -5, w: 2, h: 4 },
+            { dx: -1.5, w: 3, h: 6 },
+            { dx: 3, w: 2, h: 4 },
+          ])
+      : (isRooster
+        ? [
+            { dx: -7, w: 2, h: 5 },
+            { dx: -4, w: 2, h: 8 },
+            { dx: -1, w: 2, h: 10 },
+            { dx: 2, w: 2, h: 8 },
+            { dx: 5, w: 2, h: 5 },
+          ]
+        : [
+            { dx: -6, w: 2, h: 4 },
+            { dx: -3.5, w: 2, h: 6 },
+            { dx: -1, w: 2, h: 7 },
+            { dx: 1.5, w: 2, h: 6 },
+            { dx: 4, w: 2, h: 4 },
+          ]);
 
     for (const fin of finSpecs) {
       const fx = Math.round(helmCenterX + fin.dx);
