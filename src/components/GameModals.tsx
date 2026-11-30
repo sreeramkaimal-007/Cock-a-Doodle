@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { 
   Play, RotateCcw, Menu as MenuIcon, Volume2, VolumeX, Music,
   Lock, Check, Trophy, Shield, Sword, X, ChevronRight, ChevronUp, ChevronDown,
@@ -8,7 +9,7 @@ import {
 import { GameScreen, SaveData, GrowthStage, ChickenGender, ArmorType, SwordType } from '../game/types';
 import { LEVELS } from '../game/levels';
 import { Renderer } from '../game/renderer';
-import { getQuestsWithStatus, getBadgesWithStatus, countUnclaimedQuests } from '../game/quests';
+import { getQuestsWithStatus, getBadgesWithStatus, countUnclaimedQuests, SPEED_DEMON_TIME_LIMIT_MS } from '../game/quests';
 import { getBestiaryProgress } from '../game/bestiary';
 import { audio } from '../game/audio';
 import { CHICKEN_SKINS, getSkinDefinition } from '../game/skins';
@@ -1029,6 +1030,34 @@ export const GameModals: React.FC<ModalProps> = ({
   const shopSessionInitialTextRef = useRef<string>("hello welcome to my shop!");
   const shopSessionPostBossCanClaimRef = useRef<boolean>(false);
   const [showSecretSkinModal, setShowSecretSkinModal] = useState<boolean>(false);
+  const [isClaimingBadge, setIsClaimingBadge] = useState<boolean>(false);
+  const badgeClaimTimerRef = useRef<number | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    setIsClaimingBadge(false);
+    return () => {
+      if (badgeClaimTimerRef.current) {
+        clearTimeout(badgeClaimTimerRef.current);
+        badgeClaimTimerRef.current = null;
+      }
+    };
+  }, [foundBadge?.id]);
+
+  const handleClaimBadgeClick = useCallback(() => {
+    if (isClaimingBadge) return;
+    audio.playCoin();
+    if (prefersReducedMotion) {
+      onDismissFoundBadge?.();
+      return;
+    }
+    setIsClaimingBadge(true);
+    if (badgeClaimTimerRef.current) clearTimeout(badgeClaimTimerRef.current);
+    badgeClaimTimerRef.current = window.setTimeout(() => {
+      setIsClaimingBadge(false);
+      onDismissFoundBadge?.();
+    }, 240);
+  }, [isClaimingBadge, prefersReducedMotion, onDismissFoundBadge]);
 
   // 1% -> 100% Next-World Loading Screen State (Tap button stays hidden until 100%)
   const [worldLoadPercent, setWorldLoadPercent] = useState<number>(1);
@@ -1231,7 +1260,10 @@ export const GameModals: React.FC<ModalProps> = ({
   const renderBadgeFoundPopup = () => {
     if (!foundBadge) return null;
     const isSecret = Boolean((foundBadge as any).isSecret);
-    const tierColor = isSecret 
+    const isSpeedDemon = foundBadge.id === 'speed_demon';
+    const tierColor = isSpeedDemon
+      ? 'text-rose-300 drop-shadow-[0_0_14px_rgba(244,63,94,0.85)]'
+      : isSecret 
       ? 'text-purple-300 drop-shadow-[0_0_12px_rgba(192,132,252,0.8)]'
       : foundBadge.tier === 'diamond'
       ? 'text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.7)]'
@@ -1241,7 +1273,9 @@ export const GameModals: React.FC<ModalProps> = ({
       ? 'text-slate-200 drop-shadow-[0_0_8px_rgba(226,232,240,0.6)]'
       : 'text-amber-500 drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]';
 
-    const tierBorder = isSecret
+    const tierBorder = isSpeedDemon
+      ? 'border-rose-500 bg-gradient-to-b from-rose-950/95 via-slate-900/95 to-slate-950/95 shadow-[0_0_55px_rgba(244,63,94,0.5)]'
+      : isSecret
       ? 'border-purple-500 bg-purple-950/95 shadow-[0_0_50px_rgba(168,85,247,0.45)]'
       : foundBadge.tier === 'diamond'
       ? 'border-cyan-400 bg-slate-900/95 shadow-[0_0_40px_rgba(34,211,238,0.4)]'
@@ -1250,59 +1284,112 @@ export const GameModals: React.FC<ModalProps> = ({
       : 'border-yellow-500/80 bg-slate-900/95 shadow-[0_0_35px_rgba(245,158,11,0.35)]';
 
     return (
-      <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
-        <div className={`w-full max-w-md ${tierBorder} border-[3px] rounded-3xl p-5 sm:p-6 flex flex-col items-center text-center relative overflow-hidden select-none`}>
+      <motion.div
+        key={`badge-overlay-${foundBadge.id}`}
+        initial={prefersReducedMotion ? false : { opacity: 0 }}
+        animate={{ opacity: isClaimingBadge ? 0 : 1 }}
+        transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
+        className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto"
+      >
+        <motion.div
+          key={`badge-card-${foundBadge.id}`}
+          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.84, y: 20 }}
+          animate={
+            isClaimingBadge
+              ? { opacity: 0, scale: 1.06, y: -14 }
+              : { opacity: 1, scale: 1, y: 0 }
+          }
+          transition={{ duration: prefersReducedMotion ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
+          className={`w-full max-w-md ${tierBorder} border-[3px] p-5 sm:p-6 flex flex-col items-center text-center relative overflow-hidden select-none will-change-transform`}
+        >
           {/* Header Tag */}
-          <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-950/90 border border-yellow-500 text-[9px] font-pixel-arcade text-yellow-300 mb-3.5 shadow">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-400 animate-spin" />
-            <span>{isSecret ? 'SUPER SECRET BADGE DISCOVERED!' : 'HERO BADGE UNLOCKED!'}</span>
-            <Sparkles className="w-3.5 h-3.5 text-yellow-400 animate-spin" />
+          <div className="flex items-center gap-2 text-[9px] font-pixel-arcade text-yellow-300 mb-3.5">
+            {isSpeedDemon ? (
+              <Zap className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
+            )}
+            <span>
+              {isSpeedDemon
+                ? 'SPEED RUN BADGE UNLOCKED!'
+                : isSecret
+                ? 'SUPER SECRET BADGE DISCOVERED!'
+                : 'HERO BADGE UNLOCKED!'}
+            </span>
+            {isSpeedDemon ? (
+              <Zap className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
+            )}
           </div>
 
-          {/* Pixel Icon Showcase */}
-          <div className="w-20 h-20 rounded-2xl bg-gradient-to-b from-yellow-500/25 to-slate-950 border-2 border-yellow-400 flex items-center justify-center mb-3 shadow-[0_0_25px_rgba(250,204,21,0.35)] relative">
+          {/* Pixel Icon Showcase with Celebratory Pop & Claim Burst Animation */}
+          <motion.div
+            initial={prefersReducedMotion ? false : { scale: 0.35, rotate: -14, opacity: 0 }}
+            animate={
+              isClaimingBadge
+                ? { scale: 1.28, rotate: 6, y: -10, opacity: 0 }
+                : { scale: 1, rotate: 0, y: 0, opacity: 1 }
+            }
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : isClaimingBadge
+                ? { duration: 0.22, ease: [0.16, 1, 0.3, 1] }
+                : { type: 'spring', stiffness: 360, damping: 18, delay: 0.08 }
+            }
+            className={`w-20 h-20 border-2 flex items-center justify-center mb-3 relative will-change-transform ${
+              isSpeedDemon
+                ? 'bg-gradient-to-b from-rose-500/35 via-amber-500/20 to-slate-950 border-rose-400 shadow-[0_0_28px_rgba(244,63,94,0.45)]'
+                : 'bg-gradient-to-b from-yellow-500/25 to-slate-950 border-yellow-400 shadow-[0_0_25px_rgba(250,204,21,0.35)]'
+            }`}
+          >
             <PixelQuestIcon name={foundBadge.icon} className="w-12 h-12" />
-          </div>
+          </motion.div>
 
           {/* User Requested Format: "You found the...badge!" where ... shows badge name with details and color */}
-          <h3 className="font-pixel-arcade text-sm sm:text-base md:text-lg text-yellow-300 leading-snug drop-shadow-[0_2px_0_#3b1302] mb-2">
+          <motion.h3
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.24, delay: prefersReducedMotion ? 0 : 0.12 }}
+            className="font-pixel-arcade text-sm sm:text-base md:text-lg text-yellow-300 leading-snug drop-shadow-[0_2px_0_#3b1302] mb-2"
+          >
             You found the{' '}
-            <span className={`${tierColor} font-bold underline decoration-2 underline-offset-4 animate-pulse`}>
+            <span className={`${tierColor} font-bold underline decoration-2 underline-offset-4`}>
               {foundBadge.title}
             </span>{' '}
             badge!
-          </h3>
+          </motion.h3>
 
           {/* Tier Label */}
-          <div className="mb-2.5">
-            <span className={`text-[8.5px] font-pixel-arcade uppercase px-2.5 py-0.5 rounded-full border ${
-              isSecret
-                ? 'bg-purple-900/80 border-purple-400 text-purple-200'
-                : 'bg-yellow-950/80 border-yellow-500 text-yellow-300'
-            }`}>
-              {isSecret ? 'SUPER SECRET TIER' : `${foundBadge.tier.toUpperCase()} TIER`}
-            </span>
+          <div className="mb-2.5 text-[8.5px] font-pixel-arcade uppercase tracking-wider text-slate-300">
+            {isSpeedDemon
+              ? 'DIAMOND TIER · BOSS RUSH SPEEDRUN'
+              : isSecret
+              ? 'SUPER SECRET TIER'
+              : `${foundBadge.tier.toUpperCase()} TIER`}
           </div>
 
           {/* Details Box */}
-          <div className="w-full bg-slate-950/80 border border-yellow-500/40 rounded-xl p-3 mb-4 text-left">
+          <div className="w-full bg-slate-950/80 border border-yellow-500/40 p-3 mb-4 text-left">
             <div className="text-[8px] font-pixel-arcade text-yellow-400/80 mb-1">BADGE DETAILS:</div>
             <p className="text-[10px] sm:text-[11px] text-yellow-100 font-pixel-arcade leading-relaxed">
               {foundBadge.description}
             </p>
           </div>
 
-          {/* Dismiss button */}
+          {/* Claim & Dismiss button */}
           <button
             type="button"
-            onClick={onDismissFoundBadge}
-            className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 active:from-yellow-300 active:to-yellow-400 text-slate-950 font-pixel-arcade text-xs font-bold border-2 border-amber-600 shadow-[0_4px_0_#78350f,0_0_20px_rgba(245,158,11,0.4)] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all cursor-pointer flex items-center justify-center gap-2"
+            disabled={isClaimingBadge}
+            onClick={handleClaimBadgeClick}
+            className="w-full min-h-[44px] py-3 px-4 bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 active:from-yellow-300 active:to-yellow-400 text-slate-950 font-pixel-arcade text-xs font-bold border-2 border-amber-600 shadow-[0_4px_0_#78350f,0_0_20px_rgba(245,158,11,0.4)] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-80"
           >
-            <Award className="w-4 h-4 text-slate-950 stroke-[2.5]" />
-            <span>COLLECT & CONTINUE</span>
+            <Award className="w-4 h-4 text-slate-950 stroke-[2.5] shrink-0" />
+            <span>{isClaimingBadge ? 'CLAIMED!' : 'CLAIM & CONTINUE'}</span>
           </button>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
     );
   };
 
@@ -3051,11 +3138,26 @@ export const GameModals: React.FC<ModalProps> = ({
           {/* Boss Defeat, Clear Time & Bonus Coin Breakdown */}
           <div className="w-full bg-slate-950/85 border-2 border-slate-800 p-3.5 mb-5 space-y-2.5 text-left">
             {bossRushClearTimeMs !== null && (
-              <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-                <span className="font-pixel-arcade text-[9px] text-cyan-300 font-bold">CLEAR TIME</span>
-                <span className="font-pixel-arcade text-xs text-emerald-300 font-bold tabular-nums">
-                  {formatBossRushTime(bossRushClearTimeMs)}
-                </span>
+              <div className="pb-2 border-b border-slate-800 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-pixel-arcade text-[9px] text-cyan-300 font-bold">CLEAR TIME</span>
+                  <span className="font-pixel-arcade text-xs text-emerald-300 font-bold tabular-nums">
+                    {formatBossRushTime(bossRushClearTimeMs)}
+                  </span>
+                </div>
+                {bossRushClearTimeMs < SPEED_DEMON_TIME_LIMIT_MS ? (
+                  <div className="flex items-center justify-between text-[11px] font-body text-rose-300">
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <PixelQuestIcon name="speed_demon" className="w-3.5 h-3.5 shrink-0" />
+                      <span>Speed Demon Badge Earned</span>
+                    </span>
+                    <span className="font-pixel-arcade text-[8px] text-amber-300 tabular-nums">UNDER 03:00</span>
+                  </div>
+                ) : !(saveData.unlockedBadges || []).includes('speed_demon') ? (
+                  <p className="text-[10px] font-body text-slate-400">
+                    Finish under 03:00.00 (180s) to unlock the Speed Demon badge.
+                  </p>
+                ) : null}
               </div>
             )}
             <div className="flex items-center justify-between text-xs pb-2 border-b border-slate-800">

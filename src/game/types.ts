@@ -745,6 +745,7 @@ export interface SaveData {
     levelsClearedWithoutDamage?: number;
     visitedCoopEvolved?: boolean;
     shopPurchases?: number;
+    bestBossRushTimeMs?: number;
   };
   hasVisitedShop?: boolean;
   hasSeenSamLevel1Joke?: boolean;

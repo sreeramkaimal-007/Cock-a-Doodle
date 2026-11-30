@@ -117,6 +117,9 @@ export default function App() {
           selectedSkin: remote.selectedSkin || prev.selectedSkin,
           unlockedArmors: Array.isArray(remote.unlockedArmors) ? remote.unlockedArmors : prev.unlockedArmors,
           unlockedSwords: Array.isArray(remote.unlockedSwords) ? remote.unlockedSwords : prev.unlockedSwords,
+          unlockedBadges: Array.isArray(remote.unlockedBadges)
+            ? Array.from(new Set([...(prev.unlockedBadges || []), ...remote.unlockedBadges.filter((b: unknown) => typeof b === 'string')]))
+            : prev.unlockedBadges,
           hasShield: remote.hasShield !== undefined ? Boolean(remote.hasShield) : prev.hasShield,
           hasAxe: remote.hasAxe !== undefined ? Boolean(remote.hasAxe) : prev.hasAxe,
           hasBrush: remote.hasBrush !== undefined ? Boolean(remote.hasBrush) : prev.hasBrush,
@@ -425,6 +428,7 @@ export default function App() {
         const safeCoins = Math.max(0, Math.floor(Number(next.totalCoins) || 0));
         const safeUnlockedArmors = Array.from(new Set((next.unlockedArmors || []).filter(a => ['iron', 'gold', 'diamond', 'netherite', 'coral'].includes(a)))).slice(0, 10);
         const safeUnlockedSwords = Array.from(new Set((next.unlockedSwords || []).filter(s => ['iron', 'gold', 'diamond', 'coral', 'netherite'].includes(s)))).slice(0, 10);
+        const safeUnlockedBadges = Array.from(new Set((next.unlockedBadges || []).filter(b => typeof b === 'string' && b.length > 0 && b.length <= 64))).slice(0, 50);
         setDoc(doc(db, 'users', uid), {
           userId: uid,
           email: (auth.currentUser.email || '').slice(0, 256),
@@ -437,6 +441,7 @@ export default function App() {
           selectedSkin: String(next.selectedSkin || 'classic').slice(0, 64),
           unlockedArmors: safeUnlockedArmors,
           unlockedSwords: safeUnlockedSwords,
+          unlockedBadges: safeUnlockedBadges,
           hasShield: Boolean(next.hasShield),
           hasAxe: Boolean(next.hasAxe),
           hasBrush: Boolean(next.hasBrush),
@@ -460,11 +465,6 @@ export default function App() {
     if (newlyUnlocked) {
       setFoundBadge(newlyUnlocked);
       audio.playBadgeUnlock();
-      void showAdMobInterstitial({
-        reason: 'achievement_badge',
-        title: `Badge Unlocked: ${newlyUnlocked.title}`,
-        subtitle: newlyUnlocked.description,
-      });
       updateSaveData(prev => ({
         ...prev,
         unlockedBadges: [...(prev.unlockedBadges || []), newlyUnlocked.id]
@@ -737,18 +737,33 @@ export default function App() {
           });
         },
         onBossRushRoundClear: (round, bonusCoins) => {
-          updateSaveData(prev => ({
-            ...prev,
-            totalCoins: prev.totalCoins + bonusCoins,
-          }));
           setBossRushBonusCoins(prev => prev + bonusCoins);
           if (round === 1) {
+            updateSaveData(prev => ({
+              ...prev,
+              totalCoins: prev.totalCoins + bonusCoins,
+            }));
             queueMicrotask(() => {
               initLevelEngineRef.current(30, 2);
               setScreen('PLAYING');
             });
           } else {
             const finalClearTimeMs = Math.min(3600000, Math.max(1000, Math.round(bossRushElapsedMsRef.current)));
+            updateSaveData(prev => {
+              const prevBest = prev.stats?.bestBossRushTimeMs;
+              const nextBest =
+                typeof prevBest === 'number' && prevBest > 0
+                  ? Math.min(prevBest, finalClearTimeMs)
+                  : finalClearTimeMs;
+              return {
+                ...prev,
+                totalCoins: prev.totalCoins + bonusCoins,
+                stats: {
+                  ...(prev.stats || {}),
+                  bestBossRushTimeMs: nextBest,
+                },
+              };
+            });
             setBossRushElapsedMs(finalClearTimeMs);
             setBossRushLastClearMs(finalClearTimeMs);
             bossRushRoundRef.current = null;
@@ -1026,11 +1041,6 @@ export default function App() {
 
   const handleClaimQuest = useCallback((questId: string, rewardCoins: number) => {
     audio.playCoin();
-    void showAdMobInterstitial({
-      reason: 'achievement_quest',
-      title: 'Quest Completed!',
-      subtitle: `Achievement reward claimed (+${rewardCoins.toLocaleString()} coins)`,
-    });
     updateSaveData(prev => ({
       ...prev,
       totalCoins: prev.totalCoins + rewardCoins,
@@ -1143,11 +1153,6 @@ export default function App() {
       };
     });
     audio.playPowerUp();
-    void showAdMobInterstitial({
-      reason: 'achievement_victory',
-      title: 'Grand Champion Reward Claimed!',
-      subtitle: '1,000 Pellet Coins & Secret Skin Unlocked',
-    });
   }, [updateSaveData]);
 
   const handleBuySkin = useCallback((skinId: string, cost: number): boolean => {
@@ -1191,11 +1196,6 @@ export default function App() {
 
   const handleUnlockSkin = useCallback((skinId: string, autoEquip = true) => {
     audio.playBadgeUnlock();
-    void showAdMobInterstitial({
-      reason: 'achievement_skin',
-      title: 'Special Skin Unlocked!',
-      subtitle: 'New appearance achievement earned',
-    });
     updateSaveData(prev => {
       const currentUnlocked = (prev.unlockedSkins || ['classic']) as ChickenSkinId[];
       const typedSkin = skinId as ChickenSkinId;

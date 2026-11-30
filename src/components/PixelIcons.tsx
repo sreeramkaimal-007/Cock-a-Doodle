@@ -378,6 +378,28 @@ export const PixelCheck: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', si
   </svg>
 );
 
+// 25. Pixel Speed Demon (Crimson-and-gold winged lightning crest for sub-180s Boss Rush)
+export const PixelSpeedDemon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 12 12" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    {/* Crimson speed wings */}
+    <rect x="0" y="3" width="3" height="2" fill="#e11d48" />
+    <rect x="1" y="5" width="2" height="2" fill="#be123c" />
+    <rect x="9" y="3" width="3" height="2" fill="#e11d48" />
+    <rect x="9" y="5" width="2" height="2" fill="#be123c" />
+    {/* Flame aura accents */}
+    <rect x="4" y="0" width="1" height="2" fill="#fb7185" />
+    <rect x="9" y="1" width="1" height="2" fill="#f97316" />
+    {/* Blazing golden lightning bolt */}
+    <rect x="6" y="0" width="3" height="3" fill="#fde047" />
+    <rect x="4" y="3" width="4" height="2" fill="#facc15" />
+    <rect x="3" y="5" width="6" height="2" fill="#fef08a" />
+    <rect x="5" y="7" width="3" height="2" fill="#f97316" />
+    <rect x="4" y="9" width="2" height="3" fill="#ea580c" />
+    {/* Core flash pixel */}
+    <rect x="5" y="5" width="2" height="1" fill="#ffffff" />
+  </svg>
+);
+
 // Master Pixel Icon Resolver (replaces any emoji string with matching pixel SVG!)
 export const PixelQuestIcon: React.FC<{ name: string; className?: string; size?: number }> = ({ name, className = 'w-5 h-5', size }) => {
   switch (name) {
@@ -450,6 +472,8 @@ export const PixelQuestIcon: React.FC<{ name: string; className?: string; size?:
     case 'secret':
     case '🤫':
       return <PixelSecret className={className} size={size} />;
+    case 'speed_demon':
+      return <PixelSpeedDemon className={className} size={size} />;
     default:
       return <PixelChick className={className} size={size} />;
   }
