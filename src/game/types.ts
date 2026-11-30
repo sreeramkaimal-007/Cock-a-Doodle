@@ -17,7 +17,6 @@ export type GameScreen =
   | 'LEVEL_CLEAR'
   | 'GAME_OVER'
   | 'VICTORY'
-  | 'BOSS_RUSH_VICTORY'
   | 'HOW_TO_PLAY'
   | 'SETTINGS'
   | 'QUESTS_BADGES'
@@ -721,6 +720,21 @@ export interface ShopUpgrades {
 
 export type ChickenSkinId = string;
 
+export type DailyChallengeMetric =
+  | 'coins_collected'
+  | 'enemies_defeated'
+  | 'levels_cleared'
+  | 'flawless_clears'
+  | 'chests_opened'
+  | 'projectiles_deflected';
+
+export interface DailyChallengesSave {
+  dateKey: string;
+  progress: Partial<Record<DailyChallengeMetric, number>>;
+  claimedIds: string[];
+  bonusClaimed?: boolean;
+}
+
 export interface SaveData {
   unlockedLevel: number;
   totalCoins: number;
@@ -738,6 +752,7 @@ export interface SaveData {
   musicEnabled: boolean;
   claimedQuests?: Record<string, boolean>;
   unlockedBadges?: string[];
+  dailyChallenges?: DailyChallengesSave;
   stats?: {
     enemiesDefeated?: number;
     trapsTriggered?: number;
@@ -745,7 +760,6 @@ export interface SaveData {
     levelsClearedWithoutDamage?: number;
     visitedCoopEvolved?: boolean;
     shopPurchases?: number;
-    bestBossRushTimeMs?: number;
   };
   hasVisitedShop?: boolean;
   hasSeenSamLevel1Joke?: boolean;

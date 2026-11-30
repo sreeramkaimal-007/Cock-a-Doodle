@@ -1,5 +1,6 @@
 import { SaveData, ArmorType, SwordType, ChickenGender } from './types';
 import { CHICKEN_SKINS } from './skins';
+import { normalizeDailyChallengesSave } from './dailyChallenges';
 
 const SAVE_KEY = 'chick_jumpers_save_v1';
 
@@ -79,6 +80,7 @@ export function loadSaveData(): SaveData {
       musicEnabled: parsed.musicEnabled !== undefined ? Boolean(parsed.musicEnabled) : true,
       claimedQuests: parsed.claimedQuests && typeof parsed.claimedQuests === 'object' ? parsed.claimedQuests : {},
       unlockedBadges: Array.isArray(parsed.unlockedBadges) ? parsed.unlockedBadges : [],
+      dailyChallenges: normalizeDailyChallengesSave(parsed.dailyChallenges),
       stats: parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {
         enemiesDefeated: 0,
         trapsTriggered: 0,

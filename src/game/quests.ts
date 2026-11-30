@@ -1,7 +1,5 @@
 import { SaveData, QuestItem, BadgeItem } from './types';
 
-export const SPEED_DEMON_TIME_LIMIT_MS = 180_000;
-
 export interface QuestDefinition {
   id: string;
   title: string;
@@ -230,13 +228,6 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
     icon: 'crown',
     tier: 'diamond',
   },
-  {
-    id: 'speed_demon',
-    title: 'Speed Demon',
-    description: 'Completed Boss Rush Mode in under 180 seconds (03:00.00)',
-    icon: 'speed_demon',
-    tier: 'diamond',
-  },
 ];
 
 export function getQuestsWithStatus(saveData: SaveData): QuestItem[] {
@@ -312,10 +303,6 @@ export function getBadgesWithStatus(saveData: SaveData): BadgeItem[] {
         return saveData.unlockedLevel >= 36;
       case 'peckerin_captain':
         return saveData.unlockedLevel >= 40;
-      case 'speed_demon':
-        return typeof saveData.stats?.bestBossRushTimeMs === 'number'
-          && saveData.stats.bestBossRushTimeMs > 0
-          && saveData.stats.bestBossRushTimeMs < SPEED_DEMON_TIME_LIMIT_MS;
       default:
         return false;
     }

@@ -14,6 +14,12 @@ import {
 } from './game/admob';
 import { LEVELS } from './game/levels';
 import { getBadgesWithStatus } from './game/quests';
+import {
+  incrementDailyChallengeProgress,
+  normalizeDailyChallengesSave,
+  getDailyChallengesWithStatus,
+  DAILY_ALL_CLEAR_BONUS_COINS,
+} from './game/dailyChallenges';
 import { EMOTES, getNewlyUnlockedEmotes, getUnlockedEmotes, isEmoteUnlocked } from './game/emotes';
 import { GameHUD } from './components/GameHUD';
 import { GameModals } from './components/GameModals';
@@ -21,9 +27,9 @@ import { TouchControls } from './components/TouchControls';
 import { AdMobInterstitialModal } from './components/AdMobInterstitialModal';
 
 import { onAuthStateChanged, signOut, applyActionCode, User } from 'firebase/auth';
-import { doc, getDoc, setDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { ArrowLeft, LogOut, Maximize2, Minimize2, X } from 'lucide-react';
-import { auth, db, OperationType, handleFirestoreError } from './game/firebase';
+import { auth, db } from './game/firebase';
 import { AuthModal } from './components/AuthModal';
 
 export default function App() {
@@ -39,15 +45,8 @@ export default function App() {
   const [screen, setScreen] = useState<GameScreen>('MENU');
   const [activeLevelId, setActiveLevelId] = useState<number>(1);
   const [coinsEarned, setCoinsEarned] = useState<number>(0);
+  const levelCoinsTrackedRef = useRef<number>(0);
   const [evolutionStage, setEvolutionStage] = useState<GrowthStage | null>(null);
-  const [bossRushRound, setBossRushRound] = useState<1 | 2 | null>(null);
-  const [bossRushBonusCoins, setBossRushBonusCoins] = useState<number>(0);
-  const [bossRushElapsedMs, setBossRushElapsedMs] = useState<number>(0);
-  const [bossRushLastClearMs, setBossRushLastClearMs] = useState<number | null>(null);
-  const [bossRushScoreStatus, setBossRushScoreStatus] = useState<'idle' | 'saving' | 'saved' | 'error' | 'unverified'>('idle');
-  const bossRushRoundRef = useRef<1 | 2 | null>(null);
-  const bossRushElapsedMsRef = useRef<number>(0);
-  const bossRushHudSyncRef = useRef<number>(0);
   const [playerHealth, setPlayerHealth] = useState<number>(3);
   const [playerStage, setPlayerStage] = useState<GrowthStage>('baby');
   const [playerFireResistTimer, setPlayerFireResistTimer] = useState<number>(0);
@@ -498,16 +497,15 @@ export default function App() {
     }
   }, []);
 
-  // Ref to always invoke the latest initLevelEngine cleanly for seamless adult-replay & Boss Rush auto-advancing
-  const initLevelEngineRef = useRef<(levelId: number, activeBossRushRound?: 1 | 2 | null) => void>(() => {});
+  // Ref to always invoke the latest initLevelEngine cleanly for seamless adult-replay auto-advancing
+  const initLevelEngineRef = useRef<(levelId: number) => void>(() => {});
 
-  // Initialize Engine for Level (or Boss Rush Round 1 / 2)
-  const initLevelEngine = useCallback((levelId: number, activeBossRushRound: 1 | 2 | null = null) => {
+  // Initialize Engine for Level
+  const initLevelEngine = useCallback((levelId: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    bossRushRoundRef.current = activeBossRushRound;
-    setBossRushRound(activeBossRushRound);
+    levelCoinsTrackedRef.current = 0;
 
     if (!rendererRef.current) {
       rendererRef.current = new GameRenderer(canvas);
@@ -519,7 +517,7 @@ export default function App() {
 
     const currentSave = loadSaveData();
     // When starting a new run or entering level 1, only reset equipment if player is not an evolved chicken!
-    const isEvolvedRevisit = activeBossRushRound !== null || (currentSave.unlockedLevel || 1) >= 10;
+    const isEvolvedRevisit = (currentSave.unlockedLevel || 1) >= 10;
     if (levelId === 1 && !isEvolvedRevisit) {
       currentSave.armor = 'none';
       currentSave.sword = 'none';
@@ -528,7 +526,7 @@ export default function App() {
 
     // When playing levels 1 through 29 in normal campaign:
     // "when we defeat the boss with netherite sword and go back to levels 29-1 our sword will still be that normal diamond or etc"
-    if (activeBossRushRound === null && levelId < 30) {
+    if (levelId < 30) {
       if (currentSave.sword === 'netherite') {
         const regularSword = currentSave.preBossSword || 'diamond';
         currentSave.sword = regularSword;
@@ -542,7 +540,7 @@ export default function App() {
     // When starting Level 30 (The Ancient Cockatrice Boss) in normal campaign before defeating him:
     // Player begins with their regular diamond sword (or owned non-netherite sword),
     // and shield starts uncollected so Silkie Sam can fly in and bestow the shield and netherite sword!
-    if (activeBossRushRound === null && levelId === 30 && !currentSave.hasCompletedGame) {
+    if (levelId === 30 && !currentSave.hasCompletedGame) {
       const regularSword = (currentSave.sword === 'netherite' ? currentSave.preBossSword : currentSave.sword) || 'diamond';
       currentSave.preBossSword = regularSword;
       currentSave.sword = regularSword;
@@ -565,12 +563,20 @@ export default function App() {
           setPlayerHealth(health);
           setCoinsEarned(coins);
           setPlayerStage(stage);
-          if (activeBossRushRound === null && (armor !== undefined || sword !== undefined || hasShield !== undefined)) {
+          const coinDelta = coins > levelCoinsTrackedRef.current ? coins - levelCoinsTrackedRef.current : 0;
+          if (coinDelta > 0) {
+            levelCoinsTrackedRef.current = coins;
+          }
+          if (coinDelta > 0 || armor !== undefined || sword !== undefined || hasShield !== undefined) {
             updateSaveData(prev => ({
               ...prev,
               armor: armor !== undefined ? armor : prev.armor,
               sword: sword !== undefined ? sword : prev.sword,
               hasShield: hasShield !== undefined ? hasShield : prev.hasShield,
+              dailyChallenges:
+                coinDelta > 0
+                  ? incrementDailyChallengeProgress(prev.dailyChallenges, 'coins_collected', coinDelta)
+                  : prev.dailyChallenges,
             }));
           }
         },
@@ -595,6 +601,7 @@ export default function App() {
               armor: engineRef.current?.armorType || prev.armor,
               sword: engineRef.current?.swordType || prev.sword,
               hasShield: engineRef.current?.hasShield || prev.hasShield,
+              dailyChallenges: incrementDailyChallengeProgress(prev.dailyChallenges, 'levels_cleared', 1),
             };
           });
           setCoinsEarned(earnedCoins);
@@ -671,6 +678,7 @@ export default function App() {
             totalCoins: prev.totalCoins + earnedCoins,
             hasCompletedGame: true,
             hasFinishedEntireGame: prev.hasFinishedEntireGame || levelId >= 40,
+            dailyChallenges: incrementDailyChallengeProgress(prev.dailyChallenges, 'levels_cleared', 1),
           }));
           setCoinsEarned(earnedCoins);
           if (levelId >= 40) {
@@ -682,9 +690,16 @@ export default function App() {
         onActionStat: (statType) => {
           updateSaveData(prev => {
             const currentStats = prev.stats || {};
+            let nextDaily = prev.dailyChallenges;
+            if (statType === 'levelsClearedWithoutDamage') {
+              nextDaily = incrementDailyChallengeProgress(nextDaily, 'flawless_clears', 1);
+            } else if (statType === 'projectilesDeflected') {
+              nextDaily = incrementDailyChallengeProgress(nextDaily, 'projectiles_deflected', 1);
+            }
             if (statType === 'visitedCoopEvolved') {
               return {
                 ...prev,
+                dailyChallenges: nextDaily,
                 stats: {
                   ...currentStats,
                   visitedCoopEvolved: true
@@ -696,6 +711,7 @@ export default function App() {
               : 0;
             return {
               ...prev,
+              dailyChallenges: nextDaily,
               stats: {
                 ...currentStats,
                 [statType]: currentVal + 1
@@ -704,10 +720,19 @@ export default function App() {
           });
         },
         onSaveDataUpdate: (patch) => {
-          updateSaveData(prev => ({
-            ...prev,
-            ...patch,
-          }));
+          updateSaveData(prev => {
+            const prevChestCount = prev.openedChestIds?.length || 0;
+            const nextChestCount = patch.openedChestIds ? patch.openedChestIds.length : prevChestCount;
+            const chestsOpenedDelta = Math.max(0, nextChestCount - prevChestCount);
+            return {
+              ...prev,
+              ...patch,
+              dailyChallenges:
+                chestsOpenedDelta > 0
+                  ? incrementDailyChallengeProgress(prev.dailyChallenges, 'chests_opened', chestsOpenedDelta)
+                  : prev.dailyChallenges,
+            };
+          });
         },
         onEnemyEncountered: (enemyId) => {
           updateSaveData(prev => {
@@ -733,80 +758,11 @@ export default function App() {
                 ...currentCounts,
                 [enemyId]: (currentCounts[enemyId] || 0) + 1,
               },
+              dailyChallenges: incrementDailyChallengeProgress(prev.dailyChallenges, 'enemies_defeated', 1),
             };
           });
         },
-        onBossRushRoundClear: (round, bonusCoins) => {
-          setBossRushBonusCoins(prev => prev + bonusCoins);
-          if (round === 1) {
-            updateSaveData(prev => ({
-              ...prev,
-              totalCoins: prev.totalCoins + bonusCoins,
-            }));
-            queueMicrotask(() => {
-              initLevelEngineRef.current(30, 2);
-              setScreen('PLAYING');
-            });
-          } else {
-            const finalClearTimeMs = Math.min(3600000, Math.max(1000, Math.round(bossRushElapsedMsRef.current)));
-            updateSaveData(prev => {
-              const prevBest = prev.stats?.bestBossRushTimeMs;
-              const nextBest =
-                typeof prevBest === 'number' && prevBest > 0
-                  ? Math.min(prevBest, finalClearTimeMs)
-                  : finalClearTimeMs;
-              return {
-                ...prev,
-                totalCoins: prev.totalCoins + bonusCoins,
-                stats: {
-                  ...(prev.stats || {}),
-                  bestBossRushTimeMs: nextBest,
-                },
-              };
-            });
-            setBossRushElapsedMs(finalClearTimeMs);
-            setBossRushLastClearMs(finalClearTimeMs);
-            bossRushRoundRef.current = null;
-            setBossRushRound(null);
-            audio.playVictory();
-            setScreen('BOSS_RUSH_VICTORY');
-
-            // Persist Boss Rush clear time to Firestore leaderboard (verified users only, PII-free)
-            const user = auth.currentUser;
-            if (user && user.emailVerified) {
-              setBossRushScoreStatus('saving');
-              const latestSave = loadSaveData();
-              const rawName = (user.displayName || '').trim() || (user.email ? user.email.split('@')[0] : '') || 'Hero Chick';
-              const safePlayerName = rawName.replace(/\s+/g, ' ').trim().slice(0, 40) || 'Hero Chick';
-              const safeDifficulty = latestSave.difficulty === 'easy' || latestSave.difficulty === 'hard' ? latestSave.difficulty : 'normal';
-              const safeGender = latestSave.gender === 'hen' ? 'hen' : 'rooster';
-              addDoc(collection(db, 'bossRushScores'), {
-                userId: user.uid,
-                playerName: safePlayerName,
-                clearTimeMs: finalClearTimeMs,
-                difficulty: safeDifficulty,
-                gender: safeGender,
-                bonusCoins: 650,
-                createdAt: serverTimestamp(),
-              })
-                .then(() => {
-                  setBossRushScoreStatus('saved');
-                })
-                .catch((err) => {
-                  try {
-                    handleFirestoreError(err, OperationType.CREATE, 'bossRushScores');
-                  } catch {
-                    // Structured error logged via handleFirestoreError
-                  }
-                  setBossRushScoreStatus('error');
-                });
-            } else {
-              setBossRushScoreStatus('unverified');
-            }
-          }
-        },
-      },
-      activeBossRushRound
+      }
     );
 
     setActiveLevelId(levelId);
@@ -824,8 +780,6 @@ export default function App() {
 
   // Execute a brand new run (invoked after heavenly reincarnation loading finishes)
   const executeStartNewRun = useCallback(() => {
-    bossRushRoundRef.current = null;
-    setBossRushRound(null);
     updateSaveData(prev => ({
       ...prev,
       armor: 'none',
@@ -976,10 +930,6 @@ export default function App() {
     const action = pendingRestartActionRef.current;
     if (action === 'new_run') {
       executeStartNewRun();
-    } else if (bossRushRoundRef.current !== null) {
-      const round = bossRushRoundRef.current;
-      initLevelEngine(round === 1 ? 1 : 30, round);
-      setScreen('PLAYING');
     } else if (action === 'respawn' && activeLevelId === 30 && engineRef.current) {
       engineRef.current.respawnAtSamSpot();
       setScreen('PLAYING');
@@ -1003,21 +953,53 @@ export default function App() {
 
   // Level select handler
   const handleSelectLevel = useCallback((lvlId: number) => {
-    initLevelEngine(lvlId, null);
+    initLevelEngine(lvlId);
     setScreen('PLAYING');
   }, [initLevelEngine]);
 
-  // Boss Rush Mode launcher (sequential gauntlet: Round 1 Old Farmer Jed -> Round 2 Ancient Cockatrice for bonus coins!)
-  const handleStartBossRush = useCallback(() => {
-    setBossRushBonusCoins(0);
-    bossRushElapsedMsRef.current = 0;
-    bossRushHudSyncRef.current = 0;
-    setBossRushElapsedMs(0);
-    setBossRushLastClearMs(null);
-    setBossRushScoreStatus('idle');
-    initLevelEngine(1, 1);
-    setScreen('PLAYING');
-  }, [initLevelEngine]);
+  // Daily Challenge reward claim handlers (zero advertisements!)
+  const handleClaimDailyChallenge = useCallback((challengeId: string, rewardCoins: number) => {
+    let didClaim = false;
+    updateSaveData(prev => {
+      const normalized = normalizeDailyChallengesSave(prev.dailyChallenges);
+      const summary = getDailyChallengesWithStatus(normalized);
+      const target = summary.challenges.find(c => c.id === challengeId);
+      if (!target || !target.completed || target.claimed) return prev;
+      didClaim = true;
+      return {
+        ...prev,
+        totalCoins: prev.totalCoins + rewardCoins,
+        dailyChallenges: {
+          ...normalized,
+          claimedIds: [...normalized.claimedIds, challengeId],
+        },
+      };
+    });
+    if (didClaim) {
+      audio.playCoin();
+    }
+  }, [updateSaveData]);
+
+  const handleClaimDailyAllBonus = useCallback(() => {
+    let didClaim = false;
+    updateSaveData(prev => {
+      const normalized = normalizeDailyChallengesSave(prev.dailyChallenges);
+      const summary = getDailyChallengesWithStatus(normalized);
+      if (!summary.canClaimAllBonus) return prev;
+      didClaim = true;
+      return {
+        ...prev,
+        totalCoins: prev.totalCoins + DAILY_ALL_CLEAR_BONUS_COINS,
+        dailyChallenges: {
+          ...normalized,
+          bonusClaimed: true,
+        },
+      };
+    });
+    if (didClaim) {
+      audio.playPowerUp();
+    }
+  }, [updateSaveData]);
 
   // Audio toggles
   const handleToggleSound = useCallback(() => {
@@ -1511,13 +1493,6 @@ export default function App() {
       } else if (screen === 'PLAYING' && engineRef.current) {
         const engine = engineRef.current;
         engine.update(dt);
-        if (bossRushRoundRef.current !== null && !engine.isPaused) {
-          bossRushElapsedMsRef.current += dt * 1000;
-          if (bossRushElapsedMsRef.current - bossRushHudSyncRef.current >= 80) {
-            bossRushHudSyncRef.current = bossRushElapsedMsRef.current;
-            setBossRushElapsedMs(Math.round(bossRushElapsedMsRef.current));
-          }
-        }
 
         renderer.clear();
         const cockatrice = engine.level.cockatrice;
@@ -1848,15 +1823,8 @@ export default function App() {
             }}
             onToggleFullscreen={handleToggleFullscreen}
             onPause={() => setScreen('PAUSED')}
-            onReturnToMenu={() => {
-              bossRushRoundRef.current = null;
-              setBossRushRound(null);
-              setScreen('MENU');
-            }}
+            onReturnToMenu={() => setScreen('MENU')}
             onLogOut={handleLogOut}
-            bossRushRound={bossRushRound}
-            bossRushBonusCoins={bossRushBonusCoins}
-            bossRushElapsedMs={bossRushElapsedMs}
             unlockedEmotes={getUnlockedEmotes(saveData)}
             activeEmote={activePlayerEmote}
             shopPurchases={saveData.stats?.shopPurchases || 0}
@@ -1923,22 +1891,13 @@ export default function App() {
         onDismissFoundBadge={() => setFoundBadge(null)}
         onStartGame={handleStartGame}
         onStartNewRun={handleStartNewRun}
-        onStartBossRush={handleStartBossRush}
-        bossRushBonusCoins={bossRushBonusCoins}
-        bossRushClearTimeMs={bossRushLastClearMs}
-        bossRushScoreStatus={bossRushScoreStatus}
-        isBossRush={bossRushRound !== null}
         onSelectGender={handleSelectGender}
         onResume={() => setScreen('PLAYING')}
         onRestartLevel={handleRestartLevel}
         onRespawn={handleRespawn}
         onNextLevel={handleNextLevel}
         onSelectLevel={handleSelectLevel}
-        onReturnToMenu={() => {
-          bossRushRoundRef.current = null;
-          setBossRushRound(null);
-          setScreen('MENU');
-        }}
+        onReturnToMenu={() => setScreen('MENU')}
         onOpenScreen={(s) => {
           if (s === 'SHOP' && !saveData.hasCompletedGame && saveData.shopClosedUntil && Date.now() < saveData.shopClosedUntil) {
             audio.playHurt();
@@ -1950,6 +1909,8 @@ export default function App() {
         onToggleMusic={handleToggleMusic}
         onResetProgress={handleResetProgress}
         onClaimQuest={handleClaimQuest}
+        onClaimDailyChallenge={handleClaimDailyChallenge}
+        onClaimDailyAllBonus={handleClaimDailyAllBonus}
         onPurchaseUpgrade={handlePurchaseUpgrade}
         onMarkShopVisited={handleMarkShopVisited}
         onClaimBossReward={handleClaimBossReward}

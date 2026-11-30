@@ -16,7 +16,6 @@ export interface GameEngineCallbacks {
   onSaveDataUpdate?: (patch: Partial<SaveData>) => void;
   onEnemyEncountered?: (enemyId: string) => void;
   onEnemyDefeated?: (enemyId: string) => void;
-  onBossRushRoundClear?: (round: 1 | 2, bonusCoins: number) => void;
 }
 
 export class GameEngine {
@@ -65,9 +64,6 @@ export class GameEngine {
   public samLevel1Timer = 0;
   private reportedEncounters = new Set<string>();
   private emoteParticleTimer = 0;
-  public bossRushRound: 1 | 2 | null = null;
-  private bossRushAdvanceTimer = -1;
-  private bossRushRoundCompleted = false;
 
   public setDifficulty(diff: 'easy' | 'normal' | 'hard') {
     this.saveData.difficulty = diff;
@@ -78,14 +74,12 @@ export class GameEngine {
     saveData: SaveData,
     canvasWidth: number,
     canvasHeight: number,
-    callbacks: GameEngineCallbacks,
-    bossRushRound: 1 | 2 | null = null
+    callbacks: GameEngineCallbacks
   ) {
     this.canvasWidth = canvasWidth;
     this.canvasHeight = canvasHeight;
     this.callbacks = callbacks;
     this.saveData = saveData;
-    this.bossRushRound = bossRushRound;
     if (Array.isArray(saveData.encounteredEnemies)) {
       saveData.encounteredEnemies.forEach(id => this.reportedEncounters.add(id));
     }
@@ -103,8 +97,8 @@ export class GameEngine {
       worldHeight: this.level.worldHeight,
     };
 
-    // Keep evolved form if level was already unlocked or chicken grew up (always Adult in Boss Rush)
-    const stage = this.bossRushRound !== null ? 'adult' : this.getStageForLevel(levelId, saveData.unlockedLevel || 1);
+    // Keep evolved form if level was already unlocked or chicken grew up
+    const stage = this.getStageForLevel(levelId, saveData.unlockedLevel || 1);
     const gender = saveData.gender || 'rooster';
     const size = this.getSizeForStage(stage, gender);
     const maxHP = 3 + (saveData.upgrades?.extraHearts || 0);
@@ -362,44 +356,18 @@ export class GameEngine {
       }
     }
 
-    // Boss Rush Mode overrides: force sequential full-power boss encounters with zero campaign lockouts!
-    if (this.bossRushRound === 1) {
-      // Round 1/2: Old Farmer Jed (Adult Rematch Gauntlet)
-      this.level.coins = [];
-      this.level.chests = [];
-      this.level.checkpoints = [];
-      this.level.enemies = [];
-      this.samLevel1State = 'done';
-      if (this.swordType === 'none' || this.swordType === 'iron' || this.swordType === 'gold') {
-        this.swordType = 'diamond';
-      }
-      if (this.level.farmer) {
-        const f = this.level.farmer;
-        f.mode = 'adult_rematch';
-        f.maxHealth = 24;
-        f.health = 24;
-        f.displayHealth = 24;
-        f.state = 'idle';
-        f.x = 240;
-        f.patrolLeft = 20;
-        f.patrolRight = 460;
-        f.facing = 'left';
-        f.hasIntroduced = false;
-        f.hasMidFightLine = false;
-        f.projectiles = [];
-      }
-      setTimeout(() => {
-        this.addFloatingText('⚔️ BOSS RUSH · ROUND 1/2: OLD FARMER JED! ⚔️', this.player.x + 110, this.player.y - 42, '#fde047');
-      }, 280);
-    } else if (this.bossRushRound === 2) {
-      // Round 2/2: Ancient Cockatrice (Final Boss Gauntlet — starts armed with Royal Shield & Netherite Sword!)
-      this.level.coins = [];
-      this.level.chests = [];
-      this.level.checkpoints = [];
-      this.level.enemies = [];
-      this.hasShield = true;
-      this.player.hasShield = true;
-      this.swordType = 'netherite';
+    // In Level 30, if the Cockatrice boss was already defeated in this run, keep it defeated & gone until New Run!
+    if (this.level.cockatrice && this.saveData.hasCompletedGame) {
+      const boss = this.level.cockatrice;
+      boss.health = 0;
+      boss.displayHealth = 0;
+      boss.state = 'defeated';
+      boss.defeatSubState = 'escaped';
+      boss.ashExplodeFlash = 0;
+      boss.fireProjectiles = [];
+      boss.shockwaves = [];
+      boss.slashTrails = [];
+      boss.bittenLandCraters = [];
       if (this.level.silkieSam) {
         this.level.silkieSam.state = 'gone';
         this.level.silkieSam.shieldDropped = false;
@@ -407,117 +375,71 @@ export class GameEngine {
         this.level.silkieSam.swordDropped = false;
         this.level.silkieSam.swordCollected = true;
       }
-      if (this.level.cockatrice) {
-        const boss = this.level.cockatrice;
-        boss.health = boss.maxHealth;
-        boss.displayHealth = boss.maxHealth;
-        boss.phase = 1;
-        boss.rageMode = 'sky rage';
-        boss.burntMarksCount = 0;
-        boss.burnIntensity = 0;
-        boss.state = 'countdown';
-        boss.countdownTimer = 3.99;
-        boss.countdownText = '3..';
-        boss.stateTimer = 0;
-        boss.defeatSubState = undefined;
-        boss.ashExplodeFlash = 0;
-        boss.fireProjectiles = [];
-        boss.shockwaves = [];
-        boss.slashTrails = [];
-        boss.bittenLandCraters = [];
-        boss.summonWaveIndex = 0;
-        boss.attacksSinceSummon = 0;
-        audio.playCountdownPip(3);
-      }
       setTimeout(() => {
-        this.addFloatingText('🔥 BOSS RUSH · FINAL ROUND 2/2: ANCIENT COCKATRICE! 🔥', this.player.x + 160, this.player.y - 42, '#fb7185');
-      }, 280);
-    } else {
-      // In Level 30, if the Cockatrice boss was already defeated in this run, keep it defeated & gone until New Run!
-      if (this.level.cockatrice && this.saveData.hasCompletedGame) {
-        const boss = this.level.cockatrice;
-        boss.health = 0;
-        boss.displayHealth = 0;
-        boss.state = 'defeated';
-        boss.defeatSubState = 'escaped';
-        boss.ashExplodeFlash = 0;
-        boss.fireProjectiles = [];
-        boss.shockwaves = [];
-        boss.slashTrails = [];
-        boss.bittenLandCraters = [];
-        if (this.level.silkieSam) {
-          this.level.silkieSam.state = 'gone';
-          this.level.silkieSam.shieldDropped = false;
-          this.level.silkieSam.shieldCollected = true;
-          this.level.silkieSam.swordDropped = false;
-          this.level.silkieSam.swordCollected = true;
-        }
+        this.addFloatingText('★ BOSS ALREADY DEFEATED — PRESS NEW RUN TO FIGHT AGAIN! ★', this.player.x + 120, this.player.y - 36, '#fde047');
+      }, 350);
+    } else if (this.level.silkieSam) {
+      // In Level 30, Silkie Sam always prepares to gift the Royal Shield and Netherite Sword!
+      this.level.silkieSam.shieldCollected = false;
+      this.level.silkieSam.shieldDropped = false;
+      this.level.silkieSam.swordCollected = false;
+      this.level.silkieSam.swordDropped = false;
+      this.level.silkieSam.state = 'waiting';
+    }
+
+    if (!this.level.enemies) {
+      this.level.enemies = [];
+    }
+
+    // Configure Level 1 Mini-Boss: Old Farmer Jed
+    // - Once defeated in Adult Rematch, he stays defeated & gone until the player starts a New Run!
+    // - As Baby Chick: use peck (X / K) -> Farmer gets injured & limps aside (not permanently defeated)
+    // - Returning as Adult (before defeating him): full adult rematch fight!
+    // - Returning as Juvenile / Teen: Farmer nurses his shin and challenges you to return as an adult
+    const farmerAlreadyDefeated = Boolean(this.saveData.hasDefeatedFarmerBoss);
+    if (this.level.farmer) {
+      if (farmerAlreadyDefeated) {
+        this.level.farmer = undefined;
         setTimeout(() => {
-          this.addFloatingText('★ BOSS ALREADY DEFEATED — PRESS NEW RUN TO FIGHT AGAIN! ★', this.player.x + 120, this.player.y - 36, '#fde047');
-        }, 350);
-      } else if (this.level.silkieSam) {
-        // In Level 30, Silkie Sam always prepares to gift the Royal Shield and Netherite Sword!
-        this.level.silkieSam.shieldCollected = false;
-        this.level.silkieSam.shieldDropped = false;
-        this.level.silkieSam.swordCollected = false;
-        this.level.silkieSam.swordDropped = false;
-        this.level.silkieSam.state = 'waiting';
-      }
-
-      if (!this.level.enemies) {
-        this.level.enemies = [];
-      }
-
-      // Configure Level 1 Mini-Boss: Old Farmer Jed
-      // - Once defeated in Adult Rematch, he stays defeated & gone until the player starts a New Run!
-      // - As Baby Chick: use peck (X / K) -> Farmer gets injured & limps aside (not permanently defeated)
-      // - Returning as Adult (before defeating him): full adult rematch fight!
-      // - Returning as Juvenile / Teen: Farmer nurses his shin and challenges you to return as an adult
-      const farmerAlreadyDefeated = Boolean(this.saveData.hasDefeatedFarmerBoss);
-      if (this.level.farmer) {
-        if (farmerAlreadyDefeated) {
-          this.level.farmer = undefined;
-          setTimeout(() => {
-            this.addFloatingText('★ FARMER JED ALREADY DEFEATED — PRESS NEW RUN TO REMATCH! ★', this.player.x + 90, this.player.y - 54, '#fde047');
-          }, 450);
+          this.addFloatingText('★ FARMER JED ALREADY DEFEATED — PRESS NEW RUN TO REMATCH! ★', this.player.x + 90, this.player.y - 54, '#fde047');
+        }, 450);
+      } else {
+        const f = this.level.farmer;
+        if (this.player.stage === 'baby') {
+          f.mode = 'baby_encounter';
+          f.maxHealth = 4;
+          f.health = 4;
+          f.displayHealth = 4;
+          f.state = 'idle';
+        } else if (this.player.stage === 'adult') {
+          f.mode = 'adult_rematch';
+          f.maxHealth = 24;
+          f.health = 24;
+          f.displayHealth = 24;
+          f.state = 'idle';
         } else {
-          const f = this.level.farmer;
-          if (this.player.stage === 'baby') {
-            f.mode = 'baby_encounter';
-            f.maxHealth = 4;
-            f.health = 4;
-            f.displayHealth = 4;
-            f.state = 'idle';
-          } else if (this.player.stage === 'adult') {
-            f.mode = 'adult_rematch';
-            f.maxHealth = 24;
-            f.health = 24;
-            f.displayHealth = 24;
-            f.state = 'idle';
-          } else {
-            f.mode = 'growing_visit';
-            f.maxHealth = 12;
-            f.health = 12;
-            f.displayHealth = 12;
-            f.state = 'injured';
-            f.x = 32;
-            f.facing = 'right';
-          }
-          f.projectiles = [];
+          f.mode = 'growing_visit';
+          f.maxHealth = 12;
+          f.health = 12;
+          f.displayHealth = 12;
+          f.state = 'injured';
+          f.x = 32;
+          f.facing = 'right';
         }
+        f.projectiles = [];
       }
+    }
 
-      if (levelId === 1 && saveData.hasSeenSamLevel1Joke) {
-        this.samLevel1State = 'done';
-      }
+    if (levelId === 1 && saveData.hasSeenSamLevel1Joke) {
+      this.samLevel1State = 'done';
+    }
 
-      // Secret Badge: "Back Home" - Revisit level 1 as an evolved chicken!
-      if (levelId === 1 && isEvolvedRevisit) {
-        this.callbacks.onActionStat?.('visitedCoopEvolved');
-        setTimeout(() => {
-          this.addFloatingText('★ SECRET BADGE UNLOCKED: BACK HOME! ★', this.player.x + this.player.width / 2, this.player.y - 35, '#fde047');
-        }, 400);
-      }
+    // Secret Badge: "Back Home" - Revisit level 1 as an evolved chicken!
+    if (levelId === 1 && isEvolvedRevisit) {
+      this.callbacks.onActionStat?.('visitedCoopEvolved');
+      setTimeout(() => {
+        this.addFloatingText('★ SECRET BADGE UNLOCKED: BACK HOME! ★', this.player.x + this.player.width / 2, this.player.y - 35, '#fde047');
+      }, 400);
     }
   }
 
@@ -580,8 +502,7 @@ export class GameEngine {
     this.floatingTexts = [];
 
     const boss = this.level.cockatrice;
-    const allowBossReset = this.bossRushRound === 2 || !this.saveData.hasCompletedGame;
-    if (boss && allowBossReset) {
+    if (boss && !this.saveData.hasCompletedGame) {
       boss.x = 680;
       boss.y = 160;
       boss.vx = 0;
@@ -611,7 +532,7 @@ export class GameEngine {
     }
 
     this.isPaused = false;
-    if (!allowBossReset) {
+    if (this.saveData.hasCompletedGame) {
       audio.playMusic('coop');
     } else {
       audio.playCountdownPip(3);
@@ -1131,16 +1052,6 @@ export class GameEngine {
     const delta = Math.min(dt, 0.05);
     this.time += delta;
 
-    // Boss Rush Round 1 -> Round 2 transition countdown
-    if (this.bossRushRound === 1 && this.bossRushAdvanceTimer > 0) {
-      this.bossRushAdvanceTimer -= delta;
-      if (this.bossRushAdvanceTimer <= 0 && !this.bossRushRoundCompleted) {
-        this.bossRushRoundCompleted = true;
-        this.callbacks.onBossRushRoundClear?.(1, 150);
-        return;
-      }
-    }
-
     // Coyote timer & jump buffer timer
     if (this.player.isGrounded) {
       this.coyoteTimer = 0.12;
@@ -1249,18 +1160,14 @@ export class GameEngine {
           'defeat'
         );
         this.addFloatingText(
-          this.bossRushRound === 1 ? '★ ROUND 1 CLEAR! +150 BONUS COINS! ★' : 'FARMER JED DEFEATED!',
+          'FARMER JED DEFEATED!',
           f.x + f.width / 2,
           f.y - 34,
           '#fde047'
         );
         this.callbacks.onActionStat?.('enemiesDefeated');
         this.callbacks.onEnemyDefeated?.('farmer');
-        if (this.bossRushRound === 1) {
-          this.bossRushAdvanceTimer = 1.9;
-        } else {
-          this.callbacks.onSaveDataUpdate?.({ hasDefeatedFarmerBoss: true });
-        }
+        this.callbacks.onSaveDataUpdate?.({ hasDefeatedFarmerBoss: true });
       } else if (!f.hasMidFightLine && f.health <= f.maxHealth * 0.5) {
         f.hasMidFightLine = true;
         this.setFarmerSpeech(f, "Whoa—that sword's sharp! Taste my barn-sweeper pitchfork!", 3.4, 'rematch');
@@ -2066,10 +1973,9 @@ export class GameEngine {
     }
 
     // Check reaching the end of the level (goal area)
-    // In Boss Rush, rounds advance automatically when the boss is defeated — keep player inside the arena!
     // On the boss level, do NOT play the ending cutscene when reaching the end until the boss is defeated!
     // On Level 1, Old Farmer Jed guards the coop exit until injured (baby) or defeated (adult rematch)!
-    if (this.bossRushRound === null && p.x >= this.level.exitPoint.x - 20) {
+    if (p.x >= this.level.exitPoint.x - 20) {
       if (this.level.cockatrice) {
         if (this.level.cockatrice.state === 'defeated') {
           this.handleLevelClear();
@@ -3712,14 +3618,7 @@ export class GameEngine {
           this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage, this.armorType, this.swordType, this.player.hasShield);
           audio.playBossDefeat();
           audio.playMusic('coop');
-          if (this.bossRushRound === 2) {
-            if (!this.bossRushRoundCompleted) {
-              this.bossRushRoundCompleted = true;
-              this.callbacks.onBossRushRoundClear?.(2, 500);
-            }
-          } else {
-            this.callbacks.onSaveDataUpdate?.({ hasCompletedGame: true });
-          }
+          this.callbacks.onSaveDataUpdate?.({ hasCompletedGame: true });
         }
         return;
       }

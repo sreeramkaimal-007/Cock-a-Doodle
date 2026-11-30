@@ -9,7 +9,8 @@ import {
 import { GameScreen, SaveData, GrowthStage, ChickenGender, ArmorType, SwordType } from '../game/types';
 import { LEVELS } from '../game/levels';
 import { Renderer } from '../game/renderer';
-import { getQuestsWithStatus, getBadgesWithStatus, countUnclaimedQuests, SPEED_DEMON_TIME_LIMIT_MS } from '../game/quests';
+import { getQuestsWithStatus, getBadgesWithStatus, countUnclaimedQuests } from '../game/quests';
+import { getDailyChallengesWithStatus } from '../game/dailyChallenges';
 import { getBestiaryProgress } from '../game/bestiary';
 import { audio } from '../game/audio';
 import { CHICKEN_SKINS, getSkinDefinition } from '../game/skins';
@@ -24,7 +25,7 @@ import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { BestiaryView } from './BestiaryView';
 import { PixelEmoteIcon } from './PixelEmoteIcons';
 import { FastTravelPanel } from './FastTravelPanel';
-import { BossRushHighScores, formatBossRushTime } from './BossRushHighScores';
+import { DailyQuestPanel } from './DailyQuestPanel';
 
 interface ModalProps {
   currentScreen: GameScreen;
@@ -37,11 +38,6 @@ interface ModalProps {
   onDismissFoundBadge?: () => void;
   onStartGame: (levelId?: number, watchIntro?: boolean) => void;
   onStartNewRun?: () => void;
-  onStartBossRush?: () => void;
-  bossRushBonusCoins?: number;
-  bossRushClearTimeMs?: number | null;
-  bossRushScoreStatus?: 'idle' | 'saving' | 'saved' | 'error' | 'unverified';
-  isBossRush?: boolean;
   onSelectGender: (gender: ChickenGender) => void;
   onResume: () => void;
   onRestartLevel: () => void;
@@ -54,6 +50,8 @@ interface ModalProps {
   onToggleMusic: () => void;
   onResetProgress: () => void;
   onClaimQuest?: (questId: string, rewardCoins: number) => void;
+  onClaimDailyChallenge?: (challengeId: string, rewardCoins: number) => void;
+  onClaimDailyAllBonus?: () => void;
   onPurchaseUpgrade?: (cost: number, itemType: 'heart' | 'speed' | 'jump' | 'magnet' | 'revive' | 'lucky_corn' | 'iron_beak' | 'glider' | 'plumage' | 'armor' | 'sword' | 'shield', tierValue?: string) => boolean;
   onMarkShopVisited?: () => void;
   onClaimBossReward?: () => void;
@@ -970,10 +968,6 @@ export const GameModals: React.FC<ModalProps> = ({
   onDismissFoundBadge,
   onStartGame,
   onStartNewRun,
-  onStartBossRush,
-  bossRushBonusCoins = 0,
-  bossRushClearTimeMs = null,
-  bossRushScoreStatus = 'idle',
   onSelectGender,
   onResume,
   onRestartLevel,
@@ -986,6 +980,8 @@ export const GameModals: React.FC<ModalProps> = ({
   onToggleMusic,
   onResetProgress,
   onClaimQuest,
+  onClaimDailyChallenge,
+  onClaimDailyAllBonus,
   onPurchaseUpgrade,
   onMarkShopVisited,
   onClaimBossReward,
@@ -1004,7 +1000,7 @@ export const GameModals: React.FC<ModalProps> = ({
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
   const [selectedGender, setSelectedGender] = useState<ChickenGender>(saveData.gender || 'rooster');
   const [previewStage, setPreviewStage] = useState<GrowthStage>('adult');
-  const [questTab, setQuestTab] = useState<'quests' | 'badges'>('quests');
+  const [questTab, setQuestTab] = useState<'daily' | 'quests' | 'badges'>('daily');
   
   // Real-time clock for 2-hour shop cooldown
   const [nowTime, setNowTime] = useState<number>(Date.now());
@@ -1260,10 +1256,7 @@ export const GameModals: React.FC<ModalProps> = ({
   const renderBadgeFoundPopup = () => {
     if (!foundBadge) return null;
     const isSecret = Boolean((foundBadge as any).isSecret);
-    const isSpeedDemon = foundBadge.id === 'speed_demon';
-    const tierColor = isSpeedDemon
-      ? 'text-rose-300 drop-shadow-[0_0_14px_rgba(244,63,94,0.85)]'
-      : isSecret 
+    const tierColor = isSecret
       ? 'text-purple-300 drop-shadow-[0_0_12px_rgba(192,132,252,0.8)]'
       : foundBadge.tier === 'diamond'
       ? 'text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.7)]'
@@ -1273,9 +1266,7 @@ export const GameModals: React.FC<ModalProps> = ({
       ? 'text-slate-200 drop-shadow-[0_0_8px_rgba(226,232,240,0.6)]'
       : 'text-amber-500 drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]';
 
-    const tierBorder = isSpeedDemon
-      ? 'border-rose-500 bg-gradient-to-b from-rose-950/95 via-slate-900/95 to-slate-950/95 shadow-[0_0_55px_rgba(244,63,94,0.5)]'
-      : isSecret
+    const tierBorder = isSecret
       ? 'border-purple-500 bg-purple-950/95 shadow-[0_0_50px_rgba(168,85,247,0.45)]'
       : foundBadge.tier === 'diamond'
       ? 'border-cyan-400 bg-slate-900/95 shadow-[0_0_40px_rgba(34,211,238,0.4)]'
@@ -1304,23 +1295,13 @@ export const GameModals: React.FC<ModalProps> = ({
         >
           {/* Header Tag */}
           <div className="flex items-center gap-2 text-[9px] font-pixel-arcade text-yellow-300 mb-3.5">
-            {isSpeedDemon ? (
-              <Zap className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
-            )}
+            <Sparkles className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
             <span>
-              {isSpeedDemon
-                ? 'SPEED RUN BADGE UNLOCKED!'
-                : isSecret
+              {isSecret
                 ? 'SUPER SECRET BADGE DISCOVERED!'
                 : 'HERO BADGE UNLOCKED!'}
             </span>
-            {isSpeedDemon ? (
-              <Zap className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
-            )}
+            <Sparkles className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
           </div>
 
           {/* Pixel Icon Showcase with Celebratory Pop & Claim Burst Animation */}
@@ -1338,11 +1319,7 @@ export const GameModals: React.FC<ModalProps> = ({
                 ? { duration: 0.22, ease: [0.16, 1, 0.3, 1] }
                 : { type: 'spring', stiffness: 360, damping: 18, delay: 0.08 }
             }
-            className={`w-20 h-20 border-2 flex items-center justify-center mb-3 relative will-change-transform ${
-              isSpeedDemon
-                ? 'bg-gradient-to-b from-rose-500/35 via-amber-500/20 to-slate-950 border-rose-400 shadow-[0_0_28px_rgba(244,63,94,0.45)]'
-                : 'bg-gradient-to-b from-yellow-500/25 to-slate-950 border-yellow-400 shadow-[0_0_25px_rgba(250,204,21,0.35)]'
-            }`}
+            className="w-20 h-20 border-2 flex items-center justify-center mb-3 relative will-change-transform bg-gradient-to-b from-yellow-500/25 to-slate-950 border-yellow-400 shadow-[0_0_25px_rgba(250,204,21,0.35)]"
           >
             <PixelQuestIcon name={foundBadge.icon} className="w-12 h-12" />
           </motion.div>
@@ -1363,9 +1340,7 @@ export const GameModals: React.FC<ModalProps> = ({
 
           {/* Tier Label */}
           <div className="mb-2.5 text-[8.5px] font-pixel-arcade uppercase tracking-wider text-slate-300">
-            {isSpeedDemon
-              ? 'DIAMOND TIER · BOSS RUSH SPEEDRUN'
-              : isSecret
+            {isSecret
               ? 'SUPER SECRET TIER'
               : `${foundBadge.tier.toUpperCase()} TIER`}
           </div>
@@ -1779,40 +1754,15 @@ export const GameModals: React.FC<ModalProps> = ({
               onJumpToLevel={onSelectLevel}
             />
 
-            {/* BOSS RUSH MODE BUTTON (Unlocked after defeating the final boss) */}
-            {Boolean(saveData.hasCompletedGame || saveData.hasFinishedEntireGame) && onStartBossRush && (
-              <button
-                type="button"
-                onClick={() => {
-                  audio.playFightFanfare();
-                  onStartBossRush();
-                }}
-                className="w-full min-h-[48px] py-2.5 px-4 bg-gradient-to-b from-rose-950/95 via-slate-900/95 to-slate-950 hover:from-rose-900/95 hover:via-slate-800/95 hover:to-slate-900 border-2 border-rose-500/85 hover:border-amber-400 shadow-[0_3px_0_#020617] active:translate-y-0.5 active:shadow-[0_1px_0_#020617] transition-all flex items-center justify-between gap-2 cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-7 h-7 bg-rose-500/15 border border-rose-400/60 flex items-center justify-center shrink-0">
-                    <Flame className="w-4 h-4 text-rose-400 stroke-[2.4]" />
-                  </div>
-                  <div className="text-left min-w-0">
-                    <div className="text-[10px] sm:text-[11px] font-pixel-arcade font-bold text-rose-200 truncate">
-                      BOSS RUSH MODE
-                    </div>
-                    <div className="text-[8px] font-pixel-arcade text-amber-300/90 tabular-nums truncate">
-                      2 BOSSES · +650 BONUS COINS
-                    </div>
-                  </div>
-                </div>
-                <span className="text-[9px] font-pixel-arcade text-yellow-300 font-bold whitespace-nowrap shrink-0">
-                  FIGHT →
-                </span>
-              </button>
+            {/* DAILY QUEST SECTION (Daily Challenges with Bonus Coin Rewards) */}
+            {onClaimDailyChallenge && onClaimDailyAllBonus && (
+              <DailyQuestPanel
+                dailyChallenges={saveData.dailyChallenges}
+                onClaimChallenge={onClaimDailyChallenge}
+                onClaimAllBonus={onClaimDailyAllBonus}
+                defaultExpanded={true}
+              />
             )}
-
-            {/* BOSS RUSH HIGH SCORES (Persistent Top 5 Fastest Clear Times via Firestore) */}
-            <BossRushHighScores
-              currentUser={currentUser}
-              defaultExpanded={Boolean(saveData.hasCompletedGame || saveData.hasFinishedEntireGame)}
-            />
 
             {/* 2. CHICKEN GENDER CUSTOMIZER BUTTON */}
             <button
@@ -3115,111 +3065,6 @@ export const GameModals: React.FC<ModalProps> = ({
     );
   }
 
-  // --- Boss Rush Victory Screen ---
-  if (currentScreen === 'BOSS_RUSH_VICTORY') {
-    const earnedTotal = bossRushBonusCoins > 0 ? bossRushBonusCoins : 650;
-    return wrapWithPopup(
-      <div className="absolute inset-0 bg-slate-950/88 backdrop-blur-md flex flex-col items-center justify-center p-4 z-40 overflow-y-auto">
-        <div className="w-full max-w-md bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 border-2 border-amber-400 rounded-3xl p-6 sm:p-7 flex flex-col items-center text-center shadow-[0_0_65px_rgba(244,63,94,0.35)]">
-          <div className="w-12 h-12 bg-rose-950/90 border-2 border-amber-400 flex items-center justify-center mb-3 shadow-[0_3px_0_#020617]">
-            <Trophy className="w-6 h-6 text-yellow-300" />
-          </div>
-
-          <p className="font-pixel-arcade text-[9px] text-rose-300 tracking-wider mb-1">
-            GAUNTLET COMPLETE · 2 / 2 BOSSES
-          </p>
-          <h2 className="font-pixel-arcade text-lg sm:text-xl text-yellow-300 drop-shadow-[0_3px_0_#3b1302] mb-2">
-            BOSS RUSH CONQUERED!
-          </h2>
-          <p className="font-body text-slate-300 text-xs sm:text-sm mb-5 leading-relaxed">
-            You defeated both Old Farmer Jed and the Ancient Cockatrice back-to-back and claimed the Boss Rush coin bounty!
-          </p>
-
-          {/* Boss Defeat, Clear Time & Bonus Coin Breakdown */}
-          <div className="w-full bg-slate-950/85 border-2 border-slate-800 p-3.5 mb-5 space-y-2.5 text-left">
-            {bossRushClearTimeMs !== null && (
-              <div className="pb-2 border-b border-slate-800 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-pixel-arcade text-[9px] text-cyan-300 font-bold">CLEAR TIME</span>
-                  <span className="font-pixel-arcade text-xs text-emerald-300 font-bold tabular-nums">
-                    {formatBossRushTime(bossRushClearTimeMs)}
-                  </span>
-                </div>
-                {bossRushClearTimeMs < SPEED_DEMON_TIME_LIMIT_MS ? (
-                  <div className="flex items-center justify-between text-[11px] font-body text-rose-300">
-                    <span className="flex items-center gap-1.5 font-semibold">
-                      <PixelQuestIcon name="speed_demon" className="w-3.5 h-3.5 shrink-0" />
-                      <span>Speed Demon Badge Earned</span>
-                    </span>
-                    <span className="font-pixel-arcade text-[8px] text-amber-300 tabular-nums">UNDER 03:00</span>
-                  </div>
-                ) : !(saveData.unlockedBadges || []).includes('speed_demon') ? (
-                  <p className="text-[10px] font-body text-slate-400">
-                    Finish under 03:00.00 (180s) to unlock the Speed Demon badge.
-                  </p>
-                ) : null}
-              </div>
-            )}
-            <div className="flex items-center justify-between text-xs pb-2 border-b border-slate-800">
-              <span className="font-body font-semibold text-slate-200">Round 1 · Old Farmer Jed</span>
-              <span className="font-pixel-arcade text-[10px] text-amber-300 font-bold tabular-nums">+150 COINS</span>
-            </div>
-            <div className="flex items-center justify-between text-xs pb-2 border-b border-slate-800">
-              <span className="font-body font-semibold text-slate-200">Round 2 · Ancient Cockatrice</span>
-              <span className="font-pixel-arcade text-[10px] text-amber-300 font-bold tabular-nums">+500 COINS</span>
-            </div>
-            <div className="flex items-center justify-between pt-0.5">
-              <span className="font-pixel-arcade text-[9px] text-emerald-400 font-bold">TOTAL BONUS EARNED</span>
-              <span className="font-pixel-arcade text-xs text-yellow-300 font-bold tabular-nums">+{earnedTotal} COINS</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-slate-400">
-              <span className="font-body">Your Wallet Total</span>
-              <span className="font-pixel-arcade text-[10px] text-slate-200 tabular-nums">{saveData.totalCoins} COINS</span>
-            </div>
-            {bossRushScoreStatus !== 'idle' && (
-              <div className="pt-2 border-t border-slate-800 text-center text-[11px] font-body">
-                {bossRushScoreStatus === 'saving' && (
-                  <span className="text-slate-400">Saving clear time to Boss Rush Leaderboard...</span>
-                )}
-                {bossRushScoreStatus === 'saved' && (
-                  <span className="text-emerald-400 font-medium">Clear time saved to Boss Rush High Scores!</span>
-                )}
-                {bossRushScoreStatus === 'error' && (
-                  <span className="text-rose-300">Could not sync time to leaderboard right now.</span>
-                )}
-                {bossRushScoreStatus === 'unverified' && (
-                  <span className="text-slate-400">Sign in with a verified account to post times to the leaderboard.</span>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="w-full flex flex-col gap-2.5">
-            {onStartBossRush && (
-              <button
-                type="button"
-                onClick={() => {
-                  audio.playFightFanfare();
-                  onStartBossRush();
-                }}
-                className="w-full min-h-[46px] py-3 px-4 bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-500 hover:from-yellow-200 hover:via-amber-300 hover:to-amber-400 text-slate-950 font-pixel-arcade text-[10px] sm:text-xs font-bold border-2 border-amber-700 shadow-[0_3px_0_#78350f] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer whitespace-nowrap"
-              >
-                PLAY BOSS RUSH AGAIN
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onReturnToMenu}
-              className="w-full min-h-[42px] py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-slate-100 font-pixel-arcade text-[10px] font-bold border-2 border-slate-700 hover:border-amber-400 shadow-[0_3px_0_#020617] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer whitespace-nowrap"
-            >
-              MAIN MENU
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // --- Grand Finale "TO BE CONTINUED..." Sign Screen (Level 40 Completion) ---
   if (currentScreen === 'VICTORY') {
     return wrapWithPopup(
@@ -4251,6 +4096,7 @@ export const GameModals: React.FC<ModalProps> = ({
     const quests = getQuestsWithStatus(saveData);
     const badges = getBadgesWithStatus(saveData);
     const unclaimedCount = countUnclaimedQuests(saveData);
+    const dailySummary = getDailyChallengesWithStatus(saveData.dailyChallenges);
 
     return wrapWithPopup(
       <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto">
@@ -4260,52 +4106,83 @@ export const GameModals: React.FC<ModalProps> = ({
           <div className="flex items-center justify-between pb-3 border-b-2 border-yellow-500/60 mb-3">
             <div>
               <h2 className="font-pixel-arcade text-lg sm:text-xl text-yellow-400 font-bold drop-shadow-[0_2px_0_#3b1302]">
-                QUESTS & BADGES
+                QUESTS &amp; BADGES
               </h2>
               <p className="text-[9px] sm:text-[10px] text-yellow-400/80 font-pixel-arcade">
-                COMPLETE FEATS TO EARN PELLET COINS & TROPHIES
+                COMPLETE DAILY &amp; HERO FEATS TO EARN PELLET COINS
               </p>
             </div>
 
             {/* Quick Coin Status */}
-            <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 border-2 border-amber-600 px-3 py-1 rounded-xl shadow-[0_2px_0_#78350f]">
+            <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 border-2 border-amber-600 px-3 py-1 shadow-[0_2px_0_#78350f]">
               <PixelCoins className="w-4 h-4 shrink-0" />
-              <span className="font-pixel-arcade text-slate-950 text-xs font-bold">
+              <span className="font-pixel-arcade text-slate-950 text-xs font-bold tabular-nums">
                 {saveData.totalCoins} PELLET COINS
               </span>
             </div>
           </div>
 
           {/* Tab Switcher */}
-          <div className="flex items-center gap-2 mb-4 bg-slate-950/60 p-1.5 rounded-2xl border-2 border-yellow-500/60">
+          <div className="flex items-center gap-1.5 mb-4 bg-slate-950/60 p-1.5 border-2 border-yellow-500/60">
             <button
+              type="button"
+              onClick={() => setQuestTab('daily')}
+              className={`flex-1 py-2 px-2.5 font-pixel-arcade text-[9px] sm:text-[10px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                questTab === 'daily'
+                  ? 'bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 border border-amber-600 shadow-[0_2px_0_#78350f]'
+                  : 'text-yellow-400 hover:bg-slate-800'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <span>DAILY QUEST</span>
+              {dailySummary.unclaimedCount > 0 && (
+                <span className="px-1.5 py-0.5 bg-emerald-600 text-white text-[8px] tabular-nums">
+                  {dailySummary.unclaimedCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setQuestTab('quests')}
-              className={`flex-1 py-2 px-3 rounded-xl font-pixel-arcade text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${
+              className={`flex-1 py-2 px-2.5 font-pixel-arcade text-[9px] sm:text-[10px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 questTab === 'quests'
                   ? 'bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 border border-amber-600 shadow-[0_2px_0_#78350f]'
                   : 'text-yellow-400 hover:bg-slate-800'
               }`}
             >
-              <Scroll className="w-3.5 h-3.5" />
-              <span>QUESTS & REWARDS</span>
+              <Scroll className="w-3.5 h-3.5 shrink-0" />
+              <span>QUESTS</span>
               {unclaimedCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[9px]">
+                <span className="px-1.5 py-0.5 bg-rose-600 text-white text-[8px] tabular-nums">
                   {unclaimedCount}
                 </span>
               )}
             </button>
             <button
+              type="button"
               onClick={() => setQuestTab('badges')}
-              className={`flex-1 py-2 px-3 rounded-xl font-pixel-arcade text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${
+              className={`flex-1 py-2 px-2.5 font-pixel-arcade text-[9px] sm:text-[10px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 questTab === 'badges'
                   ? 'bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 border border-amber-600 shadow-[0_2px_0_#78350f]'
                   : 'text-yellow-400 hover:bg-slate-800'
               }`}
             >
-              <Award className="w-3.5 h-3.5" />
-              <span>HERO BADGES</span>
+              <Award className="w-3.5 h-3.5 shrink-0" />
+              <span>BADGES</span>
             </button>
           </div>
+
+          {/* Daily Quest Tab Content */}
+          {questTab === 'daily' && onClaimDailyChallenge && onClaimDailyAllBonus && (
+            <div className="mb-4">
+              <DailyQuestPanel
+                dailyChallenges={saveData.dailyChallenges}
+                onClaimChallenge={onClaimDailyChallenge}
+                onClaimAllBonus={onClaimDailyAllBonus}
+                embedded={true}
+              />
+            </div>
+          )}
 
           {/* Quests Tab Content */}
           {questTab === 'quests' && (

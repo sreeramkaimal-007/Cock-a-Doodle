@@ -45,9 +45,6 @@ interface GameHUDProps {
   onEquipArmor?: (armor: ArmorType) => void;
   onEquipSword?: (sword: SwordType) => void;
   onSelectInventoryItem?: (item: 'sword' | 'axe' | 'brush') => void;
-  bossRushRound?: 1 | 2 | null;
-  bossRushBonusCoins?: number;
-  bossRushElapsedMs?: number;
 }
 
 // Retro 8-bit Pixelated Flame Icon Component
@@ -412,9 +409,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onEquipArmor,
   onEquipSword,
   onSelectInventoryItem,
-  bossRushRound = null,
-  bossRushBonusCoins = 0,
-  bossRushElapsedMs = 0,
 }) => {
   const [openSlotMenu, setOpenSlotMenu] = React.useState<'none' | 'armor' | 'sword'>('none');
 
@@ -499,35 +493,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               );
             })}
           </div>
-
-          {/* Boss Rush Round, Live Timer & Bonus Coins HUD Indicator (respects Hide UI toggle) */}
-          {bossRushRound !== null && !hideUI && (() => {
-            const safeMs = Math.max(0, Math.round(bossRushElapsedMs));
-            const totalSecs = Math.floor(safeMs / 1000);
-            const mins = Math.floor(totalSecs / 60);
-            const secs = totalSecs % 60;
-            const tenths = Math.floor((safeMs % 1000) / 100);
-            const timerLabel = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${tenths}`;
-            return (
-              <div
-                className="flex items-center gap-2 bg-gradient-to-r from-rose-950 via-slate-950 to-amber-950 border-[2.5px] border-amber-400 px-2.5 py-1 shadow-[2px_2px_0_#000000] whitespace-nowrap"
-                title={bossRushRound === 1 ? 'Boss Rush Round 1/2: Old Farmer Jed (+150 Bonus Coins)' : 'Boss Rush Round 2/2: Ancient Cockatrice (+500 Bonus Coins)'}
-              >
-                <PixelFlameIcon className="w-3.5 h-3.5 shrink-0" />
-                <span className="font-pixel-arcade text-[8px] sm:text-[9px] text-rose-300 font-bold tracking-tight">
-                  BOSS RUSH R{bossRushRound}/2
-                </span>
-                <span className="text-slate-600 text-[8px]" aria-hidden="true">·</span>
-                <span className="font-pixel-arcade text-[8px] sm:text-[9px] text-emerald-300 font-bold tabular-nums">
-                  {timerLabel}
-                </span>
-                <span className="text-slate-600 text-[8px]" aria-hidden="true">·</span>
-                <span className="font-pixel-arcade text-[8px] sm:text-[9px] text-yellow-300 font-bold tabular-nums">
-                  +{bossRushBonusCoins}
-                </span>
-              </div>
-            );
-          })()}
 
           {/* Active Snake Venom Poison Status & Countdown Timer */}
           {isPoisoned && (
