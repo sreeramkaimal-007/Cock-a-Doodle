@@ -6,7 +6,7 @@ import {
   Flame, Zap, AlertTriangle, HelpCircle, Settings,
   Star, Heart, Sparkles, Map, Scroll, Award, Store, ShoppingBag, Palette, BookOpen, Smile
 } from 'lucide-react';
-import { GameScreen, SaveData, GrowthStage, ChickenGender, ArmorType, SwordType } from '../game/types';
+import { GameScreen, SaveData, GrowthStage, ChickenGender, ArmorType, CombArmorType, SwordType } from '../game/types';
 import { LEVELS } from '../game/levels';
 import { Renderer } from '../game/renderer';
 import { getQuestsWithStatus, getBadgesWithStatus, countUnclaimedQuests } from '../game/quests';
@@ -14,6 +14,7 @@ import { getDailyChallengesWithStatus } from '../game/dailyChallenges';
 import { getBestiaryProgress } from '../game/bestiary';
 import { audio } from '../game/audio';
 import { CHICKEN_SKINS, getSkinDefinition } from '../game/skins';
+import { COMB_ARMOR_CATALOG, getCombArmorDefinition } from '../game/combArmor';
 import { EMOTES, MAX_EMOTE_MILESTONE_PURCHASES, getNextEmoteMilestone, getShopPurchaseCount, getUnlockedEmotes, isEmoteUnlocked, getNewlyUnlockedEmotes } from '../game/emotes';
 import { BadgeItem } from '../game/types';
 import { 
@@ -21,6 +22,7 @@ import {
   PixelHen, PixelCrown, PixelBell, PixelLock, PixelSecret, PixelCheck,
   PixelCoins, PixelShop
 } from './PixelIcons';
+import { PixelHUDCombArmor } from './GameHUD';
 import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { BestiaryView } from './BestiaryView';
 import { PixelEmoteIcon } from './PixelEmoteIcons';
@@ -62,6 +64,8 @@ interface ModalProps {
   onBuySkin?: (skinId: string, cost: number) => boolean;
   onEquipSkin?: (skinId: string) => void;
   onUnlockSkin?: (skinId: string, autoEquip?: boolean) => void;
+  onBuyCombArmor?: (combArmorId: Exclude<CombArmorType, 'none'>, cost: number) => boolean;
+  onEquipCombArmor?: (combArmorId: CombArmorType) => void;
   onChangeDifficulty?: (diff: 'easy' | 'normal' | 'hard') => void;
   currentUser?: { email?: string | null; displayName?: string | null; uid?: string; emailVerified?: boolean } | null;
   onLogOut?: () => void;
@@ -186,11 +190,12 @@ const ChickenPreviewCanvas: React.FC<{
   gender: ChickenGender;
   stage: GrowthStage;
   armor?: ArmorType;
+  combArmor?: CombArmorType;
   sword?: SwordType;
   skin?: string;
   renderer?: Renderer | null;
   size?: number;
-}> = ({ gender, stage, armor = 'none', sword = 'none', skin = 'classic', renderer, size = 120 }) => {
+}> = ({ gender, stage, armor = 'none', combArmor = 'none', sword = 'none', skin = 'classic', renderer, size = 120 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const localRendererRef = useRef<Renderer | null>(null);
@@ -262,6 +267,7 @@ const ChickenPreviewCanvas: React.FC<{
             isJumping: false,
             isAttacking: false,
             skin,
+            combArmor,
           }
         );
       }
@@ -271,7 +277,7 @@ const ChickenPreviewCanvas: React.FC<{
 
     animId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(animId);
-  }, [gender, stage, armor, sword, skin, renderer]);
+  }, [gender, stage, armor, combArmor, sword, skin, renderer]);
 
   return (
     <canvas
@@ -992,6 +998,8 @@ export const GameModals: React.FC<ModalProps> = ({
   onBuySkin,
   onEquipSkin,
   onUnlockSkin,
+  onBuyCombArmor,
+  onEquipCombArmor,
   onChangeDifficulty,
   currentUser,
   onLogOut,
@@ -1011,10 +1019,11 @@ export const GameModals: React.FC<ModalProps> = ({
     return () => clearInterval(timer);
   }, []);
   
-  // Shop tabs & Appearance preview state
-  const [shopTab, setShopTab] = useState<'upgrades' | 'appearance' | 'emotes'>('upgrades');
+  // Shop tabs & Appearance / Comb Gear preview state
+  const [shopTab, setShopTab] = useState<'upgrades' | 'comb_armor' | 'appearance' | 'emotes'>('upgrades');
   const [appearanceStage, setAppearanceStage] = useState<GrowthStage>('adult');
   const [previewSkinId, setPreviewSkinId] = useState<string>(saveData.selectedSkin || 'classic');
+  const [previewCombArmorId, setPreviewCombArmorId] = useState<CombArmorType>(saveData.comb_armor || 'copper_crest');
   const [skinRarityFilter, setSkinRarityFilter] = useState<'ALL' | 'Common' | 'Rare' | 'Epic' | 'Legendary' | 'Mythic' | 'Secret'>('ALL');
 
   // Post-Boss Silkie Sam dialogue state & Secret Skin / 1,000,000 Coin reward
@@ -3477,21 +3486,38 @@ export const GameModals: React.FC<ModalProps> = ({
             const nextMilestone = getNextEmoteMilestone(saveData);
             return (
               <>
-                <div className="flex items-center gap-2 mb-3 select-none">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 mb-3 select-none">
                   <button
                     type="button"
                     onClick={() => {
                       setShopTab('upgrades');
                       speakDialogue("Need combat armor or charms? Browse our sturdy masterwork gear!", 'talk');
                     }}
-                    className={`flex-1 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-2xl font-pixel-arcade text-[9.5px] sm:text-xs font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm ${
+                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[9px] sm:text-[10px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       shopTab === 'upgrades'
                         ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 text-slate-950 border-amber-600 shadow-[0_3px_0_#78350f,0_0_15px_rgba(245,158,11,0.35)]'
                         : 'bg-slate-900/90 text-yellow-400/80 border-yellow-500/40 hover:bg-slate-800 hover:text-yellow-300'
                     }`}
                   >
-                    <Zap className="w-4 h-4 stroke-[2.5] shrink-0" />
+                    <Zap className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
                     <span>UPGRADES</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShopTab('comb_armor');
+                      setPreviewCombArmorId(saveData.comb_armor && saveData.comb_armor !== 'none' ? saveData.comb_armor : 'copper_crest');
+                      speakDialogue("Protect that proud comb! Try on custom forged comb crests and tiaras!", 'talk');
+                    }}
+                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[9px] sm:text-[10px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
+                      shopTab === 'comb_armor'
+                        ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 text-slate-950 border-amber-600 shadow-[0_3px_0_#78350f,0_0_15px_rgba(245,158,11,0.35)]'
+                        : 'bg-slate-900/90 text-yellow-400/80 border-yellow-500/40 hover:bg-slate-800 hover:text-yellow-300'
+                    }`}
+                  >
+                    <PixelHUDCombArmor type={saveData.comb_armor || 'copper_crest'} className="w-4 h-4 shrink-0" />
+                    <span>COMB GEAR</span>
                   </button>
 
                   <button
@@ -3500,13 +3526,13 @@ export const GameModals: React.FC<ModalProps> = ({
                       setShopTab('appearance');
                       speakDialogue("Trying on new plumage? Our feathers are dyed with enchanted elderberries!", 'talk');
                     }}
-                    className={`flex-1 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-2xl font-pixel-arcade text-[9.5px] sm:text-xs font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm ${
+                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[9px] sm:text-[10px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       shopTab === 'appearance'
                         ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 text-slate-950 border-amber-600 shadow-[0_3px_0_#78350f,0_0_15px_rgba(245,158,11,0.35)]'
                         : 'bg-slate-900/90 text-yellow-400/80 border-yellow-500/40 hover:bg-slate-800 hover:text-yellow-300'
                     }`}
                   >
-                    <Palette className="w-4 h-4 stroke-[2.5] shrink-0" />
+                    <Palette className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
                     <span>APPEARANCE</span>
                   </button>
 
@@ -3516,13 +3542,13 @@ export const GameModals: React.FC<ModalProps> = ({
                       setShopTab('emotes');
                       speakDialogue("Shop with me to unlock expressive pixel Emotes! Press T or keys 1-6 in-game!", 'talk');
                     }}
-                    className={`flex-1 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-2xl font-pixel-arcade text-[9.5px] sm:text-xs font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm ${
+                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[9px] sm:text-[10px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       shopTab === 'emotes'
                         ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 text-slate-950 border-amber-600 shadow-[0_3px_0_#78350f,0_0_15px_rgba(245,158,11,0.35)]'
                         : 'bg-slate-900/90 text-yellow-400/80 border-yellow-500/40 hover:bg-slate-800 hover:text-yellow-300'
                     }`}
                   >
-                    <Smile className="w-4 h-4 stroke-[2.5] shrink-0" />
+                    <Smile className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
                     <span>EMOTES ({unlockedEmoteCount}/{EMOTES.length})</span>
                   </button>
                 </div>
@@ -3645,6 +3671,203 @@ export const GameModals: React.FC<ModalProps> = ({
           )}
 
           {/* ═══════════════════════════════════════════════════════════════
+              TAB 1B: COMB GEAR (comb_armor EQUIPMENT SLOT)
+              ═══════════════════════════════════════════════════════════════ */}
+          {shopTab === 'comb_armor' && (() => {
+            const equippedComb = saveData.comb_armor || 'none';
+            const ownedCombList = Array.from(
+              new Set<CombArmorType>(['copper_crest', ...(saveData.unlockedCombArmors || []), ...(equippedComb !== 'none' ? [equippedComb] : [])])
+            );
+            const activePreviewDef = getCombArmorDefinition(previewCombArmorId) || COMB_ARMOR_CATALOG[0];
+
+            return (
+              <div className="flex flex-col mb-2">
+                {/* Growth Stage Switcher for Live Comb Armor Preview */}
+                <div className="grid grid-cols-4 gap-1 p-1 bg-slate-950 border-2 border-slate-700 mb-2.5 w-full">
+                  {[
+                    { id: 'baby', label: 'Baby', icon: <PixelChick className="w-3.5 h-3.5" /> },
+                    { id: 'juvenile', label: 'Juvenile', icon: <PixelJuvenile className="w-3.5 h-3.5" /> },
+                    { id: 'teen', label: 'Teen', icon: <PixelRooster className="w-3.5 h-3.5" /> },
+                    { id: 'adult', label: 'Adult', icon: <PixelCrown className="w-3.5 h-3.5" /> },
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setAppearanceStage(tab.id as GrowthStage)}
+                      className={`min-h-[34px] py-1 px-1.5 text-[9px] sm:text-[10px] font-pixel-arcade transition-all cursor-pointer flex items-center justify-center gap-1 border ${
+                        appearanceStage === tab.id
+                          ? 'bg-yellow-400 text-slate-950 border-amber-600 font-bold shadow-[0_2px_0_#78350f]'
+                          : 'bg-slate-900 text-slate-300 border-slate-800 hover:text-yellow-300 hover:border-slate-600'
+                      }`}
+                    >
+                      {tab.icon}
+                      <span className="whitespace-nowrap">{tab.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Live Comb Armor Preview Panel */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950/50 border-2 border-yellow-500/80 mb-3 pixel-panel-bevel">
+                  <div className="shrink-0 border-2 border-slate-700 bg-slate-950 p-1">
+                    <ChickenPreviewCanvas
+                      gender={saveData.gender || 'rooster'}
+                      stage={appearanceStage}
+                      armor={saveData.armor || 'none'}
+                      combArmor={previewCombArmorId}
+                      sword={saveData.sword || 'none'}
+                      skin={saveData.selectedSkin || 'classic'}
+                      renderer={renderer}
+                      size={112}
+                    />
+                  </div>
+
+                  <div className="flex-1 text-left">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+                      <span className="font-pixel-arcade text-xs text-yellow-300 font-bold">
+                        {activePreviewDef.name}
+                      </span>
+                      <span className="text-[9px] font-pixel-arcade text-amber-300/90">
+                        {activePreviewDef.rarity.toUpperCase()} · COMB SLOT
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-emerald-300 font-pixel-arcade mb-1.5">
+                      PERK: {activePreviewDef.perkLabel}
+                    </p>
+                    <p className="text-xs text-slate-300 font-body leading-snug">
+                      {activePreviewDef.description}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[9px] font-pixel-arcade text-slate-400">
+                      <span>
+                        EQUIPPED: {equippedComb === 'none' ? 'NONE' : (getCombArmorDefinition(equippedComb)?.name.toUpperCase() || equippedComb)}
+                      </span>
+                      {equippedComb !== 'none' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onEquipCombArmor?.('none');
+                            setPreviewCombArmorId('none');
+                            speakDialogue("Comb gear unequipped! Letting that natural comb shine!", 'talk');
+                          }}
+                          className="px-2 py-1 border border-slate-600 bg-slate-900 hover:bg-slate-800 text-slate-200 cursor-pointer whitespace-nowrap"
+                        >
+                          UNEQUIP
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Special Comb Equipment Cards Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[38vh] overflow-y-auto pr-1 touch-pan-y scrollbar-thin">
+                  {COMB_ARMOR_CATALOG.map(item => {
+                    const isOwned = ownedCombList.includes(item.id);
+                    const isEquipped = equippedComb === item.id;
+                    const canAfford = saveData.totalCoins >= item.cost;
+
+                    return (
+                      <div
+                        key={item.id}
+                        onMouseEnter={() => setPreviewCombArmorId(item.id)}
+                        onClick={() => setPreviewCombArmorId(item.id)}
+                        className={`p-3 border-2 transition-all flex flex-col justify-between cursor-pointer ${
+                          isEquipped
+                            ? 'bg-emerald-950/35 border-emerald-400 shadow-[0_0_16px_rgba(16,185,129,0.2)]'
+                            : previewCombArmorId === item.id
+                            ? 'bg-slate-900 border-yellow-300'
+                            : 'bg-gradient-to-b from-slate-900 to-slate-950 border-yellow-500/60 hover:border-yellow-300'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5 mb-2.5">
+                          <div className={`w-10 h-10 border-2 flex items-center justify-center shrink-0 ${item.accent}`}>
+                            <PixelHUDCombArmor type={item.id} className="w-6 h-6" />
+                          </div>
+                          <div className="text-left flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <h4 className="font-pixel-arcade text-[10px] text-yellow-300 font-bold truncate">
+                                {item.name}
+                              </h4>
+                              <span className="text-[8px] font-pixel-arcade text-amber-300/80 shrink-0">
+                                {item.rarity.toUpperCase()}
+                              </span>
+                            </div>
+                            <div className="text-[9px] font-pixel-arcade text-emerald-300 mt-0.5">
+                              {item.perkLabel}
+                            </div>
+                            <p className="text-[10px] text-slate-300 font-body leading-snug mt-1">
+                              {item.description}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+                          {isOwned ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (isEquipped) {
+                                  onEquipCombArmor?.('none');
+                                  speakDialogue(`Removed ${item.name}!`, 'talk');
+                                } else {
+                                  onEquipCombArmor?.(item.id);
+                                  setPreviewCombArmorId(item.id);
+                                  speakDialogue(`Equipped ${item.name} right on your comb!`, 'purchase');
+                                }
+                              }}
+                              className={`min-h-[34px] w-full px-3 py-1.5 font-pixel-arcade text-[9px] font-bold border-2 transition-all cursor-pointer ${
+                                isEquipped
+                                  ? 'bg-emerald-950/80 border-emerald-400 text-emerald-300 hover:bg-emerald-900'
+                                  : 'bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-slate-950 border-amber-700 shadow-[0_2px_0_#78350f]'
+                              }`}
+                            >
+                              {isEquipped ? '✓ EQUIPPED (CLICK TO UNEQUIP)' : 'EQUIP ON COMB'}
+                            </button>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-1.5">
+                                <PixelCoins className="w-3.5 h-3.5 shrink-0" />
+                                <span className="font-pixel-arcade text-[10px] text-yellow-300 font-bold tabular-nums">
+                                  {item.cost}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={!canAfford || isShopClosed}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (isShopClosed) {
+                                    speakDialogue("Sorry, we are currently closed! Please check back later!", 'again');
+                                    return;
+                                  }
+                                  if (!canAfford) return;
+                                  const ok = onBuyCombArmor?.(item.id, item.cost);
+                                  if (ok) {
+                                    setPreviewCombArmorId(item.id);
+                                    speakDialogue(`${item.name} fitted snugly on your comb! Looking legendary!`, 'purchase');
+                                  }
+                                }}
+                                className={`min-h-[34px] px-3 py-1.5 font-pixel-arcade text-[9px] font-bold border-2 transition-all cursor-pointer whitespace-nowrap ${
+                                  isShopClosed
+                                    ? 'bg-rose-950/80 text-rose-300 border-rose-600/70 opacity-80'
+                                    : canAfford
+                                    ? 'bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-slate-950 border-amber-700 shadow-[0_2px_0_#78350f]'
+                                    : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed opacity-60'
+                                }`}
+                              >
+                                {isShopClosed ? 'CLOSED' : 'BUY & EQUIP'}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* ═══════════════════════════════════════════════════════════════
               TAB 2: APPEARANCE SHOP & COLOR VARIATIONS
               ═══════════════════════════════════════════════════════════════ */}
           {shopTab === 'appearance' && (
@@ -3709,6 +3932,7 @@ export const GameModals: React.FC<ModalProps> = ({
                         gender={saveData.gender || 'rooster'}
                         stage={appearanceStage}
                         armor={saveData.armor || 'none'}
+                        combArmor={saveData.comb_armor || 'none'}
                         sword={saveData.sword || 'none'}
                         skin={previewSkinId}
                         renderer={renderer}

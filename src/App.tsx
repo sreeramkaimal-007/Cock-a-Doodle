@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { GameEngine } from './game/engine';
 import { GameRenderer } from './game/renderer';
-import { GameScreen, SaveData, GrowthStage, ChickenGender, ChickenSkinId, BadgeItem, EmoteId } from './game/types';
+import { GameScreen, SaveData, GrowthStage, ChickenGender, ChickenSkinId, BadgeItem, EmoteId, CombArmorType } from './game/types';
 import { loadSaveData, saveSaveData, clearSaveData } from './game/storage';
 import { audio } from './game/audio';
 import {
@@ -20,6 +20,7 @@ import {
   getDailyChallengesWithStatus,
   DAILY_ALL_CLEAR_BONUS_COINS,
 } from './game/dailyChallenges';
+import { isValidCombArmor, UNLOCKABLE_COMB_ARMORS } from './game/combArmor';
 import { EMOTES, getNewlyUnlockedEmotes, getUnlockedEmotes, isEmoteUnlocked } from './game/emotes';
 import { GameHUD } from './components/GameHUD';
 import { GameModals } from './components/GameModals';
@@ -112,9 +113,13 @@ export default function App() {
           totalCoins: typeof remote.totalCoins === 'number' ? remote.totalCoins : prev.totalCoins,
           gender: remote.gender === 'hen' ? 'hen' : (remote.gender === 'rooster' ? 'rooster' : prev.gender),
           armor: remote.armor || prev.armor,
+          comb_armor: isValidCombArmor(remote.comb_armor) ? remote.comb_armor : prev.comb_armor,
           sword: remote.sword || prev.sword,
           selectedSkin: remote.selectedSkin || prev.selectedSkin,
           unlockedArmors: Array.isArray(remote.unlockedArmors) ? remote.unlockedArmors : prev.unlockedArmors,
+          unlockedCombArmors: Array.isArray(remote.unlockedCombArmors)
+            ? Array.from(new Set(['copper_crest', ...remote.unlockedCombArmors.filter((c: unknown) => typeof c === 'string' && UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>))])) as CombArmorType[]
+            : prev.unlockedCombArmors,
           unlockedSwords: Array.isArray(remote.unlockedSwords) ? remote.unlockedSwords : prev.unlockedSwords,
           unlockedBadges: Array.isArray(remote.unlockedBadges)
             ? Array.from(new Set([...(prev.unlockedBadges || []), ...remote.unlockedBadges.filter((b: unknown) => typeof b === 'string')]))
@@ -134,6 +139,8 @@ export default function App() {
           totalCoins: 0,
           gender: 'rooster',
           armor: 'none',
+          comb_armor: 'none',
+          unlockedCombArmors: ['copper_crest'],
           sword: 'none',
           selectedSkin: 'classic',
           hasShield: false,
@@ -421,11 +428,15 @@ export default function App() {
       if (auth.currentUser && auth.currentUser.emailVerified) {
         const uid = auth.currentUser.uid;
         const safeArmor = ['none', 'iron', 'gold', 'diamond', 'netherite', 'coral'].includes(next.armor) ? next.armor : 'none';
+        const safeCombArmor = isValidCombArmor(next.comb_armor) ? next.comb_armor : 'none';
         const safeSword = ['none', 'iron', 'gold', 'diamond', 'coral', 'netherite'].includes(next.sword) ? next.sword : 'none';
         const safeGender = next.gender === 'hen' ? 'hen' : 'rooster';
         const safeLevel = Math.max(1, Math.min(40, Math.round(Number(next.unlockedLevel) || 1)));
         const safeCoins = Math.max(0, Math.floor(Number(next.totalCoins) || 0));
         const safeUnlockedArmors = Array.from(new Set((next.unlockedArmors || []).filter(a => ['iron', 'gold', 'diamond', 'netherite', 'coral'].includes(a)))).slice(0, 10);
+        const safeUnlockedCombArmors = Array.from(
+          new Set(['copper_crest', ...(next.unlockedCombArmors || []).filter(c => UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>))])
+        ).slice(0, 10);
         const safeUnlockedSwords = Array.from(new Set((next.unlockedSwords || []).filter(s => ['iron', 'gold', 'diamond', 'coral', 'netherite'].includes(s)))).slice(0, 10);
         const safeUnlockedBadges = Array.from(new Set((next.unlockedBadges || []).filter(b => typeof b === 'string' && b.length > 0 && b.length <= 64))).slice(0, 50);
         setDoc(doc(db, 'users', uid), {
@@ -436,9 +447,11 @@ export default function App() {
           totalCoins: safeCoins,
           gender: safeGender,
           armor: safeArmor,
+          comb_armor: safeCombArmor,
           sword: safeSword,
           selectedSkin: String(next.selectedSkin || 'classic').slice(0, 64),
           unlockedArmors: safeUnlockedArmors,
+          unlockedCombArmors: safeUnlockedCombArmors,
           unlockedSwords: safeUnlockedSwords,
           unlockedBadges: safeUnlockedBadges,
           hasShield: Boolean(next.hasShield),
@@ -1190,6 +1203,50 @@ export default function App() {
     });
   }, [updateSaveData]);
 
+  const handleBuyCombArmor = useCallback((combArmorId: Exclude<CombArmorType, 'none'>, cost: number): boolean => {
+    if (saveData.totalCoins < cost) return false;
+    audio.playCoin();
+    updateSaveData(prev => {
+      const currentUnlocked = Array.from(new Set<CombArmorType>(['copper_crest', ...(prev.unlockedCombArmors || [])]));
+      const nextUnlocked = currentUnlocked.includes(combArmorId) ? currentUnlocked : [...currentUnlocked, combArmorId];
+      const prevPurchases = prev.stats?.shopPurchases || 0;
+      const nextPurchases = cost > 0 ? prevPurchases + 1 : prevPurchases;
+      const newlyUnlocked = cost > 0 ? getNewlyUnlockedEmotes(prevPurchases, nextPurchases) : [];
+      const nextUnlockedEmotes = Array.from(
+        new Set([...(prev.unlockedEmotes || ['squawk']), ...newlyUnlocked.map(e => e.id)])
+      ) as EmoteId[];
+      if (newlyUnlocked.length > 0) {
+        audio.playBadgeUnlock();
+      }
+      return {
+        ...prev,
+        totalCoins: prev.totalCoins - cost,
+        comb_armor: combArmorId,
+        unlockedCombArmors: nextUnlocked,
+        unlockedEmotes: nextUnlockedEmotes,
+        stats: {
+          ...prev.stats,
+          shopPurchases: nextPurchases,
+        },
+      };
+    });
+    if (engineRef.current) {
+      engineRef.current.equipCombArmor(combArmorId);
+    }
+    return true;
+  }, [saveData.totalCoins, updateSaveData]);
+
+  const handleEquipCombArmor = useCallback((combArmorId: CombArmorType) => {
+    audio.playCoin();
+    updateSaveData(prev => ({
+      ...prev,
+      comb_armor: combArmorId,
+    }));
+    if (engineRef.current) {
+      engineRef.current.equipCombArmor(combArmorId);
+    }
+  }, [updateSaveData]);
+
   const handleChangeDifficulty = useCallback((diff: 'easy' | 'normal' | 'hard') => {
     audio.playCoin();
     updateSaveData(prev => ({
@@ -1620,8 +1677,11 @@ export default function App() {
           renderer.renderFarmer(engine.level.farmer, engine.camera, engine.time);
         }
 
-        // Player Chick with armor, sword, crouch tuck, held axe, and equipped appearance skin
-        renderer.renderPlayer(engine.player, engine.camera, engine.time, engine.armorType, engine.swordType, { skin: saveData.selectedSkin || 'classic' });
+        // Player Chick with armor, comb_armor, sword, crouch tuck, held axe, and equipped appearance skin
+        renderer.renderPlayer(engine.player, engine.camera, engine.time, engine.armorType, engine.swordType, {
+          skin: saveData.selectedSkin || 'classic',
+          combArmor: engine.combArmorType,
+        });
 
         // World 7: Swooping Desert Falcons & Shield-Snatch Cutscene
         if (engine.level.falcons) {
@@ -1803,7 +1863,7 @@ export default function App() {
             worldName={currentLevelData.worldName}
             levelTitle={currentLevelData.title}
             health={playerHealth}
-            maxHealth={3 + (saveData.upgrades?.extraHearts || 0)}
+            maxHealth={3 + (saveData.upgrades?.extraHearts || 0) + (saveData.comb_armor === 'phoenix_crown' ? 1 : 0)}
             coins={saveData.totalCoins + coinsEarned}
             stage={playerStage}
             armor={saveData.armor}
@@ -1839,13 +1899,18 @@ export default function App() {
                 return next;
               });
             }}
+            combArmor={saveData.comb_armor || 'none'}
             unlockedArmors={saveData.unlockedArmors}
+            unlockedCombArmors={saveData.unlockedCombArmors}
             unlockedSwords={saveData.unlockedSwords}
             hasAxe={playerHasAxe || Boolean(saveData.hasAxe)}
             hasBrush={playerHasBrush || Boolean(saveData.hasBrush)}
             selectedItem={playerSelectedItem}
             onEquipArmor={(armorType) => {
               engineRef.current?.equipArmor(armorType);
+            }}
+            onEquipCombArmor={(combArmorType) => {
+              handleEquipCombArmor(combArmorType);
             }}
             onEquipSword={(swordType) => {
               engineRef.current?.equipSword(swordType);
@@ -1921,6 +1986,8 @@ export default function App() {
         onBuySkin={handleBuySkin}
         onEquipSkin={handleEquipSkin}
         onUnlockSkin={handleUnlockSkin}
+        onBuyCombArmor={handleBuyCombArmor}
+        onEquipCombArmor={handleEquipCombArmor}
         onChangeDifficulty={handleChangeDifficulty}
         currentUser={currentUser}
         onLogOut={handleLogOut}

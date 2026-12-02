@@ -1,6 +1,7 @@
 import React from 'react';
 import { Volume2, VolumeX, Music, Pause, Shield, Sword, Gamepad2, Home, LogOut, Maximize2, Minimize2, Lock, Smile, Eye, EyeOff } from 'lucide-react';
-import { GrowthStage, ArmorType, SwordType, EmoteId } from '../game/types';
+import { GrowthStage, ArmorType, CombArmorType, SwordType, EmoteId } from '../game/types';
+import { COMB_ARMOR_CATALOG, getCombArmorDefinition } from '../game/combArmor';
 import { EMOTES } from '../game/emotes';
 import { PixelChick, PixelJuvenile, PixelRooster, PixelCrown } from './PixelIcons';
 import { PixelEmoteIcon } from './PixelEmoteIcons';
@@ -14,6 +15,7 @@ interface GameHUDProps {
   coins: number;
   stage: GrowthStage;
   armor: ArmorType;
+  combArmor?: CombArmorType;
   sword: SwordType;
   fireResistTimer?: number;
   poisonTimer?: number;
@@ -38,11 +40,13 @@ interface GameHUDProps {
   hideUI?: boolean;
   onToggleHideUI?: () => void;
   unlockedArmors?: ArmorType[];
+  unlockedCombArmors?: CombArmorType[];
   unlockedSwords?: SwordType[];
   hasAxe?: boolean;
   hasBrush?: boolean;
   selectedItem?: 'sword' | 'axe' | 'brush';
   onEquipArmor?: (armor: ArmorType) => void;
+  onEquipCombArmor?: (combArmor: CombArmorType) => void;
   onEquipSword?: (sword: SwordType) => void;
   onSelectInventoryItem?: (item: 'sword' | 'axe' | 'brush') => void;
 }
@@ -372,12 +376,42 @@ const PixelHUDBrush: React.FC<{ className?: string }> = ({ className = 'w-4 h-4'
   </svg>
 );
 
+// Retro 8-bit Pixelated Comb Armor Crest Icon Component
+export const PixelHUDCombArmor: React.FC<{ type: CombArmorType; className?: string }> = ({ type, className = 'w-4 h-4' }) => {
+  const def = getCombArmorDefinition(type);
+  const dark = def ? def.palette.dark : '#0f172a';
+  const base = def ? def.palette.base : '#475569';
+  const bright = def ? def.palette.bright : '#64748b';
+  const shine = def ? def.palette.shine : '#94a3b8';
+  const gem = def ? def.palette.gem : '#64748b';
+
+  return (
+    <svg viewBox="0 0 12 12" className={className} style={{ shapeRendering: 'crispEdges' }}>
+      {/* Comb crest peaks */}
+      <rect x="2" y="2" width="2" height="4" fill={dark} />
+      <rect x="5" y="1" width="2" height="5" fill={dark} />
+      <rect x="8" y="2" width="2" height="4" fill={dark} />
+      <rect x="2" y="3" width="2" height="3" fill={bright} />
+      <rect x="5" y="2" width="2" height="4" fill={bright} />
+      <rect x="8" y="3" width="2" height="3" fill={bright} />
+      <rect x="5" y="2" width="1" height="2" fill={shine} />
+      {/* Snug comb browband */}
+      <rect x="1" y="6" width="10" height="4" fill={dark} />
+      <rect x="2" y="7" width="8" height="2" fill={base} />
+      <rect x="2" y="7" width="8" height="1" fill={bright} />
+      {/* Center inlaid crest gem */}
+      <rect x="5" y="7" width="2" height="2" fill={gem} />
+    </svg>
+  );
+};
+
 export const GameHUD: React.FC<GameHUDProps> = ({
   health,
   maxHealth,
   coins,
   stage,
   armor,
+  combArmor = 'none',
   sword,
   fireResistTimer = 0,
   poisonTimer = 0,
@@ -402,15 +436,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   hideUI = false,
   onToggleHideUI,
   unlockedArmors = [],
+  unlockedCombArmors = ['copper_crest'],
   unlockedSwords = [],
   hasAxe = false,
   hasBrush = false,
   selectedItem = 'sword',
   onEquipArmor,
+  onEquipCombArmor,
   onEquipSword,
   onSelectInventoryItem,
 }) => {
-  const [openSlotMenu, setOpenSlotMenu] = React.useState<'none' | 'armor' | 'sword'>('none');
+  const [openSlotMenu, setOpenSlotMenu] = React.useState<'none' | 'armor' | 'comb_armor' | 'sword'>('none');
 
   React.useEffect(() => {
     if (hideUI) {
@@ -429,11 +465,19 @@ export const GameHUD: React.FC<GameHUDProps> = ({
     return Array.from(list);
   }, [unlockedArmors, armor]);
 
+  const effectiveUnlockedCombArmors: CombArmorType[] = React.useMemo(() => {
+    const list = new Set<CombArmorType>(['copper_crest', ...unlockedCombArmors]);
+    if (combArmor && combArmor !== 'none') list.add(combArmor);
+    return Array.from(list);
+  }, [unlockedCombArmors, combArmor]);
+
   const effectiveUnlockedSwords: SwordType[] = React.useMemo(() => {
     const list = new Set<SwordType>(unlockedSwords);
     if (sword && sword !== 'none') list.add(sword);
     return Array.from(list);
   }, [unlockedSwords, sword]);
+
+  const activeCombArmorDef = getCombArmorDefinition(combArmor);
 
   const armorChoices: { id: ArmorType; label: string; shortLabel: string; accent: string }[] = [
     { id: 'none', label: 'No Armor', shortLabel: 'NONE', accent: 'text-slate-300 border-slate-600 bg-slate-900' },
@@ -442,6 +486,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({
     { id: 'diamond', label: 'Diamond Armor', shortLabel: 'DIAM', accent: 'text-cyan-200 border-cyan-400 bg-cyan-950' },
     { id: 'coral', label: 'Coral Armor', shortLabel: 'CORAL', accent: 'text-teal-200 border-rose-400 bg-rose-950' },
     { id: 'netherite', label: 'Netherite Armor', shortLabel: 'NETH', accent: 'text-purple-200 border-purple-400 bg-stone-950' },
+  ];
+
+  const combArmorChoices: { id: CombArmorType; label: string; shortLabel: string; perk: string; accent: string }[] = [
+    { id: 'none', label: 'No Comb Gear', shortLabel: 'NONE', perk: 'Bare chicken comb', accent: 'text-slate-300 border-slate-600 bg-slate-900' },
+    ...COMB_ARMOR_CATALOG.map(item => ({
+      id: item.id as CombArmorType,
+      label: item.name,
+      shortLabel: item.shortLabel,
+      perk: item.perkLabel,
+      accent: item.accent,
+    })),
   ];
 
   const swordChoices: { id: SwordType; label: string; shortLabel: string; accent: string }[] = [
@@ -726,6 +781,14 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               )}
             </div>
 
+            {/* Active Comb Armor readout when equipped */}
+            {activeCombArmorDef && (
+              <div className={`border-[3px] border-black px-3 sm:px-3.5 py-1 shadow-[3px_3px_0_#000000] flex items-center gap-1.5 text-[8px] sm:text-[9px] font-pixel-arcade transition-all ${activeCombArmorDef.accent}`}>
+                <PixelHUDCombArmor type={combArmor} className="w-3.5 h-3.5 shrink-0" />
+                <span>Comb: {activeCombArmorDef.name}</span>
+              </div>
+            )}
+
             {/* Button that shows our sword */}
             <div className={`border-[3px] border-black px-3 sm:px-3.5 py-1.5 shadow-[3px_3px_0_#000000] flex items-center gap-1.5 text-[8px] sm:text-[9.5px] font-pixel-arcade transition-all ${
               sword === 'netherite'
@@ -914,7 +977,46 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             </div>
           )}
 
-          {/* Main Compact Inventory Hotbar + Armor Slot */}
+          {/* Upward Comb Armor Selection Popup */}
+          {openSlotMenu === 'comb_armor' && onEquipCombArmor && (
+            <div className="bg-slate-950/95 border-[3px] border-black p-1.5 shadow-[4px_4px_0_#000000] flex items-center gap-1 flex-wrap justify-center max-w-[300px] sm:max-w-[380px]">
+              {combArmorChoices.map(choice => {
+                const isUnlocked = choice.id === 'none' || effectiveUnlockedCombArmors.includes(choice.id);
+                const isEquipped = combArmor === choice.id;
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    disabled={!isUnlocked}
+                    onClick={() => {
+                      if (!isUnlocked) return;
+                      onEquipCombArmor(choice.id);
+                      setOpenSlotMenu('none');
+                    }}
+                    className={`px-1.5 py-1 border-2 flex flex-col items-center justify-center gap-0.5 min-w-[46px] transition-all ${
+                      isUnlocked
+                        ? isEquipped
+                          ? `${choice.accent} ring-2 ring-yellow-300 cursor-pointer`
+                          : 'bg-slate-900 hover:bg-slate-800 border-slate-700 hover:border-yellow-400 text-slate-200 cursor-pointer'
+                        : 'bg-slate-900/50 border-slate-800 text-slate-600 opacity-60 cursor-not-allowed'
+                    }`}
+                    title={isUnlocked ? `Equip ${choice.label} (${choice.perk})` : `${choice.label} (Buy in Sam's Shop → Comb Gear)`}
+                  >
+                    {isUnlocked ? (
+                      <PixelHUDCombArmor type={choice.id} className="w-4 h-4" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 text-slate-600" />
+                    )}
+                    <span className="font-pixel-arcade text-[6.5px] font-bold tracking-tight">
+                      {choice.shortLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Main Compact Inventory Hotbar + Armor & Comb Armor Slots */}
           <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-950/92 border-[3px] border-black px-1.5 sm:px-2 py-1 shadow-[3px_3px_0_#000000]">
             {/* Slot 1: Sword Slot */}
             <button
@@ -1027,6 +1129,26 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               <PixelHUDShield type={armor} className={`w-4 h-4 sm:w-4.5 sm:h-4.5 ${armor === 'none' ? 'opacity-55' : ''}`} />
               <span className="font-pixel-arcade text-[6px] sm:text-[6.5px] font-bold leading-none tracking-tight">
                 {armor === 'none' ? 'ARMOR' : armor.slice(0, 4).toUpperCase()}
+              </span>
+            </button>
+
+            {/* Comb Armor Equipment Slot */}
+            <button
+              type="button"
+              onClick={() => setOpenSlotMenu(prev => (prev === 'comb_armor' ? 'none' : 'comb_armor'))}
+              className={`relative h-10 sm:h-11 px-2 border-2 flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer touch-manipulation ${
+                openSlotMenu === 'comb_armor'
+                  ? 'bg-amber-950 border-yellow-300 text-yellow-200 ring-1 ring-yellow-300/60'
+                  : activeCombArmorDef
+                  ? activeCombArmorDef.slotButtonClass
+                  : 'bg-slate-900 border-slate-600 text-slate-300 hover:bg-slate-800'
+              }`}
+              aria-label="Comb Armor Equipment Slot"
+              title={activeCombArmorDef ? `Comb Slot: ${activeCombArmorDef.name} (${activeCombArmorDef.perkLabel})` : 'Comb Armor Slot (Click to equip comb gear)'}
+            >
+              <PixelHUDCombArmor type={combArmor} className={`w-4 h-4 sm:w-4.5 sm:h-4.5 ${combArmor === 'none' ? 'opacity-55' : ''}`} />
+              <span className="font-pixel-arcade text-[6px] sm:text-[6.5px] font-bold leading-none tracking-tight">
+                {activeCombArmorDef ? activeCombArmorDef.shortLabel : 'COMB'}
               </span>
             </button>
           </div>
