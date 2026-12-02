@@ -549,10 +549,10 @@ export const LEVELS: LevelConfig[] = [
       ...coinLine('t9_3', 1800, 440, 5),
     ],
     chests: [
-      chest('t9_chest', 955, 174, 'iron_armor', 1),
+      chest('t9_chest', 955, 174, 'coins', 35),
     ],
     checkpoints: [cp('t9_cp', 975, 330)],
-    hint: 'A shiny treasure box above holds sturdy Iron Armor!'
+    hint: 'A shiny treasure box above holds a stash of golden coins!'
   },
 
   // ================= WORLD 3: THE JUVENILE CHICKEN (Level 10) =================
@@ -586,14 +586,14 @@ export const LEVELS: LevelConfig[] = [
       ...coinLine('j10_5', 2150, 440, 4),
     ],
     chests: [
-      chest('j10_chest', 1090, 283, 'iron_sword', 1),
+      chest('j10_chest', 1090, 283, 'coins', 40),
     ],
     checkpoints: [cp('j10_cp', 1395, 360)],
     enemies: [
       wolf('j10_w1', 1060, 396, 990, 1240),
       wolf('j10_w2', 1820, 396, 1750, 2000),
     ],
-    hint: 'You have no sword yet! Jump up and open the chest above the first wolf to get your Sword!'
+    hint: 'Use your sharp Peck (X or K) to fight back against hungry wolves!'
   },
 
   // ================= WORLD 4: THE JUNGLE OF FIRE (Levels 11-19) =================
@@ -602,7 +602,7 @@ export const LEVELS: LevelConfig[] = [
     world: 4,
     worldName: 'World 4: the Jungle lands',
     title: 'Teenage Awakening',
-    subtitle: 'Golden Armor and Golden Sword equipped! Volcanoes awaken!',
+    subtitle: 'Your fierce Teen Bite is ready! Volcanoes awaken!',
     worldWidth: 2600,
     worldHeight: 600,
     spawnPoint: { x: 100, y: 440 },
@@ -623,14 +623,14 @@ export const LEVELS: LevelConfig[] = [
       ...coinLine('jg11_4', 1800, 440, 5),
     ],
     chests: [
-      chest('jg11_c1', 1540, 334, 'gold_armor', 1),
+      chest('jg11_c1', 1540, 334, 'coins', 45),
     ],
     volcanoes: [
       volcano('v11_1', 940, 448, 1.5, 2.0, 2.5),
       volcano('v11_2', 1950, 448, 1.5, 2.0, 2.5),
     ],
     checkpoints: [cp('jg11_cp', 1360, 420)],
-    hint: 'Press X or K to strike with your Gold Sword! Watch volcanoes smoke before erupting!'
+    hint: 'Press X or K to Bite enemies! Watch volcanoes smoke before erupting!'
   },
   {
     id: 12,
@@ -703,7 +703,7 @@ export const LEVELS: LevelConfig[] = [
       boulder('b13_2', 2300, 462, -2.8),
     ],
     checkpoints: [cp('jg13_cp', 1510, 360)],
-    hint: 'Boulders cannot be stopped by your sword—jump high over them!'
+    hint: 'Boulders cannot be stopped—jump high over them!'
   },
   {
     id: 14,
@@ -1025,7 +1025,7 @@ export const LEVELS: LevelConfig[] = [
       lightning('th21_1', 920, 160, 920, 480, 1.5, 0.5, 3.2),
     ],
     checkpoints: [cp('st21_cp', 1600, 350)],
-    hint: 'Your gold sword can bring bears down, but timing attacks is critical!'
+    hint: 'Your fierce Bite can bring bears down, but timing attacks is critical!'
   },
   {
     id: 22,
@@ -1054,7 +1054,7 @@ export const LEVELS: LevelConfig[] = [
       ...coinLine('st22_4', 2800, 440, 4),
     ],
     chests: [
-      chest('st22_c1', 1940, 354, 'diamond_sword', 1),
+      chest('st22_c1', 1940, 354, 'coins', 55),
     ],
     thunderclouds: [
       lightning('th22_1', 680, 160, 680, 480, 1.4, 0.45, 2.5),
@@ -1131,7 +1131,7 @@ export const LEVELS: LevelConfig[] = [
       ...coinLine('st24_4', 2450, 440, 5),
     ],
     chests: [
-      chest('st24_c1', 1230, 304, 'diamond_armor', 1),
+      chest('st24_c1', 1230, 304, 'coins', 55),
     ],
     thunderclouds: [
       lightning('th24_1', 750, 160, 750, 410, 1.5, 0.45, 2.7),
@@ -1738,8 +1738,8 @@ export const LEVELS: LevelConfig[] = [
           width: 36,
           height: 32,
           opened: false,
-          rewardType: idx === 2 || idx === 4 ? 'netherite_armor' : 'coins',
-          rewardAmount: idx === 2 || idx === 4 ? 1 : 75,
+          rewardType: 'coins',
+          rewardAmount: idx === 2 || idx === 4 ? 85 : 65,
           animProgress: 0,
           isDigSite: true,
           digProgress: 0,
@@ -2061,8 +2061,8 @@ export const LEVELS: LevelConfig[] = [
           width: 36,
           height: 32,
           opened: false,
-          rewardType: 'coral_armor' as const,
-          rewardAmount: 1,
+          rewardType: 'coins' as const,
+          rewardAmount: 75,
           animProgress: 0,
           isRockChest: true,
           rockId: chestRock.id,

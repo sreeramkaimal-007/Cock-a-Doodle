@@ -85,9 +85,9 @@ export class GameEngine {
     if (Array.isArray(saveData.encounteredEnemies)) {
       saveData.encounteredEnemies.forEach(id => this.reportedEncounters.add(id));
     }
-    this.armorType = saveData.armor || 'none';
+    this.armorType = 'none';
     this.combArmorType = saveData.comb_armor || 'none';
-    this.swordType = saveData.sword || 'none';
+    this.swordType = saveData.sword === 'iron' || saveData.sword === 'netherite' ? 'iron' : 'none';
     this.hasShield = Boolean(saveData.hasShield);
 
     this.level = getLevelConfig(levelId);
@@ -496,7 +496,7 @@ export class GameEngine {
         sam.swordY = 440;
         sam.swordVy = 0;
       } else {
-        this.swordType = 'netherite';
+        this.swordType = 'iron';
       }
       sam.state = 'gone';
     }
@@ -775,14 +775,18 @@ export class GameEngine {
       this.player.vx = dashDir * Math.max(Math.abs(this.player.vx), 330);
     }
     this.addDashAttackPixelTrail(8);
-    audio.playAttack(this.swordType === 'gold' || this.swordType === 'diamond' || this.swordType === 'coral' || this.swordType === 'netherite');
+    audio.playAttack(this.swordType === 'iron', this.player.stage);
 
-    // Attack hitbox in front of player (generous baby peck reach for Level 1 Farmer encounter)
-    const reach = this.swordType === 'netherite' ? 56 : (this.swordType === 'coral' ? 50 : (this.swordType === 'diamond' ? 44 : (this.swordType === 'gold' ? 36 : (this.swordType === 'iron' ? 30 : 30))));
+    // Attack hitbox in front of player (generous Peck / Bite reach + Iron Sword arc)
+    const stageReach = this.player.stage === 'adult' ? 40 : this.player.stage === 'teen' ? 36 : this.player.stage === 'juvenile' ? 33 : 30;
+    const reach = this.swordType === 'iron' ? 54 : stageReach;
     const hitX = this.player.facing === 'right' ? this.player.x + this.player.width - 2 : this.player.x - reach + 2;
     const hitW = reach;
     const hitY = this.player.y - 8;
     const hitH = this.player.height + 10;
+
+    // Natural Peck/Bite damage scales with growth stage; Iron Sword hits hard against apex foes
+    const stageBaseDmg = this.player.stage === 'adult' ? 5 : this.player.stage === 'teen' ? 4 : this.player.stage === 'juvenile' ? 2 : 1;
 
     // Check hit against enemies
     if (this.level.enemies) {
@@ -796,7 +800,7 @@ export class GameEngine {
         ) {
           const ironBeakBonus = this.saveData.upgrades?.ironBeak || 0;
           const combDmgBonus = this.combArmorType === 'spiked_diadem' ? 1 : 0;
-          const baseDmg = this.swordType === 'netherite' ? 10 : (this.swordType === 'coral' ? 8 : (this.swordType === 'diamond' ? 6 : (this.swordType === 'gold' ? 4 : (this.swordType === 'iron' ? 2 : 1))));
+          const baseDmg = this.swordType === 'iron' ? Math.max(8, stageBaseDmg + 3) : stageBaseDmg;
           const dmg = baseDmg + ironBeakBonus + combDmgBonus;
           this.damageEnemy(enemy, dmg);
         }
@@ -815,7 +819,7 @@ export class GameEngine {
         ) {
           const ironBeakBonus = this.saveData.upgrades?.ironBeak || 0;
           const combDmgBonus = this.combArmorType === 'spiked_diadem' ? 1 : 0;
-          const baseDmg = this.swordType === 'netherite' ? 8 : (this.swordType === 'coral' ? 7 : (this.swordType === 'diamond' ? 5 : (this.swordType === 'gold' ? 4 : (this.swordType === 'iron' ? 2 : 1))));
+          const baseDmg = this.swordType === 'iron' ? 7 : stageBaseDmg;
           const dmg = f.mode === 'baby_encounter' ? 1 : (baseDmg + ironBeakBonus + combDmgBonus);
           this.damageFarmer(f, dmg);
         }
@@ -1757,26 +1761,8 @@ export class GameEngine {
     }
     if (p.attackCooldown > 0) p.attackCooldown -= dt;
 
-    if (p.fireResistTimer && p.fireResistTimer > 0) {
-      p.fireResistTimer = Math.max(0, p.fireResistTimer - dt);
-      if (p.fireResistTimer <= 0) {
-        this.addFloatingText('🔥 Fire Resist Buff Expired', p.x + p.width / 2, p.y - 20, '#94a3b8');
-      }
-
-      // Small flame ember sparks rising from the fiery shield buff
-      if (Math.random() < 0.25) {
-        this.particles.push({
-          x: p.x + p.width / 2 + (Math.random() - 0.5) * (p.width + 6),
-          y: p.y + p.height / 2 + (Math.random() - 0.5) * (p.height + 4),
-          vx: (Math.random() - 0.5) * 20,
-          vy: -Math.random() * 35 - 15,
-          size: 2.5 + Math.random() * 2,
-          color: Math.random() > 0.5 ? '#f97316' : '#facc15',
-          life: 0.35,
-          maxLife: 0.35,
-        });
-      }
-    }
+    // Fire-resist buff removed per player request
+    p.fireResistTimer = 0;
 
     // Freeze movement gently during the brief Desert Shield-Snatch intro cutscene
     if (this.shieldSnatchCutscene?.active) {
@@ -1849,7 +1835,7 @@ export class GameEngine {
         }
       }
 
-      // Biome & surface-aware footstep sound when walking grounded
+      // Biome & surface-aware realistic footstep + organic grass/plant rustle sound
       if (p.isGrounded && Math.abs(p.vx) > 30) {
         this.stepTimer += dt;
         const stepInterval = p.stage === 'baby' ? 0.21 : p.stage === 'juvenile' ? 0.24 : p.stage === 'teen' ? 0.26 : 0.28;
@@ -1857,6 +1843,9 @@ export class GameEngine {
           this.stepTimer = 0;
           const surface = this.getSurfaceAt(p.x + p.width / 2, p.y + p.height + 2);
           audio.playFootstep(surface, p.stage);
+          if ((surface === 'grass' || surface === 'jungle') && Math.random() < 0.22) {
+            audio.playPlantRustle();
+          }
         }
       } else {
         this.stepTimer = 0.16;
@@ -2182,12 +2171,7 @@ export class GameEngine {
             if (lp.life > 0.1 && this.player.invulnerableTimer <= 0) {
               const dist = Math.hypot(this.player.x + this.player.width / 2 - lp.x, this.player.y + this.player.height / 2 - lp.y);
               if (dist < lp.radius + this.player.width / 2) {
-                if ((this.player.fireResistTimer ?? 0) > 0) {
-                  audio.playFireDeflect();
-                  this.addFloatingText('🛡️ LAVA RESISTED!', this.player.x + this.player.width / 2, this.player.y - 20, '#f97316');
-                } else {
-                  this.takeDamage(1, lp.vx > 0 ? 1 : -1);
-                }
+                this.takeDamage(1, lp.vx > 0 ? 1 : -1);
               }
             }
           });
@@ -2568,12 +2552,18 @@ export class GameEngine {
     });
   }
 
-  private getSurfaceAt(x: number, feetY: number): 'grass' | 'wood' | 'snow' | 'stone' | 'jungle' {
+  private getSurfaceAt(x: number, feetY: number): 'grass' | 'wood' | 'snow' | 'stone' | 'jungle' | 'desert' | 'coast' {
     const plat = this.level.platforms.find(
       pl => x >= pl.x - 4 && x <= pl.x + pl.width + 4 && Math.abs(pl.y - feetY) <= 18
     );
     if (this.level.theme === 'storm' || this.level.theme === 'snowy') {
       return plat && (plat.type === 'wood' || plat.type === 'bridge' || plat.type === 'fence') ? 'wood' : 'snow';
+    }
+    if (this.level.theme === 'desert') {
+      return plat && (plat.type === 'wood' || plat.type === 'bridge') ? 'wood' : 'desert';
+    }
+    if (this.level.theme === 'coast') {
+      return plat && (plat.type === 'wood' || plat.type === 'bridge') ? 'wood' : 'coast';
     }
     if (plat) {
       if (plat.type === 'wood' || plat.type === 'bridge' || plat.type === 'fence') return 'wood';
@@ -4132,28 +4122,8 @@ export class GameEngine {
             this.addFloatingText(`🛡️ BLOCKING! ${currSec}s REMAINING!`, pCenterX, this.player.y - 20, '#38bdf8');
           }
         } else {
-          // NOT BLOCKING:
-          if ((this.player.fireResistTimer ?? 0) > 0) {
-            // Protected by Fire-Resist Buff!
-            if (this.player.invulnerableTimer <= 0) {
-              this.player.invulnerableTimer = 0.4;
-              audio.playFireDeflect();
-              this.addFloatingText('🛡️ FLAME RESISTED! (BUFF) 🛡️', pCenterX, this.player.y - 20, '#f97316');
-              for (let sp = 0; sp < 3; sp++) {
-                this.particles.push({
-                  x: pCenterX + (Math.random() - 0.5) * 20,
-                  y: pCenterY + (Math.random() - 0.5) * 20,
-                  vx: (Math.random() - 0.5) * 100,
-                  vy: (Math.random() - 0.5) * 100,
-                  size: 3.5,
-                  color: '#f97316',
-                  life: 0.3,
-                  maxLife: 0.3,
-                });
-              }
-            }
-          } else if (this.player.invulnerableTimer <= 0) {
-            // Inferno flame engulfs and damages player!
+          // NOT BLOCKING: Inferno flame engulfs and damages player!
+          if (this.player.invulnerableTimer <= 0) {
             this.takeDamage(1, dir);
             this.addFloatingText('🔥 HOLD S OR DOWN TO BLOCK! 🔥', pCenterX, this.player.y - 20, '#ef4444');
             audio.playBossFireShoot();
@@ -4168,32 +4138,13 @@ export class GameEngine {
         boss.jawOpen = 0;
         audio.playRockSmash();
 
-        // Check if player successfully blocked the entire inferno flame attack
         const blockedTime = boss.infernoFlameBlockedTime ?? 0;
         const totalDuration = boss.infernoFlameDuration ?? 5.0;
         const successfullyBlockedEntireAttack = blockedTime >= (totalDuration * 0.70);
 
         if (successfullyBlockedEntireAttack && this.hasShield) {
-          // Grant 10-second fire-resist buff to player's shield!
-          this.player.fireResistTimer = 10.0;
-          audio.playPowerUp();
           audio.playFireDeflect();
-          this.addFloatingText('🔥 SHIELD FIRE-RESIST ACTIVATED! (10s) 🔥', this.player.x + this.player.width / 2, this.player.y - 35, '#f97316');
-
-          // Burst of protective fiery sparks around player's shield
-          for (let sp = 0; sp < 18; sp++) {
-            const angle = (sp / 18) * Math.PI * 2;
-            this.particles.push({
-              x: this.player.x + this.player.width / 2 + Math.cos(angle) * 22,
-              y: this.player.y + this.player.height / 2 + Math.sin(angle) * 22,
-              vx: Math.cos(angle) * (Math.random() * 90 + 70),
-              vy: Math.sin(angle) * (Math.random() * 90 + 70),
-              size: 4 + Math.random() * 3,
-              color: sp % 2 === 0 ? '#f97316' : '#facc15',
-              life: 0.65,
-              maxLife: 0.65,
-            });
-          }
+          this.addFloatingText('🛡️ PERFECT FLAME BLOCK! 🛡️', this.player.x + this.player.width / 2, this.player.y - 32, '#38bdf8');
         } else {
           this.addFloatingText('✨ INFERNO FLAME EXTINGUISHED! ✨', this.player.x + this.player.width / 2, this.player.y - 28, '#4ade80');
         }
@@ -4568,24 +4519,6 @@ export class GameEngine {
                 maxLife: 0.35
               });
             }
-          } else if ((this.player.fireResistTimer ?? 0) > 0) {
-            // FIRE-RESIST BUFF ABSORPTION:
-            // Shield's fire-resist protects the player without taking damage!
-            proj.life = 0;
-            audio.playFireDeflect();
-            this.addFloatingText('🔥 FIRE RESISTED! 🔥', this.player.x + this.player.width / 2, this.player.y - 20, '#f97316');
-            for (let sp = 0; sp < 10; sp++) {
-              this.particles.push({
-                x: proj.x,
-                y: proj.y,
-                vx: (Math.random() - 0.5) * 110,
-                vy: (Math.random() - 0.5) * 110,
-                size: 3.5,
-                color: '#f97316',
-                life: 0.35,
-                maxLife: 0.35
-              });
-            }
           } else {
             // Fire touches player: immediately fades and dissipates
             proj.life = 0;
@@ -4784,28 +4717,25 @@ export class GameEngine {
     if (boss.invulnerableTimer > 0) return;
     boss.invulnerableTimer = 0.35;
 
-    const isNetherite = this.swordType === 'netherite';
-    // Netherite sword deals 20 heavy strike damage (exactly 1 full health cube down!)
-    const dmg = isNetherite ? 20 : (this.swordType === 'coral' ? 18 : (this.swordType === 'diamond' ? 15 : (this.swordType === 'gold' ? 10 : 6)));
+    const hasIronSword = this.swordType === 'iron';
+    // Iron Sword deals 20 heavy strike damage (exactly 1 full health cube down!)
+    const dmg = hasIronSword ? 20 : 12;
 
     const slashCenterX = this.player.facing === 'right' ? this.player.x + this.player.width + 12 : this.player.x - 12;
     const slashCenterY = this.player.y + this.player.height / 2;
 
-    // "and when we use the sword when keeps on slashing or biting and he is at one health down when he does one of his moves that has to be used by sword he then gets defeated"
     if (boss.health <= dmg || boss.health <= 20) {
-      if (isNetherite) {
-        for (let i = 0; i < 30; i++) {
-          this.particles.push({
-            x: slashCenterX + (Math.random() - 0.5) * 55,
-            y: slashCenterY + (Math.random() - 0.5) * 55,
-            vx: (Math.random() - 0.5) * 320,
-            vy: -Math.random() * 220 - 40,
-            size: 4 + Math.random() * 4,
-            color: Math.random() > 0.45 ? '#c084fc' : (Math.random() > 0.3 ? '#a855f7' : '#fde047'),
-            life: 0.6,
-            maxLife: 0.6,
-          });
-        }
+      for (let i = 0; i < 30; i++) {
+        this.particles.push({
+          x: slashCenterX + (Math.random() - 0.5) * 55,
+          y: slashCenterY + (Math.random() - 0.5) * 55,
+          vx: (Math.random() - 0.5) * 320,
+          vy: -Math.random() * 220 - 40,
+          size: 4 + Math.random() * 4,
+          color: Math.random() > 0.45 ? '#f8fafc' : (Math.random() > 0.3 ? '#94a3b8' : '#fde047'),
+          life: 0.6,
+          maxLife: 0.6,
+        });
       }
       this.defeatCockatrice(boss);
       return;
@@ -4817,9 +4747,9 @@ export class GameEngine {
     audio.playEnemyDefeat();
     audio.playCockatriceScreech();
 
-    if (isNetherite) {
-      this.addFloatingText(`★ NETHERITE SLASH! -${dmg} HP! [${boss.health}/200] ★`, boss.x + boss.width / 2, boss.y - 25, '#c084fc');
-      // Cosmic purple and obsidian spark explosion
+    if (hasIronSword) {
+      this.addFloatingText(`★ IRON SWORD SLASH! -${dmg} HP! [${boss.health}/200] ★`, boss.x + boss.width / 2, boss.y - 25, '#e2e8f0');
+      // Gleaming forged steel spark explosion
       for (let i = 0; i < 24; i++) {
         this.particles.push({
           x: slashCenterX + (Math.random() - 0.5) * 45,
@@ -4827,13 +4757,14 @@ export class GameEngine {
           vx: (Math.random() - 0.5) * 260,
           vy: -Math.random() * 190 - 30,
           size: 3.5 + Math.random() * 3.5,
-          color: Math.random() > 0.45 ? '#c084fc' : (Math.random() > 0.3 ? '#a855f7' : '#18181b'),
+          color: Math.random() > 0.45 ? '#f8fafc' : (Math.random() > 0.3 ? '#94a3b8' : '#fde047'),
           life: 0.5,
           maxLife: 0.5,
         });
       }
     } else {
-      this.addFloatingText(`SWORD STRIKE! -${dmg} HP! [${boss.health}/200]`, boss.x + boss.width / 2, boss.y - 25, '#facc15');
+      const strikeWord = this.player.stage === 'teen' || this.player.stage === 'adult' ? 'BITE' : 'PECK';
+      this.addFloatingText(`${strikeWord} STRIKE! -${dmg} HP! [${boss.health}/200]`, boss.x + boss.width / 2, boss.y - 25, '#facc15');
       this.addDefeatExplosion(slashCenterX, slashCenterY);
     }
 
@@ -5219,7 +5150,7 @@ export class GameEngine {
       const swordX = sam.swordX ?? (sam.x + 20);
       const swordY = sam.swordY ?? targetGroundY;
 
-      // Proximity pickup: player walks over or touches the netherite sword
+      // Proximity pickup: player walks over or touches the Iron Sword
       const distToPlayer = Math.hypot(
         (this.player.x + this.player.width / 2) - swordX,
         (this.player.y + this.player.height / 2) - swordY
@@ -5227,11 +5158,12 @@ export class GameEngine {
 
       if (distToPlayer < 44) {
         sam.swordCollected = true;
-        this.swordType = 'netherite';
-        this.unlockSwordInSave('netherite');
+        this.swordType = 'iron';
+        this.player.selectedItem = 'sword';
+        this.unlockSwordInSave('iron');
         audio.playEvolution();
-        this.addFloatingText('★ NETHERITE SWORD EQUIPPED! ★', swordX, swordY - 38, '#c084fc');
-        this.addFloatingText('PRESS X OR K TO SLASH & COUNTER ATTACKS!', swordX, swordY - 14, '#fde047');
+        this.addFloatingText('★ IRON SWORD EQUIPPED! ★', swordX, swordY - 38, '#e2e8f0');
+        this.addFloatingText('PRESS X / BITE TO SLASH & COUNTER ATTACKS!', swordX, swordY - 14, '#fde047');
 
         for (let s = 0; s < 32; s++) {
           this.particles.push({
@@ -5240,7 +5172,7 @@ export class GameEngine {
             vx: (Math.random() - 0.5) * 220,
             vy: -Math.random() * 180 - 40,
             size: 4 + Math.random() * 4,
-            color: Math.random() > 0.4 ? '#c084fc' : (Math.random() > 0.4 ? '#a855f7' : '#18181b'),
+            color: Math.random() > 0.45 ? '#f8fafc' : (Math.random() > 0.4 ? '#94a3b8' : '#fde047'),
             life: 0.85,
             maxLife: 0.85
           });
@@ -5617,8 +5549,6 @@ export class GameEngine {
     const isCoast = this.level.theme === 'coast' || Boolean(chest.isRockChest);
     const isDesert = this.level.theme === 'desert';
     const worldScale = Math.max(1, this.level.world);
-    const ownedArmors = new Set(this.saveData.unlockedArmors || []);
-    if (this.armorType !== 'none') ownedArmors.add(this.armorType);
 
     const spawnBurst = (colors: string[], count = 16) => {
       for (let i = 0; i < count; i++) {
@@ -5635,41 +5565,9 @@ export class GameEngine {
       }
     };
 
-    // 1. 89% Chance for Armor Discovery in Dig Spots & Chests!
-    if (Math.random() < 0.89) {
-      const candidateArmor: ArmorType | null =
-        isCoast && !ownedArmors.has('coral') ? 'coral' :
-        (isDesert || this.level.world >= 7) && !ownedArmors.has('netherite') ? 'netherite' :
-        this.level.world >= 5 && !ownedArmors.has('diamond') ? 'diamond' :
-        this.level.world >= 3 && !ownedArmors.has('gold') ? 'gold' :
-        !ownedArmors.has('iron') ? 'iron' :
-        !ownedArmors.has('gold') ? 'gold' :
-        !ownedArmors.has('diamond') ? 'diamond' :
-        (this.level.world >= 7 && !ownedArmors.has('netherite')) ? 'netherite' :
-        (isCoast && !ownedArmors.has('coral')) ? 'coral' :
-        null;
-
-      if (candidateArmor) {
-        this.armorType = candidateArmor;
-        this.unlockArmorInSave(candidateArmor);
-        audio.playEvolution();
-        const labelMap: Record<Exclude<ArmorType, 'none'>, { text: string; color: string; cols: string[] }> = {
-          iron: { text: isDig ? '🖌️ DUG UP IRON ARMOR!' : '🛡️ FOUND IRON ARMOR!', color: '#e2e8f0', cols: ['#e2e8f0', '#94a3b8'] },
-          gold: { text: isDig ? '🖌️ DUG UP GOLD ARMOR!' : '🛡️ FOUND GOLD ARMOR!', color: '#fde047', cols: ['#fde047', '#f59e0b'] },
-          diamond: { text: isDig ? '🖌️ DUG UP DIAMOND ARMOR!' : '💎 FOUND DIAMOND ARMOR!', color: '#38bdf8', cols: ['#38bdf8', '#e0f2fe'] },
-          netherite: { text: '🔥 NETHERITE ARMOR UNEARTHED! 🔥', color: '#c084fc', cols: ['#c084fc', '#f59e0b', '#292524'] },
-          coral: { text: '🪸 CORAL ARMOR DISCOVERED! 🪸', color: '#fb7185', cols: ['#fb7185', '#2dd4bf', '#fef08a'] },
-        };
-        const info = labelMap[candidateArmor];
-        this.addFloatingText(info.text, cx, cy - 28, info.color);
-        spawnBurst(info.cols, 22);
-        return;
-      }
-    }
-
     const roll = Math.random();
 
-    // 2. Heart & Antidote / Full Vitality Feast
+    // 1. Heart & Antidote / Full Vitality Feast
     if (roll < 0.34) {
       const wasPoisoned = (this.player.poisonTimer ?? 0) > 0;
       const missingHp = this.player.maxHealth - this.player.health;
@@ -5679,34 +5577,19 @@ export class GameEngine {
         this.player.poisonTimer = 0;
         this.player.poisonMaxDuration = 0;
         this.player.poisonDrainRemaining = 0;
-        const bonusCoins = 12 + Math.floor(Math.random() * 18);
+        const bonusCoins = 16 + Math.floor(Math.random() * 20);
         this.coinsEarnedThisLevel += bonusCoins;
         const msg = healAmt >= this.player.maxHealth
-          ? (isDig ? `🖌️ OASIS ELIXIR! FULL HP +${bonusCoins}c` : `❤️ FULL HEART FEAST +${bonusCoins}c!`)
-          : (wasPoisoned ? `💚 +1 HEART & CURE +${bonusCoins}c!` : `❤️ +1 HEART & +${bonusCoins} COINS!`);
+          ? (isDig ? `OASIS ELIXIR! FULL HP +${bonusCoins}c` : `FULL HEART FEAST +${bonusCoins}c!`)
+          : (wasPoisoned ? `+1 HEART & CURE +${bonusCoins}c!` : `+1 HEART & +${bonusCoins} COINS!`);
         this.addFloatingText(msg, cx, cy - 26, wasPoisoned ? '#4ade80' : '#f43f5e');
         spawnBurst(['#f43f5e', '#4ade80', '#fde047'], 16);
         return;
       }
     }
 
-    // 3. Fire-Shield / Golden Aura Elixir + Bonus Coins
-    if (roll < 0.50) {
-      this.player.fireResistTimer = Math.max(this.player.fireResistTimer ?? 0, 24);
-      const bonus = 20 + Math.floor(Math.random() * 25);
-      this.coinsEarnedThisLevel += bonus;
-      this.addFloatingText(
-        isDig ? `🖌️ SUN ELIXIR! FIRE SHIELD +${bonus}c` : `🔥 FIRE-RESIST ELIXIR +${bonus}c!`,
-        cx,
-        cy - 26,
-        '#fb923c'
-      );
-      spawnBurst(['#fb923c', '#fde047', '#f97316'], 18);
-      return;
-    }
-
-    // 4. Rare Treasure Relic / Gem Drop
-    if (roll < 0.72) {
+    // 2. Rare Treasure Relic / Gem Drop (No Armor, Swords, or Fire-Resist!)
+    if (roll < 0.68) {
       const relics = isDesert
         ? [
             { name: 'GOLDEN SCARAB', col: '#facc15', mult: 1.5 },
@@ -5728,10 +5611,10 @@ export class GameEngine {
             { name: 'GOLDEN EGG RELIC', col: '#facc15', mult: 1.8 },
           ];
       const pick = relics[Math.floor(Math.random() * relics.length)];
-      const value = Math.round((28 + worldScale * 8 + Math.floor(Math.random() * 28)) * pick.mult);
+      const value = Math.round((30 + worldScale * 8 + Math.floor(Math.random() * 28)) * pick.mult);
       this.coinsEarnedThisLevel += value;
       this.addFloatingText(
-        isDig ? `🖌️ DUG UP ${pick.name}! +${value}c` : `💎 ${pick.name}! +${value} COINS!`,
+        isDig ? `DUG UP ${pick.name}! +${value}c` : `${pick.name}! +${value} COINS!`,
         cx,
         cy - 28,
         pick.col
@@ -5740,15 +5623,15 @@ export class GameEngine {
       return;
     }
 
-    // 5. Randomized Coin Pouch / Lucky Triple Jackpot!
-    const isJackpot = Math.random() < 0.25;
-    const baseCoins = 22 + worldScale * 7 + Math.floor(Math.random() * 34);
+    // 3. Randomized Coin Pouch / Lucky Triple Jackpot!
+    const isJackpot = Math.random() < 0.3;
+    const baseCoins = 26 + worldScale * 8 + Math.floor(Math.random() * 34);
     const totalCoins = isJackpot ? Math.round(baseCoins * 2.1) : baseCoins;
     this.coinsEarnedThisLevel += totalCoins;
     this.addFloatingText(
       isJackpot
-        ? (isDig ? `🖌️ JACKPOT DIG! +${totalCoins} COINS!` : `✨ MEGA JACKPOT! +${totalCoins} COINS!`)
-        : (isDig ? `🖌️ DUG UP +${totalCoins} COINS!` : `🪙 +${totalCoins} COINS!`),
+        ? (isDig ? `JACKPOT DIG! +${totalCoins} COINS!` : `MEGA JACKPOT! +${totalCoins} COINS!`)
+        : (isDig ? `DUG UP +${totalCoins} COINS!` : `+${totalCoins} COINS!`),
       cx,
       cy - 26,
       isJackpot ? '#fde047' : '#facc15'
@@ -5766,38 +5649,8 @@ export class GameEngine {
       audio.playChest();
     }
 
-    // Mandatory Quest Chest 1: Level 10 Sword Chest ALWAYS awards your sword!
-    if (this.level.id === 10 && chest.id === 'j10_chest') {
-      const savedSword = this.saveData.sword;
-      const grantedSword: SwordType =
-        savedSword === 'netherite' || savedSword === 'coral' || savedSword === 'diamond' || savedSword === 'gold'
-          ? savedSword
-          : 'iron';
-      this.swordType = grantedSword;
-      this.unlockSwordInSave(grantedSword);
-      const bonusCoins = 15 + Math.floor(Math.random() * 20);
-      this.coinsEarnedThisLevel += bonusCoins;
-      audio.playEvolution();
-      this.addFloatingText(
-        `⚔️ ${grantedSword.toUpperCase()} SWORD UNLOCKED! +${bonusCoins}c`,
-        chest.x + chest.width / 2,
-        chest.y - 30,
-        '#38bdf8'
-      );
-      for (let s = 0; s < 22; s++) {
-        this.particles.push({
-          x: chest.x + chest.width / 2,
-          y: chest.y + 10,
-          vx: (Math.random() - 0.5) * 190,
-          vy: -Math.random() * 150 - 40,
-          size: 4 + Math.random() * 2.5,
-          color: s % 2 === 0 ? '#e2e8f0' : '#38bdf8',
-          life: 0.75,
-          maxLife: 0.75,
-        });
-      }
-    } else if (chest.rewardType === 'shield') {
-      // Mandatory Quest Chest 2: Royal Shield
+    if (chest.rewardType === 'shield') {
+      // Mandatory Quest Chest: Royal Shield
       this.hasShield = true;
       this.player.hasShield = true;
       audio.playEvolution();
@@ -5815,74 +5668,8 @@ export class GameEngine {
           maxLife: 0.8
         });
       }
-    } else if (chest.rewardType === 'coral_armor' || chest.rewardType === 'coral_sword' || chest.isRockChest) {
-      // Peckerin Coast Coral Sea Rock Chest: 89% chance to discover Coral Armor OR Coral Sword!
-      const ownsCoralArmor = (this.saveData.unlockedArmors || []).includes('coral') || this.armorType === 'coral';
-      const ownsCoralSword = (this.saveData.unlockedSwords || []).includes('coral') || this.swordType === 'coral';
-      const wantsCoralGear = !ownsCoralArmor || !ownsCoralSword;
-      if (wantsCoralGear && Math.random() < 0.89) {
-        const giveCoralSword =
-          chest.rewardType === 'coral_sword'
-            ? !ownsCoralSword
-            : ownsCoralArmor
-            ? true
-            : ownsCoralSword
-            ? false
-            : Math.random() < 0.5;
-        if (giveCoralSword) {
-          this.swordType = 'coral';
-          this.player.selectedItem = 'sword';
-          this.unlockSwordInSave('coral');
-          audio.playEvolution();
-          this.addFloatingText('🪸 CORAL SWORD DISCOVERED! ⚔️', chest.x + chest.width / 2, chest.y - 36, '#2dd4bf');
-          this.addFloatingText('SHARK-SLAYER REEF BLADE EQUIPPED!', chest.x + chest.width / 2, chest.y - 16, '#fb7185');
-        } else {
-          this.armorType = 'coral';
-          this.unlockArmorInSave('coral');
-          audio.playEvolution();
-          this.addFloatingText('🪸 CORAL ARMOR DISCOVERED! 🪸', chest.x + chest.width / 2, chest.y - 36, '#fb7185');
-          this.addFloatingText('GUARDED AGAINST SHARKS & SEA ROCKS!', chest.x + chest.width / 2, chest.y - 16, '#2dd4bf');
-        }
-        for (let s = 0; s < 26; s++) {
-          this.particles.push({
-            x: chest.x + chest.width / 2,
-            y: chest.y + 8,
-            vx: (Math.random() - 0.5) * 200,
-            vy: -Math.random() * 150 - 45,
-            size: 4 + Math.random() * 3,
-            color: s % 3 === 0 ? '#fb7185' : (s % 3 === 1 ? '#2dd4bf' : '#fef08a'),
-            life: 0.85,
-            maxLife: 0.85,
-          });
-        }
-      } else {
-        this.awardRandomizedLoot(chest);
-      }
-    } else if (chest.rewardType === 'netherite_armor') {
-      // Desert Lands Dig Spot: 89% chance for Netherite Armor if not yet owned, else randomized desert dig loot!
-      const alreadyOwned = (this.saveData.unlockedArmors || []).includes('netherite') || this.armorType === 'netherite';
-      if (!alreadyOwned && Math.random() < 0.89) {
-        this.armorType = 'netherite';
-        this.unlockArmorInSave('netherite');
-        audio.playEvolution();
-        this.addFloatingText('🔥 NETHERITE ARMOR EXCAVATED! 🔥', chest.x + chest.width / 2, chest.y - 34, '#c084fc');
-        for (let s = 0; s < 24; s++) {
-          this.particles.push({
-            x: chest.x + chest.width / 2,
-            y: chest.y + 10,
-            vx: (Math.random() - 0.5) * 200,
-            vy: -Math.random() * 160 - 40,
-            size: 4 + Math.random() * 3,
-            color: s % 3 === 0 ? '#c084fc' : (s % 3 === 1 ? '#f59e0b' : '#292524'),
-            life: 0.8,
-            maxLife: 0.8,
-          });
-        }
-      } else {
-        this.awardRandomizedLoot(chest);
-      }
     } else {
-      // ALL other treasure chests & dig spots roll 89% for unowned armor, else randomized treasure!
+      // All chests, desert dig spots, and Peckerin Coast coral rock chests drop pure treasure (coins, relics, hearts — never armor, swords, or fire-resist!)
       this.awardRandomizedLoot(chest);
     }
 
@@ -6160,15 +5947,9 @@ export class GameEngine {
     const originX = p.facing === 'right' ? p.x + 2 : p.x + p.width - 2;
     const originY = p.y + p.height * 0.55;
     const weaponColors =
-      this.swordType === 'netherite'
-        ? ['#c084fc', '#a855f7', '#f472b6', '#38bdf8', '#fde047', '#ffffff']
-        : this.swordType === 'coral'
-        ? ['#fb7185', '#f43f5e', '#2dd4bf', '#5eead4', '#fef08a', '#ffffff']
-        : this.swordType === 'diamond'
-        ? ['#38bdf8', '#22d3ee', '#818cf8', '#fde047', '#ffffff']
-        : this.swordType === 'gold'
-        ? ['#fde047', '#facc15', '#fb923c', '#f472b6', '#ffffff']
-        : ['#f43f5e', '#fb923c', '#fde047', '#4ade80', '#38bdf8', '#c084fc', '#ffffff'];
+      this.swordType === 'iron'
+        ? ['#f8fafc', '#cbd5e1', '#94a3b8', '#fde047', '#ffffff']
+        : ['#f43f5e', '#fb923c', '#fde047', '#4ade80', '#38bdf8', '#ffffff'];
 
     for (let i = 0; i < count; i++) {
       this.particles.push({

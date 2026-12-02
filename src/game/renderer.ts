@@ -6031,7 +6031,7 @@ export class GameRenderer {
     }, 1.7);
   }
 
-  // Render Dropped Netherite Sword on the platform
+  // Render Dropped Iron Sword on the platform (delivered by Silkie Sam!)
   private renderDroppedNetheriteSword(swordX: number, swordY: number, camera: Camera, time: number) {
     const ctx = this.ctx;
     const sx = swordX - camera.x;
@@ -6041,148 +6041,126 @@ export class GameRenderer {
 
     ctx.save();
 
-    // 1. Radiant Enchanted Purple Beacon Light Pillar
+    // 1. Crisp 8-bit Forged Steel Light Pillar
     const beamGrad = ctx.createLinearGradient(0, sy - 130, 0, sy + 10);
-    beamGrad.addColorStop(0, 'rgba(192, 132, 252, 0)');
-    beamGrad.addColorStop(0.4, 'rgba(192, 132, 252, 0.32)');
-    beamGrad.addColorStop(0.85, 'rgba(168, 85, 247, 0.45)');
-    beamGrad.addColorStop(1, 'rgba(126, 34, 206, 0.8)');
+    beamGrad.addColorStop(0, 'rgba(226, 232, 240, 0)');
+    beamGrad.addColorStop(0.4, 'rgba(226, 232, 240, 0.28)');
+    beamGrad.addColorStop(0.85, 'rgba(148, 163, 184, 0.42)');
+    beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0.72)');
     ctx.fillStyle = beamGrad;
-    ctx.fillRect(sx - 16, sy - 130, 32, 140);
+    ctx.fillRect(Math.round(sx - 16), Math.round(sy - 130), 32, 140);
 
-    // Ground landing shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(sx, sy + 15, 18, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Pixelated ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.fillRect(Math.round(sx - 16), Math.round(sy + 12), 32, 6);
+    ctx.fillRect(Math.round(sx - 12), Math.round(sy + 11), 24, 8);
 
-    // Bobbing hover motion
-    const hover = Math.sin(time * 5.5) * 4;
-    ctx.translate(sx, sy + hover);
+    // Bobbing hover motion (stepped pixel rhythm)
+    const hover = Math.round(Math.sin(time * 5.5) * 4);
+    ctx.translate(Math.round(sx), Math.round(sy + hover));
 
-    // Draw the Netherite Sword Model tilted in glory
+    // Draw the Iron Sword Model tilted in glory
     ctx.save();
     ctx.rotate(-0.5);
-    this.drawDroppedNetheriteSwordSprite(ctx, 1.2);
+    this.drawDroppedNetheriteSwordSprite(ctx, 1.25);
     ctx.restore();
 
-    // Floating item badge tag
+    // Floating 8-bit item badge tag
     ctx.textAlign = 'center';
     ctx.font = '700 10px "Silkscreen", monospace';
-    ctx.fillStyle = '#c084fc';
-    ctx.shadowColor = '#000000';
-    ctx.shadowBlur = 6;
-    ctx.fillText('★ NETHERITE SWORD ★', 0, -22);
-    ctx.font = '700 8px monospace';
+    ctx.fillStyle = '#000000';
+    ctx.fillText('★ IRON SWORD ★', 2, -20);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText('★ IRON SWORD ★', 0, -22);
+    ctx.font = '700 8px "Silkscreen", monospace';
+    ctx.fillStyle = '#000000';
+    ctx.fillText('WALK OVER TO EQUIP', 1, -10);
     ctx.fillStyle = '#fde047';
     ctx.fillText('WALK OVER TO EQUIP', 0, -11);
 
-    // Rising purple sparkle particles
+    // Rising forged steel sparkle pixels
     for (let i = 0; i < 4; i++) {
-      const spkY = -((time * 30 + i * 16) % 45);
-      const spkX = Math.sin(time * 4 + i * 2) * 12;
-      ctx.fillStyle = i % 2 === 0 ? '#c084fc' : '#a855f7';
-      ctx.fillRect(spkX, spkY, 2.5, 2.5);
+      const spkY = -Math.round((time * 30 + i * 16) % 45);
+      const spkX = Math.round(Math.sin(time * 4 + i * 2) * 12);
+      ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#cbd5e1';
+      ctx.fillRect(spkX, spkY, 3, 3);
     }
 
     ctx.restore();
   }
 
-  // Draw Netherite Sword Sprite (Obsidian black blade with cosmic purple enchanted shine)
+  // Draw Handcrafted 8-Bit Iron Sword Sprite (Forged steel silver blade, white edge shine, leather hilt)
   private drawDroppedNetheriteSwordSprite(ctx: CanvasRenderingContext2D, scale: number = 1) {
     ctx.save();
     ctx.scale(scale, scale);
 
-    // Purple enchantment aura glow (kept outside crisp black silhouette)
-    const swordAura = ctx.createRadialGradient(0, -10, 4, 0, -10, 26);
-    swordAura.addColorStop(0, 'rgba(192, 132, 252, 0.45)');
-    swordAura.addColorStop(0.7, 'rgba(126, 34, 206, 0.2)');
-    swordAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = swordAura;
-    ctx.beginPath();
-    ctx.arc(0, -10, 26, 0, Math.PI * 2);
-    ctx.fill();
-
     this.drawCartoonOutlined(ctx, 36, 76, 18, 46, (ctx) => {
-    // Hilt (wrapped in dark obsidian twine with purple bindings)
-    ctx.fillStyle = '#09090b';
-    ctx.fillRect(-2, 7, 4, 11);
-    ctx.fillStyle = '#7e22ce';
-    ctx.fillRect(-2, 10, 4, 1.5);
-    ctx.fillRect(-2, 13, 4, 1.5);
+      // Leather-wrapped hilt with brass wire bands
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(-2, 7, 4, 11);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(-2, 9, 4, 2);
+      ctx.fillRect(-2, 13, 4, 2);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(-1, 9, 2, 1);
+      ctx.fillRect(-1, 13, 2, 1);
 
-    // Pommel
-    ctx.fillStyle = '#18181b';
-    ctx.beginPath();
-    ctx.arc(0, 19, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#c084fc';
-    ctx.fillRect(-1.5, 17.5, 3, 3);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-0.5, 18, 1, 1);
+      // Forged Iron Pommel
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-4, 17, 8, 5);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-3, 18, 6, 3);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-2, 18, 2, 1);
 
-    // Heavy Netherite Crossguard
-    ctx.fillStyle = '#09090b';
-    ctx.fillRect(-10, 4, 20, 4);
-    ctx.fillStyle = '#27272a';
-    ctx.fillRect(-9, 5, 18, 2);
-    ctx.fillStyle = '#c084fc';
-    ctx.fillRect(-1, 4.5, 2, 3);
-    ctx.fillRect(-8, 4.5, 2, 2);
-    ctx.fillRect(6, 4.5, 2, 2);
+      // Heavy Forged Iron Crossguard
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-11, 4, 22, 4);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(-10, 5, 20, 2);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(-9, 5, 18, 1);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-1, 4, 2, 4);
 
-    // Double-Edged Obsidian Blade
-    const bladeLen = 32;
-    // Outer black blade outline
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(-4.5, -bladeLen + 4, 9, bladeLen);
+      // Double-Edged Tempered Iron Blade (crisp 8-bit pixel shading)
+      const bladeLen = 32;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-5, -bladeLen + 4, 10, bladeLen);
 
-    // Dark netherite body
-    ctx.fillStyle = '#18181b';
-    ctx.fillRect(-3.5, -bladeLen + 4, 7, bladeLen);
+      // Left steel shadow bevel
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(-4, -bladeLen + 4, 4, bladeLen);
 
-    // Shadow bevel on left
-    ctx.fillStyle = '#09090b';
-    ctx.fillRect(-3.5, -bladeLen + 4, 3, bladeLen);
+      // Right polished steel bevel
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, -bladeLen + 4, 4, bladeLen);
 
-    // Razor-sharp enchanted purple edge on right
-    ctx.fillStyle = '#c084fc';
-    ctx.fillRect(2.3, -bladeLen + 4, 1.4, bladeLen);
+      // Razor-bright edge highlight
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(2, -bladeLen + 4, 2, bladeLen);
 
-    // Central fuller ridge pulsing with purple energy
-    ctx.fillStyle = '#a855f7';
-    ctx.fillRect(-0.5, -bladeLen + 7, 1, bladeLen - 6);
+      // Central iron fuller groove
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-1, -bladeLen + 7, 2, bladeLen - 7);
 
-    // Stepped pointed tip
-    ctx.fillStyle = '#000000';
-    ctx.beginPath();
-    ctx.moveTo(-4.5, -bladeLen + 4);
-    ctx.lineTo(0, -bladeLen - 5);
-    ctx.lineTo(4.5, -bladeLen + 4);
-    ctx.closePath();
-    ctx.fill();
+      // Stepped 8-bit pointed tip
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-4, -bladeLen + 1, 8, 3);
+      ctx.fillRect(-3, -bladeLen - 2, 6, 3);
+      ctx.fillRect(-1, -bladeLen - 5, 2, 3);
 
-    ctx.fillStyle = '#18181b';
-    ctx.beginPath();
-    ctx.moveTo(-3.5, -bladeLen + 4);
-    ctx.lineTo(0, -bladeLen - 3);
-    ctx.lineTo(3.5, -bladeLen + 4);
-    ctx.closePath();
-    ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-3, -bladeLen + 2, 6, 2);
+      ctx.fillRect(-2, -bladeLen - 1, 4, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, -bladeLen - 3, 2, 5);
 
-    ctx.fillStyle = '#c084fc';
-    ctx.beginPath();
-    ctx.moveTo(0, -bladeLen - 3);
-    ctx.lineTo(3.5, -bladeLen + 4);
-    ctx.lineTo(1.5, -bladeLen + 4);
-    ctx.closePath();
-    ctx.fill();
-
-    // Specular glints
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(1, -bladeLen + 14, 1.5, 1.5);
-    ctx.fillRect(-1.5, -bladeLen + 22, 1.5, 1.5);
-    }, 1.5);
+      // Crisp metallic specular pixel glints
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(1, -bladeLen + 12, 2, 2);
+      ctx.fillRect(-2, -bladeLen + 21, 2, 2);
+    }, 1.8);
 
     ctx.restore();
   }
@@ -10711,7 +10689,9 @@ export class GameRenderer {
     const isJumping = !isGrounded && player.vy < 0;
     const isFalling = !isGrounded && player.vy >= 0;
 
-    const effArmor: ArmorType = equippedArmor ?? 'none';
+    // Body armor has been removed (only Comb Armor is equipped on the comb);
+    // only the forged Iron Sword is wielded when acquired in the boss fight!
+    const effArmor: ArmorType = 'none';
 
     const selectedItem = player.selectedItem || 'sword';
     const holdingAxe = Boolean(player.hasAxe && !player.onRaft && selectedItem === 'axe');
@@ -10719,7 +10699,7 @@ export class GameRenderer {
     const effSword: SwordType =
       holdingAxe || holdingBrush
         ? 'none'
-        : (equippedSword ?? 'none');
+        : (equippedSword === 'iron' || equippedSword === 'netherite' ? 'iron' : 'none');
 
     const isBlinking = isGrounded && !isMoving && ((time % 3.6) < 0.14);
 
@@ -10831,7 +10811,7 @@ export class GameRenderer {
         invulnerable: player.invulnerableTimer > 0,
         skin: extraOptions?.skin,
         combArmor: extraOptions?.combArmor,
-        fireResistActive: Boolean(player.fireResistTimer && player.fireResistTimer > 0),
+        fireResistActive: false,
       }
     );
 
@@ -11253,10 +11233,21 @@ export class GameRenderer {
     const footCycle = isMoving ? Math.sin(walkAnimTimer * 16) * 3.8 : 0;
     const jumpStretch = isJumping ? -3 : (isFalling ? 2.5 : 0);
 
+    // Body armor removed; normalize sword to 'iron' or 'none' so every preview & entity stays consistent
+    armor = 'none';
+    if (sword !== 'none') sword = 'iron';
+
     ctx.save();
     ctx.translate(cx, cy);
     if (scale !== 1) ctx.scale(scale, scale);
     if (facing === 'left') ctx.scale(-1, 1);
+
+    // Dynamic Peck / Bite forward lunge tilt when attacking without a sword!
+    if (isAttacking && sword === 'none') {
+      const isBiteStage = stage === 'teen' || stage === 'adult';
+      ctx.translate(isBiteStage ? 4 : 3, isBiteStage ? -1 : 0);
+      ctx.rotate(isBiteStage ? 0.18 : 0.13);
+    }
 
     if (opts.invulnerable && Math.sin(time * 30) > 0) {
       ctx.globalAlpha = 0.45;
@@ -12406,15 +12397,51 @@ export class GameRenderer {
       }
     }
 
+    // Handcrafted 8-bit Pixel Skin Detail Overlay (gives every character & skin crisp living pixel craft!)
+    this.drawSkinPixelDetails(ctx, opts.skin || 'classic', stage, walkBounce, halfW, halfH, time, pal);
+
+    // Dynamic 8-bit PECK (Baby/Juvenile) & BITE (Teen/Adult) Attack Effect when attacking without a sword!
+    if (isAttacking && sword === 'none') {
+      const isBiteStage = stage === 'teen' || stage === 'adult';
+      const bx = halfW + (isBiteStage ? 7 : 5);
+      const by = -2 + walkBounce;
+      if (isBiteStage) {
+        // Fierce 8-bit BITE chomp jaw-snap lines & crimson-gold impact sparks
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(bx - 1, by - 9, 10, 4);
+        ctx.fillRect(bx - 1, by + 5, 10, 4);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(bx, by - 8, 8, 2);
+        ctx.fillRect(bx, by + 6, 8, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(bx + 2, by - 6, 2, 3);
+        ctx.fillRect(bx + 6, by - 6, 2, 3);
+        ctx.fillRect(bx + 2, by + 3, 2, 3);
+        ctx.fillRect(bx + 6, by + 3, 2, 3);
+        // Crimson bite energy snap burst
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(bx + 9, by - 5, 3, 3);
+        ctx.fillRect(bx + 11, by - 1, 4, 2);
+        ctx.fillRect(bx + 9, by + 3, 3, 3);
+      } else {
+        // Crisp 8-bit PECK golden impact star & kinetic speed lines
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(bx + 2, by - 4, 3, 2);
+        ctx.fillRect(bx + 4, by - 1, 5, 2);
+        ctx.fillRect(bx + 2, by + 2, 3, 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(bx + 3, by - 1, 3, 2);
+      }
+    }
+
     // Draw dedicated Comb Armor equipment directly on the chicken's comb
     if (opts.combArmor && opts.combArmor !== 'none') {
       this.drawCombArmor(ctx, gender, stage, opts.combArmor, walkBounce, halfW, halfH, time);
     }
 
-    // Draw Shield when blocking
+    // Draw Shield when blocking (classic forged iron shield, no fire-resist aura)
     if (opts.isBlocking) {
-      const shieldType = armor === 'diamond' ? 'diamond' : (armor === 'gold' ? 'gold' : 'iron');
-      this.drawShield(ctx, walkBounce, shieldType, halfW, opts.fireResistActive);
+      this.drawShield(ctx, walkBounce, 'iron', halfW, false);
     }
 
     // Draw Royal Champion Crown
@@ -12423,6 +12450,113 @@ export class GameRenderer {
     }
 
     ctx.restore();
+  }
+
+  /**
+   * Handcrafted 8-bit pixel plumage textures, feather dithering, and animated skin accents
+   * so every chicken stage and all 26 skins look alive like a classic pixel-art platformer.
+   */
+  private drawSkinPixelDetails(
+    ctx: CanvasRenderingContext2D,
+    skin: string,
+    stage: GrowthStage,
+    walkBounce: number,
+    halfW: number,
+    halfH: number,
+    time: number,
+    pal: ReturnType<typeof getSkinPalette>
+  ) {
+    const isBaby = stage === 'baby' || stage === 'egg';
+    const px = isBaby ? 1.5 : 2;
+    const wb = Math.round(walkBounce);
+
+    // Universal crisp 8-bit feather dither highlights on upper back & wing crest
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+    ctx.fillRect(Math.round(-halfW * 0.35), Math.round(-halfH * 0.45 + wb), px * 2, px);
+    ctx.fillRect(Math.round(-halfW * 0.12), Math.round(-halfH * 0.62 + wb), px, px);
+
+    // Crisp dark feather-layer step ticks on lower torso for authentic 8-bit depth
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.fillRect(Math.round(-halfW * 0.45), Math.round(halfH * 0.32 + wb), px * 2, px);
+    ctx.fillRect(Math.round(halfW * 0.05), Math.round(halfH * 0.42 + wb), px * 2, px);
+
+    if (skin === 'speckled_brown' || skin === 'buff_orpington' || skin === 'autumn_amber') {
+      // Rustic chalk/ochre pixel speckles across plumage
+      ctx.fillStyle = skin === 'speckled_brown' ? '#fef3c7' : '#fde68a';
+      ctx.fillRect(Math.round(-halfW * 0.35), Math.round(wb - 1), px, px);
+      ctx.fillRect(Math.round(-halfW * 0.05), Math.round(wb + 3), px, px);
+      ctx.fillRect(Math.round(halfW * 0.18), Math.round(wb - 3), px, px);
+    } else if (skin === 'silver_laced' || skin === 'slate_blue' || skin === 'copper_black') {
+      // Crisp pixel feather-lacing chevrons
+      ctx.fillStyle = skin === 'copper_black' ? '#f97316' : '#0f172a';
+      ctx.fillRect(Math.round(-halfW * 0.42), Math.round(wb + 1), px, px);
+      ctx.fillRect(Math.round(-halfW * 0.2), Math.round(wb + 3), px, px);
+      ctx.fillRect(Math.round(halfW * 0.02), Math.round(wb + 1), px, px);
+    } else if (skin === 'snow' || skin === 'glacier_frost') {
+      // Twinkling 8-bit frost crystal glints
+      const twinkle = Math.floor(time * 5) % 2 === 0;
+      ctx.fillStyle = twinkle ? '#ffffff' : '#bae6fd';
+      ctx.fillRect(Math.round(-halfW * 0.3), Math.round(-halfH * 0.25 + wb), px, px);
+      ctx.fillRect(Math.round(halfW * 0.15), Math.round(halfH * 0.15 + wb), px, px);
+      if (twinkle) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(Math.round(-halfW * 0.5), Math.round(-halfH * 0.55 + wb), px, px);
+      }
+    } else if (skin === 'phoenix' || skin === 'volcanic_magma' || skin === 'solar_flare') {
+      // Animated rising 8-bit ember & molten crack pixels
+      const pulse = Math.floor(time * 7) % 3;
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(Math.round(-halfW * 0.38), Math.round(wb + 1 - pulse), px, px);
+      ctx.fillStyle = '#fb923c';
+      ctx.fillRect(Math.round(-halfW * 0.1), Math.round(-halfH * 0.35 + wb - ((pulse + 1) % 3)), px, px);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(Math.round(halfW * 0.12), Math.round(halfH * 0.2 + wb), px, px);
+    } else if (skin === 'cosmic_nebula' || skin === 'midnight' || skin === 'amethyst_twilight') {
+      // Twinkling pixel starlight flecks inside dark plumage
+      const starBeat = Math.floor(time * 4) % 2;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(-halfW * 0.32), Math.round(-halfH * 0.18 + wb), px, px);
+      ctx.fillStyle = starBeat === 0 ? '#38bdf8' : '#e879f9';
+      ctx.fillRect(Math.round(halfW * 0.08), Math.round(halfH * 0.12 + wb), px, px);
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(Math.round(-halfW * 0.14), Math.round(halfH * 0.28 + wb), px, px);
+    } else if (skin === 'cyber_neon') {
+      // 8-bit cybernetic visor scanline & glowing circuit pixels
+      const scan = Math.floor(time * 8) % 2;
+      ctx.fillStyle = scan === 0 ? '#22d3ee' : '#f472b6';
+      ctx.fillRect(Math.round(-halfW * 0.4), Math.round(wb), px * 3, px * 0.8);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(Math.round(-halfW * 0.1), Math.round(wb + 3), px, px);
+    } else if (skin === 'golden_emperor' || skin === 'sapphire' || skin === 'emerald' || skin === 'rose_quartz') {
+      // Regal gem sparkle glint cycling across plumage
+      const glintX = Math.round(((Math.floor(time * 3) % 3) - 1) * halfW * 0.25);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(glintX, Math.round(-halfH * 0.2 + wb), px, px);
+      ctx.fillStyle = pal.comb[2] || '#fef08a';
+      ctx.fillRect(Math.round(-glintX * 0.6), Math.round(halfH * 0.2 + wb), px, px);
+    } else if (skin === 'prismatic_rainbow') {
+      // Shifting 8-bit rainbow prism pixels
+      const hue = (Math.floor(time * 120)) % 360;
+      ctx.fillStyle = `hsl(${hue}, 95%, 68%)`;
+      ctx.fillRect(Math.round(-halfW * 0.35), Math.round(wb - 1), px, px);
+      ctx.fillStyle = `hsl(${(hue + 120) % 360}, 95%, 68%)`;
+      ctx.fillRect(Math.round(0), Math.round(wb + 2), px, px);
+      ctx.fillStyle = `hsl(${(hue + 240) % 360}, 95%, 68%)`;
+      ctx.fillRect(Math.round(halfW * 0.2), Math.round(wb - 2), px, px);
+    } else if (skin === 'dragon_scale') {
+      // Armored pixel scale notches
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(Math.round(-halfW * 0.36), Math.round(wb), px, px);
+      ctx.fillRect(Math.round(-halfW * 0.12), Math.round(wb + 3), px, px);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(Math.round(halfW * 0.1), Math.round(wb - 1), px, px);
+    } else if (skin === 'shadow_ninja') {
+      // Crimson shinobi headband knot pixels at back of head
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(Math.round(-halfW * 0.55), Math.round(-halfH * 0.5 + wb), px * 2, px);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(Math.round(-halfW * 0.72), Math.round(-halfH * 0.42 + wb), px * 1.5, px);
+    }
   }
 
   /**
@@ -13653,7 +13787,7 @@ export class GameRenderer {
       const spikeCount = isBaby ? 3 : (isJuvenile ? 3 : 4);
       const span = helmW - 2;
       for (let i = 0; i < spikeCount; i++) {
-        const t = spikeCount === 1 ? 0.5 : i / (spikeCount - 1);
+        const t = i / (spikeCount - 1);
         const sx = Math.round(hx + 1 + t * (span - 2));
         const isFront = i === spikeCount - 1;
         const sh = (isBaby ? 4 : isJuvenile ? 6 : isTeen ? 7 : 9) + (isFront ? 1 : 0);

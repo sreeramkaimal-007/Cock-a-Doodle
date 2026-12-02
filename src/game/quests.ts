@@ -116,15 +116,15 @@ export const QUEST_DEFINITIONS: QuestDefinition[] = [
   { id: 'upg_jmp_3', title: 'Sky High Jumper', description: 'Max out Jump Boost to Level 3', target: 3, rewardCoins: 85, icon: 'sparkles', getProgress: s => s.upgrades?.jumpBoost || 0 },
   { id: 'upg_beak_1', title: 'Iron Beak Equip', description: 'Equip the Iron Beak Strike upgrade', target: 1, rewardCoins: 40, icon: 'sword', getProgress: s => s.upgrades?.ironBeak || 0 },
 
-  // ── 7. COMBAT ARMOR & WEAPONS (8 Quests) ──
-  { id: 'arm_iron', title: 'Iron Cuirass', description: 'Equip or acquire Iron Armor in battle', target: 1, rewardCoins: 45, icon: 'shield', getProgress: s => (s.armor !== 'none' ? 1 : 0) },
-  { id: 'arm_gold', title: 'Golden Knight Plate', description: 'Equip or acquire Gold Armor', target: 1, rewardCoins: 80, icon: 'crown', getProgress: s => (s.armor === 'gold' || s.armor === 'diamond' ? 1 : 0) },
-  { id: 'arm_diam', title: 'Diamond Crystal Cuirass', description: 'Acquire apex Diamond Armor', target: 1, rewardCoins: 150, icon: 'diamond', getProgress: s => (s.armor === 'diamond' ? 1 : 0) },
-  { id: 'swd_iron', title: 'Iron Wing Blade', description: 'Equip or acquire Iron Sword', target: 1, rewardCoins: 45, icon: 'sword', getProgress: s => (s.sword !== 'none' ? 1 : 0) },
-  { id: 'swd_gold', title: 'Gilded Broadsword', description: 'Equip or acquire Gold Sword', target: 1, rewardCoins: 80, icon: 'sword', getProgress: s => (s.sword === 'gold' || s.sword === 'diamond' ? 1 : 0) },
-  { id: 'swd_diam', title: 'Diamond Greatsword', description: 'Acquire apex Diamond Greatsword', target: 1, rewardCoins: 150, icon: 'diamond', getProgress: s => (s.sword === 'diamond' ? 1 : 0) },
-  { id: 'gear_full_gold', title: 'Full Golden Regent', description: 'Equip both Gold Armor and Gold Sword', target: 2, rewardCoins: 120, icon: 'crown', getProgress: s => ((s.armor === 'gold' || s.armor === 'diamond' ? 1 : 0) + (s.sword === 'gold' || s.sword === 'diamond' ? 1 : 0)) },
-  { id: 'gear_full_diam', title: 'Diamond Apex Legend', description: 'Equip both Diamond Armor and Diamond Sword', target: 2, rewardCoins: 250, icon: 'diamond', getProgress: s => ((s.armor === 'diamond' ? 1 : 0) + (s.sword === 'diamond' ? 1 : 0)) },
+  // ── 7. COMB GEAR, IRON SWORD & TOOLS (8 Quests) ──
+  { id: 'arm_iron', title: 'Copper Comb Crest', description: 'Equip your first Comb Gear crest on your comb', target: 1, rewardCoins: 45, icon: 'shield', getProgress: s => (s.comb_armor && s.comb_armor !== 'none' ? 1 : 0) },
+  { id: 'arm_gold', title: 'Gilded Comb Crown', description: 'Unlock 3 different Comb Gear pieces in Sam’s Shop', target: 3, rewardCoins: 80, icon: 'crown', getProgress: s => (s.unlockedCombArmors?.length || 1) },
+  { id: 'arm_diam', title: 'Comb Gear Master', description: 'Collect all 5 Comb Gear pieces in Sam’s Shop', target: 5, rewardCoins: 150, icon: 'diamond', getProgress: s => (s.unlockedCombArmors?.length || 1) },
+  { id: 'swd_iron', title: 'Forged Iron Sword', description: 'Receive Silkie Sam’s Iron Sword in the Boss Arena', target: 1, rewardCoins: 75, icon: 'sword', getProgress: s => (s.sword === 'iron' || (s.unlockedSwords || []).includes('iron') ? 1 : 0) },
+  { id: 'swd_gold', title: 'Desert Excavator', description: 'Acquire the Archaeology Brush tool', target: 1, rewardCoins: 80, icon: 'sparkles', getProgress: s => (s.hasBrush ? 1 : 0) },
+  { id: 'swd_diam', title: 'Coastal Lumberjack', description: 'Acquire the Woodcutter Axe on Peckerin Coast', target: 1, rewardCoins: 100, icon: 'sword', getProgress: s => (s.hasAxe ? 1 : 0) },
+  { id: 'gear_full_gold', title: 'Royal Protector', description: 'Own both the Royal Shield and any Comb Gear crest', target: 2, rewardCoins: 120, icon: 'crown', getProgress: s => ((s.hasShield ? 1 : 0) + (s.comb_armor && s.comb_armor !== 'none' ? 1 : 0)) },
+  { id: 'gear_full_diam', title: 'Phoenix Crowned Hero', description: 'Wield both the Iron Sword and Phoenix Comb Crown', target: 2, rewardCoins: 250, icon: 'diamond', getProgress: s => (((s.sword === 'iron' || (s.unlockedSwords || []).includes('iron')) ? 1 : 0) + (s.comb_armor === 'phoenix_crown' ? 1 : 0)) },
 
   // ── 8. APPEARANCE & SKIN COLLECTOR (10 Quests) ──
   { id: 'skin_first', title: 'New Plumage', description: 'Unlock any color variation in the shop', target: 2, rewardCoins: 40, icon: 'sparkles', getProgress: s => (s.unlockedSkins?.length || 1) },
@@ -157,9 +157,9 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
   { id: 'the_hatchling', title: 'The Hatchling', description: 'Cracked out of the egg and began the grand journey', icon: 'chick', tier: 'bronze' },
   { id: 'corn_nibbler', title: 'Pellet Nibbler', description: 'Collected your first golden Pellet Coin', icon: 'money', tier: 'bronze' },
   { id: 'predator_bane', title: 'Predator Bane', description: 'Slain your first wild predator in the wild trails', icon: 'sword', tier: 'silver' },
-  { id: 'iron_feather', title: 'Iron Feather', description: 'Found chest and donned the iron battle cuirass', icon: 'shield', tier: 'silver' },
-  { id: 'golden_crest', title: 'Golden Crest', description: 'Wielded the glorious golden plate and sword', icon: 'crown', tier: 'gold' },
-  { id: 'diamond_hero', title: 'Diamond Hero', description: 'Attained legendary blue diamond combat armor', icon: 'diamond', tier: 'diamond' },
+  { id: 'iron_feather', title: 'Iron Blade', description: 'Wielded Silkie Sam’s forged Iron Sword against the Cockatrice', icon: 'sword', tier: 'silver' },
+  { id: 'golden_crest', title: 'Golden Crest', description: 'Equipped gleaming Comb Gear atop your chicken’s comb', icon: 'crown', tier: 'gold' },
+  { id: 'diamond_hero', title: 'Comb Crown Champion', description: 'Unlocked the radiant Phoenix Comb Crown in Sam’s Shop', icon: 'diamond', tier: 'diamond' },
   { id: 'aegis_master', title: 'Aegis Master', description: 'Shield-deflected a lethal boss fireball back to stun it', icon: 'shield', tier: 'gold' },
   { id: 'frost_walker', title: 'Frost Walker', description: 'Scaled the snow, dirt, and icicles of World 5', icon: 'snowflake', tier: 'gold' },
   { id: 'apex_conqueror', title: 'Apex Conqueror', description: 'Vanquished the 200 Hearts Ancient Cockatrice', icon: 'dragon', tier: 'diamond' },
@@ -263,11 +263,11 @@ export function getBadgesWithStatus(saveData: SaveData): BadgeItem[] {
       case 'predator_bane':
         return (saveData.stats?.enemiesDefeated || 0) >= 1;
       case 'iron_feather':
-        return saveData.armor === 'iron' || saveData.armor === 'gold' || saveData.armor === 'diamond';
+        return saveData.sword === 'iron' || (saveData.unlockedSwords || []).includes('iron');
       case 'golden_crest':
-        return saveData.armor === 'gold' || saveData.armor === 'diamond';
+        return Boolean(saveData.comb_armor && saveData.comb_armor !== 'none');
       case 'diamond_hero':
-        return saveData.armor === 'diamond';
+        return saveData.comb_armor === 'phoenix_crown' || (saveData.unlockedCombArmors || []).includes('phoenix_crown');
       case 'aegis_master':
         return (saveData.stats?.projectilesDeflected || 0) >= 1;
       case 'frost_walker':

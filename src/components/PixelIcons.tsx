@@ -478,3 +478,247 @@ export const PixelQuestIcon: React.FC<{ name: string; className?: string; size?:
       return <PixelChick className={className} size={size} />;
   }
 };
+
+// ═══════════════════════════════════════════════════════════════════
+// HANDCRAFTED 8-BIT GAME CONTROL & HUD BUTTON ICONS
+// ═══════════════════════════════════════════════════════════════════
+
+// 26. Pixel Peck Icon (Crisp golden chicken beak striking forward + impact star)
+export const PixelPeckIcon: React.FC<PixelIconProps> = ({ className = 'w-6 h-6', size }) => (
+  <svg viewBox="0 0 16 16" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    {/* Dark pixel outline */}
+    <rect x="1" y="4" width="6" height="8" fill="#1e0a02" />
+    <rect x="7" y="5" width="4" height="6" fill="#1e0a02" />
+    <rect x="11" y="6" width="2" height="4" fill="#1e0a02" />
+    {/* Upper golden-orange beak */}
+    <rect x="2" y="5" width="5" height="3" fill="#f59e0b" />
+    <rect x="7" y="6" width="4" height="2" fill="#f59e0b" />
+    <rect x="11" y="7" width="1" height="1" fill="#facc15" />
+    {/* Bright specular top highlight */}
+    <rect x="2" y="5" width="4" height="1" fill="#fef08a" />
+    <rect x="7" y="6" width="2" height="1" fill="#fef08a" />
+    {/* Lower mandible */}
+    <rect x="2" y="8" width="5" height="3" fill="#c2410c" />
+    <rect x="7" y="8" width="3" height="2" fill="#ea580c" />
+    {/* Beak nostril */}
+    <rect x="4" y="6" width="1" height="1" fill="#451a03" />
+    {/* Crisp 8-bit peck impact spark */}
+    <rect x="13" y="3" width="2" height="2" fill="#fef08a" />
+    <rect x="14" y="7" width="2" height="2" fill="#ffffff" />
+    <rect x="13" y="11" width="2" height="2" fill="#facc15" />
+  </svg>
+);
+
+// 27. Pixel Bite Icon (Fierce Teen/Adult serrated chomp jaws with crimson snap!)
+export const PixelBiteIcon: React.FC<PixelIconProps> = ({ className = 'w-6 h-6', size }) => (
+  <svg viewBox="0 0 16 16" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    {/* Upper jaw silhouette */}
+    <rect x="1" y="1" width="13" height="4" fill="#090d16" />
+    <rect x="2" y="2" width="11" height="2" fill="#f59e0b" />
+    <rect x="3" y="2" width="8" height="1" fill="#fef08a" />
+    {/* Upper fierce chomp teeth / serrations */}
+    <rect x="3" y="4" width="2" height="3" fill="#ffffff" />
+    <rect x="7" y="4" width="2" height="4" fill="#ffffff" />
+    <rect x="11" y="4" width="2" height="3" fill="#ffffff" />
+    {/* Lower jaw silhouette */}
+    <rect x="1" y="11" width="13" height="4" fill="#090d16" />
+    <rect x="2" y="12" width="11" height="2" fill="#ea580c" />
+    <rect x="3" y="13" width="8" height="1" fill="#c2410c" />
+    {/* Lower fierce chomp teeth */}
+    <rect x="5" y="9" width="2" height="3" fill="#ffffff" />
+    <rect x="9" y="8" width="2" height="4" fill="#ffffff" />
+    {/* Crimson snap energy center */}
+    <rect x="13" y="6" width="2" height="4" fill="#ef4444" />
+    <rect x="14" y="7" width="2" height="2" fill="#fef08a" />
+  </svg>
+);
+
+// 28. Pixel Axe Icon (Woodcutter's steel axe for Peckerin Coast)
+export const PixelAxeIcon: React.FC<PixelIconProps> = ({ className = 'w-6 h-6', size }) => (
+  <svg viewBox="0 0 16 16" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    {/* Wooden handle */}
+    <rect x="6" y="2" width="3" height="13" fill="#451a03" />
+    <rect x="7" y="3" width="1" height="11" fill="#b45309" />
+    {/* Steel axe blade */}
+    <rect x="8" y="2" width="6" height="6" fill="#0f172a" />
+    <rect x="9" y="3" width="4" height="4" fill="#94a3b8" />
+    <rect x="12" y="3" width="2" height="4" fill="#f8fafc" />
+    <rect x="4" y="3" width="2" height="3" fill="#475569" />
+  </svg>
+);
+
+// 29. Pixel Directional Arrows (Chunky outlined 8-bit cabinet arrows)
+export const PixelArrowLeft: React.FC<PixelIconProps> = ({ className = 'w-7 h-7', size }) => (
+  <svg viewBox="0 0 16 16" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="6" y="2" width="3" height="12" fill="currentColor" />
+    <rect x="4" y="4" width="2" height="8" fill="currentColor" />
+    <rect x="2" y="6" width="2" height="4" fill="currentColor" />
+    <rect x="9" y="6" width="5" height="4" fill="currentColor" />
+    <rect x="6" y="3" width="2" height="2" fill="rgba(255,255,255,0.45)" />
+    <rect x="9" y="6" width="4" height="1" fill="rgba(255,255,255,0.45)" />
+  </svg>
+);
+
+export const PixelArrowRight: React.FC<PixelIconProps> = ({ className = 'w-7 h-7', size }) => (
+  <svg viewBox="0 0 16 16" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="7" y="2" width="3" height="12" fill="currentColor" />
+    <rect x="10" y="4" width="2" height="8" fill="currentColor" />
+    <rect x="12" y="6" width="2" height="4" fill="currentColor" />
+    <rect x="2" y="6" width="5" height="4" fill="currentColor" />
+    <rect x="8" y="3" width="2" height="2" fill="rgba(255,255,255,0.45)" />
+    <rect x="3" y="6" width="4" height="1" fill="rgba(255,255,255,0.45)" />
+  </svg>
+);
+
+export const PixelArrowUp: React.FC<PixelIconProps> = ({ className = 'w-7 h-7', size }) => (
+  <svg viewBox="0 0 16 16" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="6" y="2" width="4" height="2" fill="currentColor" />
+    <rect x="4" y="4" width="8" height="2" fill="currentColor" />
+    <rect x="2" y="6" width="12" height="3" fill="currentColor" />
+    <rect x="6" y="9" width="4" height="5" fill="currentColor" />
+    <rect x="6" y="2" width="2" height="2" fill="rgba(255,255,255,0.45)" />
+    <rect x="4" y="4" width="3" height="1" fill="rgba(255,255,255,0.45)" />
+  </svg>
+);
+
+export const PixelArrowDown: React.FC<PixelIconProps> = ({ className = 'w-7 h-7', size }) => (
+  <svg viewBox="0 0 16 16" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="6" y="2" width="4" height="5" fill="currentColor" />
+    <rect x="2" y="7" width="12" height="3" fill="currentColor" />
+    <rect x="4" y="10" width="8" height="2" fill="currentColor" />
+    <rect x="6" y="12" width="4" height="2" fill="currentColor" />
+    <rect x="6" y="2" width="2" height="4" fill="rgba(255,255,255,0.4)" />
+  </svg>
+);
+
+// 30. Pixel Audio / Music / Pause / Home / Eye / Fullscreen / Gamepad / Smile / Logout Icons
+export const PixelSpeakerIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 14 14" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="2" y="5" width="3" height="4" fill="currentColor" />
+    <rect x="5" y="4" width="2" height="6" fill="currentColor" />
+    <rect x="7" y="2" width="2" height="10" fill="currentColor" />
+    <rect x="10" y="4" width="1" height="6" fill="#fde047" />
+    <rect x="12" y="3" width="1" height="8" fill="#fde047" />
+  </svg>
+);
+
+export const PixelSpeakerMuteIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 14 14" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="2" y="5" width="3" height="4" fill="currentColor" />
+    <rect x="5" y="4" width="2" height="6" fill="currentColor" />
+    <rect x="7" y="2" width="2" height="10" fill="currentColor" />
+    <rect x="10" y="4" width="1" height="2" fill="#f87171" />
+    <rect x="11" y="6" width="1" height="2" fill="#f87171" />
+    <rect x="12" y="8" width="1" height="2" fill="#f87171" />
+    <rect x="12" y="4" width="1" height="2" fill="#f87171" />
+    <rect x="10" y="8" width="1" height="2" fill="#f87171" />
+  </svg>
+);
+
+export const PixelMusicIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 14 14" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="5" y="2" width="7" height="2" fill="currentColor" />
+    <rect x="5" y="4" width="2" height="6" fill="currentColor" />
+    <rect x="10" y="4" width="2" height="5" fill="currentColor" />
+    <rect x="2" y="9" width="5" height="3" fill="currentColor" />
+    <rect x="7" y="8" width="5" height="3" fill="currentColor" />
+  </svg>
+);
+
+export const PixelPauseIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 12 12" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="2" y="2" width="3" height="8" fill="currentColor" />
+    <rect x="7" y="2" width="3" height="8" fill="currentColor" />
+  </svg>
+);
+
+export const PixelHomeIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 14 14" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="6" y="1" width="2" height="2" fill="currentColor" />
+    <rect x="4" y="3" width="6" height="2" fill="currentColor" />
+    <rect x="2" y="5" width="10" height="2" fill="currentColor" />
+    <rect x="3" y="7" width="8" height="5" fill="currentColor" />
+    <rect x="6" y="9" width="2" height="3" fill="#0f172a" />
+  </svg>
+);
+
+export const PixelGamepadIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 14 14" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="2" y="4" width="10" height="6" fill="currentColor" />
+    <rect x="1" y="5" width="12" height="4" fill="currentColor" />
+    <rect x="3" y="6" width="3" height="1" fill="#0f172a" />
+    <rect x="4" y="5" width="1" height="3" fill="#0f172a" />
+    <rect x="9" y="5" width="1" height="1" fill="#ef4444" />
+    <rect x="10" y="7" width="1" height="1" fill="#facc15" />
+  </svg>
+);
+
+export const PixelFullscreenIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 12 12" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="1" y="1" width="4" height="2" fill="currentColor" />
+    <rect x="1" y="1" width="2" height="4" fill="currentColor" />
+    <rect x="7" y="1" width="4" height="2" fill="currentColor" />
+    <rect x="9" y="1" width="2" height="4" fill="currentColor" />
+    <rect x="1" y="7" width="2" height="4" fill="currentColor" />
+    <rect x="1" y="9" width="4" height="2" fill="currentColor" />
+    <rect x="9" y="7" width="2" height="4" fill="currentColor" />
+    <rect x="7" y="9" width="4" height="2" fill="currentColor" />
+  </svg>
+);
+
+export const PixelExitFullscreenIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 12 12" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="3" y="1" width="2" height="4" fill="currentColor" />
+    <rect x="1" y="3" width="4" height="2" fill="currentColor" />
+    <rect x="7" y="1" width="2" height="4" fill="currentColor" />
+    <rect x="7" y="3" width="4" height="2" fill="currentColor" />
+    <rect x="1" y="7" width="4" height="2" fill="currentColor" />
+    <rect x="3" y="7" width="2" height="4" fill="currentColor" />
+    <rect x="7" y="7" width="4" height="2" fill="currentColor" />
+    <rect x="7" y="7" width="2" height="4" fill="currentColor" />
+  </svg>
+);
+
+export const PixelEyeIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 14 14" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="4" y="4" width="6" height="6" fill="currentColor" />
+    <rect x="2" y="5" width="10" height="4" fill="currentColor" />
+    <rect x="1" y="6" width="12" height="2" fill="currentColor" />
+    <rect x="6" y="6" width="2" height="2" fill="#0f172a" />
+  </svg>
+);
+
+export const PixelEyeOffIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 14 14" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="3" y="5" width="8" height="4" fill="currentColor" opacity="0.6" />
+    <rect x="2" y="2" width="2" height="2" fill="#f87171" />
+    <rect x="4" y="4" width="2" height="2" fill="#f87171" />
+    <rect x="6" y="6" width="2" height="2" fill="#f87171" />
+    <rect x="8" y="8" width="2" height="2" fill="#f87171" />
+    <rect x="10" y="10" width="2" height="2" fill="#f87171" />
+  </svg>
+);
+
+export const PixelSmileIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 14 14" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="3" y="2" width="8" height="10" fill="currentColor" />
+    <rect x="2" y="3" width="10" height="8" fill="currentColor" />
+    <rect x="4" y="5" width="2" height="2" fill="#0f172a" />
+    <rect x="8" y="5" width="2" height="2" fill="#0f172a" />
+    <rect x="4" y="8" width="1" height="1" fill="#0f172a" />
+    <rect x="5" y="9" width="4" height="1" fill="#0f172a" />
+    <rect x="9" y="8" width="1" height="1" fill="#0f172a" />
+  </svg>
+);
+
+export const PixelLogOutIcon: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
+  <svg viewBox="0 0 14 14" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    <rect x="2" y="2" width="5" height="2" fill="currentColor" />
+    <rect x="2" y="2" width="2" height="10" fill="currentColor" />
+    <rect x="2" y="10" width="5" height="2" fill="currentColor" />
+    <rect x="6" y="6" width="5" height="2" fill="#f87171" />
+    <rect x="9" y="4" width="2" height="6" fill="#f87171" />
+    <rect x="11" y="6" width="2" height="2" fill="#f87171" />
+  </svg>
+);
+

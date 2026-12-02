@@ -50,7 +50,6 @@ export default function App() {
   const [evolutionStage, setEvolutionStage] = useState<GrowthStage | null>(null);
   const [playerHealth, setPlayerHealth] = useState<number>(3);
   const [playerStage, setPlayerStage] = useState<GrowthStage>('baby');
-  const [playerFireResistTimer, setPlayerFireResistTimer] = useState<number>(0);
   const [playerPoisonTimer, setPlayerPoisonTimer] = useState<number>(0);
   const [playerPoisonMaxDuration, setPlayerPoisonMaxDuration] = useState<number>(0);
   const [emoteTrayOpen, setEmoteTrayOpen] = useState<boolean>(false);
@@ -62,7 +61,6 @@ export default function App() {
   const [playerSelectedItem, setPlayerSelectedItem] = useState<'sword' | 'axe' | 'brush'>('sword');
   // Refs to prevent redundant React state updates every animation frame
   const hudSyncRef = useRef({
-    fireResist: 0,
     emote: null as EmoteId | null,
     onRaft: false,
     hasShield: false,
@@ -112,15 +110,17 @@ export default function App() {
           unlockedLevel: typeof remote.unlockedLevel === 'number' ? remote.unlockedLevel : prev.unlockedLevel,
           totalCoins: typeof remote.totalCoins === 'number' ? remote.totalCoins : prev.totalCoins,
           gender: remote.gender === 'hen' ? 'hen' : (remote.gender === 'rooster' ? 'rooster' : prev.gender),
-          armor: remote.armor || prev.armor,
+          armor: 'none',
           comb_armor: isValidCombArmor(remote.comb_armor) ? remote.comb_armor : prev.comb_armor,
-          sword: remote.sword || prev.sword,
+          sword: remote.sword === 'iron' || remote.sword === 'netherite' ? 'iron' : (prev.sword === 'iron' ? 'iron' : 'none'),
           selectedSkin: remote.selectedSkin || prev.selectedSkin,
-          unlockedArmors: Array.isArray(remote.unlockedArmors) ? remote.unlockedArmors : prev.unlockedArmors,
+          unlockedArmors: [],
           unlockedCombArmors: Array.isArray(remote.unlockedCombArmors)
             ? Array.from(new Set(['copper_crest', ...remote.unlockedCombArmors.filter((c: unknown) => typeof c === 'string' && UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>))])) as CombArmorType[]
             : prev.unlockedCombArmors,
-          unlockedSwords: Array.isArray(remote.unlockedSwords) ? remote.unlockedSwords : prev.unlockedSwords,
+          unlockedSwords: Array.isArray(remote.unlockedSwords) && (remote.unlockedSwords.includes('iron') || remote.unlockedSwords.includes('netherite'))
+            ? ['iron']
+            : prev.unlockedSwords,
           unlockedBadges: Array.isArray(remote.unlockedBadges)
             ? Array.from(new Set([...(prev.unlockedBadges || []), ...remote.unlockedBadges.filter((b: unknown) => typeof b === 'string')]))
             : prev.unlockedBadges,
@@ -427,17 +427,17 @@ export default function App() {
       // Sync persistent progress to Firestore for verified users
       if (auth.currentUser && auth.currentUser.emailVerified) {
         const uid = auth.currentUser.uid;
-        const safeArmor = ['none', 'iron', 'gold', 'diamond', 'netherite', 'coral'].includes(next.armor) ? next.armor : 'none';
+        const safeArmor = 'none';
         const safeCombArmor = isValidCombArmor(next.comb_armor) ? next.comb_armor : 'none';
-        const safeSword = ['none', 'iron', 'gold', 'diamond', 'coral', 'netherite'].includes(next.sword) ? next.sword : 'none';
+        const safeSword = next.sword === 'iron' ? 'iron' : 'none';
         const safeGender = next.gender === 'hen' ? 'hen' : 'rooster';
         const safeLevel = Math.max(1, Math.min(40, Math.round(Number(next.unlockedLevel) || 1)));
         const safeCoins = Math.max(0, Math.floor(Number(next.totalCoins) || 0));
-        const safeUnlockedArmors = Array.from(new Set((next.unlockedArmors || []).filter(a => ['iron', 'gold', 'diamond', 'netherite', 'coral'].includes(a)))).slice(0, 10);
+        const safeUnlockedArmors: string[] = [];
         const safeUnlockedCombArmors = Array.from(
           new Set(['copper_crest', ...(next.unlockedCombArmors || []).filter(c => UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>))])
         ).slice(0, 10);
-        const safeUnlockedSwords = Array.from(new Set((next.unlockedSwords || []).filter(s => ['iron', 'gold', 'diamond', 'coral', 'netherite'].includes(s)))).slice(0, 10);
+        const safeUnlockedSwords = (next.unlockedSwords || []).includes('iron') || safeSword === 'iron' ? ['iron'] : [];
         const safeUnlockedBadges = Array.from(new Set((next.unlockedBadges || []).filter(b => typeof b === 'string' && b.length > 0 && b.length <= 64))).slice(0, 50);
         setDoc(doc(db, 'users', uid), {
           userId: uid,
@@ -524,44 +524,30 @@ export default function App() {
       rendererRef.current = new GameRenderer(canvas);
     }
 
-    setPlayerFireResistTimer(0);
     setPlayerPoisonTimer(0);
     setPlayerPoisonMaxDuration(0);
 
     const currentSave = loadSaveData();
+    currentSave.armor = 'none';
+    currentSave.unlockedArmors = [];
     // When starting a new run or entering level 1, only reset equipment if player is not an evolved chicken!
     const isEvolvedRevisit = (currentSave.unlockedLevel || 1) >= 10;
     if (levelId === 1 && !isEvolvedRevisit) {
-      currentSave.armor = 'none';
       currentSave.sword = 'none';
       currentSave.hasShield = false;
     }
 
-    // When playing levels 1 through 29 in normal campaign:
-    // "when we defeat the boss with netherite sword and go back to levels 29-1 our sword will still be that normal diamond or etc"
-    if (levelId < 30) {
-      if (currentSave.sword === 'netherite') {
-        const regularSword = currentSave.preBossSword || 'diamond';
-        currentSave.sword = regularSword;
-        updateSaveData(prev => ({
-          ...prev,
-          sword: regularSword,
-        }));
-      }
-    }
-
-    // When starting Level 30 (The Ancient Cockatrice Boss) in normal campaign before defeating him:
-    // Player begins with their regular diamond sword (or owned non-netherite sword),
-    // and shield starts uncollected so Silkie Sam can fly in and bestow the shield and netherite sword!
+    // In Level 30 before defeating the Cockatrice, player begins bare so Silkie Sam can fly in
+    // and bestow the Royal Shield and forged Iron Sword!
     if (levelId === 30 && !currentSave.hasCompletedGame) {
-      const regularSword = (currentSave.sword === 'netherite' ? currentSave.preBossSword : currentSave.sword) || 'diamond';
-      currentSave.preBossSword = regularSword;
-      currentSave.sword = regularSword;
+      currentSave.preBossSword = 'none';
+      currentSave.sword = 'none';
       currentSave.hasShield = false;
       updateSaveData(prev => ({
         ...prev,
-        sword: regularSword,
-        preBossSword: regularSword,
+        armor: 'none',
+        sword: 'none',
+        preBossSword: 'none',
         hasShield: false,
       }));
     }
@@ -572,7 +558,7 @@ export default function App() {
       canvas.width,
       canvas.height,
       {
-        onStatsUpdate: (health, coins, stage, armor, sword, hasShield) => {
+        onStatsUpdate: (health, coins, stage, _armor, sword, hasShield) => {
           setPlayerHealth(health);
           setCoinsEarned(coins);
           setPlayerStage(stage);
@@ -580,11 +566,13 @@ export default function App() {
           if (coinDelta > 0) {
             levelCoinsTrackedRef.current = coins;
           }
-          if (coinDelta > 0 || armor !== undefined || sword !== undefined || hasShield !== undefined) {
+          if (coinDelta > 0 || sword !== undefined || hasShield !== undefined) {
+            const safeSword = sword === 'iron' ? 'iron' : (sword === 'none' ? 'none' : undefined);
             updateSaveData(prev => ({
               ...prev,
-              armor: armor !== undefined ? armor : prev.armor,
-              sword: sword !== undefined ? sword : prev.sword,
+              armor: 'none',
+              sword: safeSword !== undefined ? safeSword : prev.sword,
+              unlockedSwords: safeSword === 'iron' ? ['iron'] : prev.unlockedSwords,
               hasShield: hasShield !== undefined ? hasShield : prev.hasShield,
               dailyChallenges:
                 coinDelta > 0
@@ -611,8 +599,8 @@ export default function App() {
               totalCoins: prev.totalCoins + earnedCoins,
               hasCompletedGame: prev.hasCompletedGame || completedLevelId >= 30,
               hasFinishedEntireGame: prev.hasFinishedEntireGame || completedLevelId >= 40,
-              armor: engineRef.current?.armorType || prev.armor,
-              sword: engineRef.current?.swordType || prev.sword,
+              armor: 'none',
+              sword: engineRef.current?.swordType === 'iron' ? 'iron' : prev.sword,
               hasShield: engineRef.current?.hasShield || prev.hasShield,
               dailyChallenges: incrementDailyChallengeProgress(prev.dailyChallenges, 'levels_cleared', 1),
             };
@@ -663,8 +651,8 @@ export default function App() {
               ...prev,
               unlockedLevel: Math.max(prev.unlockedLevel, nextLvl),
               totalCoins: prev.totalCoins + (engineRef.current?.coinsEarnedThisLevel || 0),
-              armor: engineRef.current?.armorType || prev.armor,
-              sword: engineRef.current?.swordType || prev.sword,
+              armor: 'none',
+              sword: engineRef.current?.swordType === 'iron' ? 'iron' : prev.sword,
             };
           });
 
@@ -1056,11 +1044,9 @@ export default function App() {
     updateSaveData(prev => {
       const nextCoins = prev.totalCoins - cost;
       const nextUpgrades = { ...(prev.upgrades || {}) };
-      let nextArmor = prev.armor;
       let nextSword = prev.sword;
       let nextShield = prev.hasShield;
 
-      let nextUnlockedArmors = prev.unlockedArmors || [];
       if (itemType === 'heart') {
         nextUpgrades.extraHearts = (nextUpgrades.extraHearts || 0) + 1;
       } else if (itemType === 'speed') {
@@ -1079,18 +1065,15 @@ export default function App() {
         nextUpgrades.fluffyGlider = true;
       } else if (itemType === 'plumage') {
         nextUpgrades.goldenPlumage = true;
-      } else if (itemType === 'armor' && tierValue) {
-        nextArmor = tierValue as any;
-        nextUnlockedArmors = Array.from(new Set([...nextUnlockedArmors, tierValue as any]));
-      } else if (itemType === 'sword' && tierValue) {
-        nextSword = tierValue as any;
+      } else if (itemType === 'sword' && tierValue === 'iron') {
+        nextSword = 'iron';
       } else if (itemType === 'shield') {
         nextShield = true;
       }
 
-      const nextUnlockedSwords = itemType === 'sword' && tierValue
-        ? Array.from(new Set([...(prev.unlockedSwords || []), tierValue as any]))
-        : (prev.unlockedSwords || []);
+      const nextUnlockedSwords = itemType === 'sword' && tierValue === 'iron'
+        ? ['iron' as const]
+        : (prev.unlockedSwords || []).filter(s => s === 'iron');
 
       const prevPurchases = prev.stats?.shopPurchases || 0;
       const nextPurchases = cost > 0 ? prevPurchases + 1 : prevPurchases;
@@ -1106,9 +1089,9 @@ export default function App() {
         ...prev,
         totalCoins: nextCoins,
         upgrades: nextUpgrades,
-        armor: nextArmor,
-        unlockedArmors: nextUnlockedArmors,
-        sword: nextSword,
+        armor: 'none',
+        unlockedArmors: [],
+        sword: nextSword === 'iron' ? 'iron' : 'none',
         unlockedSwords: nextUnlockedSwords,
         hasShield: nextShield,
         unlockedEmotes: nextUnlockedEmotes,
@@ -1540,12 +1523,12 @@ export default function App() {
         endingProgressRef.current += dt * 0.15;
         renderer.clear();
         renderer.renderEndingCutscene(
-          endingProgressRef.current, 
-          timestamp / 1000, 
+          endingProgressRef.current,
+          timestamp / 1000,
           saveData.gender || 'rooster',
           saveData.selectedSkin || 'classic',
-          saveData.armor || 'gold',
-          'netherite'
+          'none',
+          'iron'
         );
       } else if (screen === 'PLAYING' && engineRef.current) {
         const engine = engineRef.current;
@@ -1728,16 +1711,6 @@ export default function App() {
 
         // Sync HUD state ONLY when values actually change (prevents unnecessary 60fps React re-checks)
         const hud = hudSyncRef.current;
-        const currentFireResist = engine.player.fireResistTimer ?? 0;
-        if (
-          (hud.fireResist === 0 && currentFireResist > 0) ||
-          (hud.fireResist > 0 && currentFireResist === 0) ||
-          Math.abs(hud.fireResist - currentFireResist) >= 0.1 ||
-          Math.ceil(hud.fireResist) !== Math.ceil(currentFireResist)
-        ) {
-          hud.fireResist = currentFireResist;
-          setPlayerFireResistTimer(currentFireResist);
-        }
 
         const currentEmote = engine.player.activeEmote ?? null;
         if (hud.emote !== currentEmote) {
@@ -1866,9 +1839,7 @@ export default function App() {
             maxHealth={3 + (saveData.upgrades?.extraHearts || 0) + (saveData.comb_armor === 'phoenix_crown' ? 1 : 0)}
             coins={saveData.totalCoins + coinsEarned}
             stage={playerStage}
-            armor={saveData.armor}
             sword={saveData.sword}
-            fireResistTimer={playerFireResistTimer}
             poisonTimer={playerPoisonTimer}
             poisonMaxDuration={playerPoisonMaxDuration}
             soundEnabled={saveData.soundEnabled}
@@ -1900,15 +1871,11 @@ export default function App() {
               });
             }}
             combArmor={saveData.comb_armor || 'none'}
-            unlockedArmors={saveData.unlockedArmors}
             unlockedCombArmors={saveData.unlockedCombArmors}
             unlockedSwords={saveData.unlockedSwords}
             hasAxe={playerHasAxe || Boolean(saveData.hasAxe)}
             hasBrush={playerHasBrush || Boolean(saveData.hasBrush)}
             selectedItem={playerSelectedItem}
-            onEquipArmor={(armorType) => {
-              engineRef.current?.equipArmor(armorType);
-            }}
             onEquipCombArmor={(combArmorType) => {
               handleEquipCombArmor(combArmorType);
             }}
@@ -1928,6 +1895,9 @@ export default function App() {
               hasShield={activeHasShield}
               biome={currentLevelData.theme}
               onRaft={playerOnRaft}
+              stage={playerStage}
+              hasAxe={playerHasAxe || Boolean(saveData.hasAxe)}
+              selectedItem={playerSelectedItem}
               onPause={() => setScreen('PAUSED')}
               isFullscreen={isFullscreen}
               onToggleFullscreen={handleToggleFullscreen}

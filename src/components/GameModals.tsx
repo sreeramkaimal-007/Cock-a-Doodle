@@ -1625,14 +1625,9 @@ export const GameModals: React.FC<ModalProps> = ({
   if (currentScreen === 'MENU') {
     return wrapWithPopup(
       <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto overscroll-contain">
-        <div ref={menuScrollRef} className="w-full max-w-md my-auto bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 border-2 border-amber-400/80 rounded-3xl shadow-[0_0_60px_rgba(245,158,11,0.3)] p-4 sm:p-6 flex flex-col items-center text-center relative overflow-y-auto max-h-[94vh]">
-          
-          {/* Subtle Golden Glow Accents */}
-          <div className="absolute -top-12 -left-12 w-32 h-32 bg-amber-500/20 rounded-full blur-2xl pointer-events-none" />
-          <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-orange-500/20 rounded-full blur-2xl pointer-events-none" />
-
+        <div ref={menuScrollRef} className="px-panel w-full max-w-md my-auto !border-amber-400 p-4 sm:p-6 flex flex-col items-center text-center relative overflow-y-auto max-h-[94vh]">
           {/* Farm Adventure Badge */}
-          <div className="flex items-center gap-2 px-3.5 py-1 rounded-full bg-yellow-950/40 border-2 border-yellow-500/80 text-[9px] sm:text-[10px] font-pixel-arcade text-yellow-400 drop-shadow-[0_2px_0_#3b1302] shadow-sm mb-2.5">
+          <div className="flex items-center gap-2 px-3.5 py-1 bg-amber-950 border-2 border-yellow-500 text-[9px] sm:text-[10px] font-pixel-arcade text-yellow-300 pixel-text-outline mb-2.5">
             <span>FROM EGG TO LEGENDARY HERO</span>
           </div>
 
@@ -1706,10 +1701,10 @@ export const GameModals: React.FC<ModalProps> = ({
                 {/* Continue button */}
                 <button
                   onClick={() => onStartGame(saveData.unlockedLevel, false)}
-                  className="w-full min-h-[48px] py-3 px-4 bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-500 hover:from-yellow-200 hover:via-amber-300 hover:to-amber-400 text-slate-950 font-pixel-arcade text-[10px] sm:text-xs tracking-wider border-2 border-amber-700 shadow-[0_4px_0_#78350f,inset_0_1px_0_rgba(255,255,255,0.5)] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all flex items-center justify-between cursor-pointer"
+                  className="px-btn px-btn-gold w-full min-h-[50px] py-3 px-4 text-[10px] sm:text-xs flex items-center justify-between cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5">
-                    <div className="w-7 h-7 bg-amber-950/15 border border-amber-800/40 flex items-center justify-center shrink-0">
+                    <div className="w-7 h-7 bg-amber-950/20 border-2 border-amber-900/60 flex items-center justify-center shrink-0">
                       <Play className="w-4 h-4 fill-current text-slate-950" />
                     </div>
                     <span className="font-pixel-arcade text-slate-950 text-[10px] sm:text-xs font-bold">
@@ -1727,15 +1722,15 @@ export const GameModals: React.FC<ModalProps> = ({
                     if (onStartNewRun) onStartNewRun();
                     else onOpenScreen('GENDER_SELECT');
                   }}
-                  className="w-full min-h-[42px] py-2.5 px-4 bg-slate-900/95 hover:bg-slate-800 text-slate-100 font-pixel-arcade text-[10px] sm:text-[11px] tracking-wider border-2 border-slate-600 hover:border-amber-400 shadow-[0_3px_0_#020617] active:translate-y-0.5 active:shadow-[0_1px_0_#020617] transition-all flex items-center justify-between cursor-pointer"
+                  className="px-btn px-btn-slate w-full min-h-[44px] py-2.5 px-4 text-[10px] sm:text-[11px] flex items-center justify-between cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5">
                     <RotateCcw className="w-4 h-4 text-amber-400 stroke-[2.5] shrink-0" />
-                    <span className="font-pixel-arcade text-slate-100 text-[10px] sm:text-[11px]">
+                    <span className="font-pixel-arcade text-slate-100 text-[10px] sm:text-[11px] pixel-text-outline">
                       NEW RUN
                     </span>
                   </div>
-                  <span className="text-slate-400 text-[9px] font-pixel-arcade">
+                  <span className="text-amber-300 text-[9px] font-pixel-arcade pixel-text-outline">
                     STAGE 1
                   </span>
                 </button>
@@ -1746,7 +1741,7 @@ export const GameModals: React.FC<ModalProps> = ({
                   if (onStartNewRun) onStartNewRun();
                   else onOpenScreen('GENDER_SELECT');
                 }}
-                className="w-full min-h-[50px] py-3.5 px-5 bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-500 hover:from-yellow-200 hover:via-amber-300 hover:to-amber-400 text-slate-950 font-pixel-arcade text-xs tracking-wider border-2 border-amber-700 shadow-[0_4px_0_#78350f,inset_0_1px_0_rgba(255,255,255,0.5)] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+                className="px-btn px-btn-gold w-full min-h-[52px] py-3.5 px-5 text-xs flex items-center justify-center gap-2.5 cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current text-slate-950" />
                 <span className="font-pixel-arcade text-slate-950 text-xs font-bold">
@@ -2124,11 +2119,11 @@ export const GameModals: React.FC<ModalProps> = ({
                 </div>
                 <div className="bg-slate-950/80 p-3 border border-slate-800">
                   <div className="text-yellow-300 font-pixel-arcade text-[9px] mb-1">3. TEEN HERO (STAGES 15–19)</div>
-                  <p className="text-[11px] text-slate-300 leading-snug">Wields golden armor and blade across volcanic jungle temples.</p>
+                  <p className="text-[11px] text-slate-300 leading-snug">Unlocks fierce Bite strikes and bold plumage across volcanic jungle temples.</p>
                 </div>
                 <div className="bg-slate-950/80 p-3 border border-slate-800">
                   <div className="text-yellow-300 font-pixel-arcade text-[9px] mb-1">4. ADULT CHAMPION (STAGES 20–40)</div>
-                  <p className="text-[11px] text-slate-300 leading-snug">Conquer Arctic peaks, defeat the Cockatrice, brave the Desert Lands, and sail Peckerin Coast!</p>
+                  <p className="text-[11px] text-slate-300 leading-snug">Conquer Arctic peaks, wield the Iron Sword against the Cockatrice, brave the Desert Lands, and sail Peckerin Coast!</p>
                 </div>
               </div>
             </div>
@@ -2138,13 +2133,13 @@ export const GameModals: React.FC<ModalProps> = ({
               <div className="bg-amber-950/35 p-3.5 border border-amber-500/60 space-y-1.5">
                 <span className="font-pixel-arcade text-[9px] text-amber-300 block">WORLD 7: THE DESERT LANDS (31–35)</span>
                 <p className="text-[11px] text-slate-200"><strong className="text-rose-300">Shield-Snatch &amp; Falcons:</strong> On Stage 31, a Falcon steals your Royal Shield! Hold <strong className="text-yellow-300">Down Arrow (▼ / S)</strong> to <strong>Crouch</strong> beneath diving Falcons and jump over <strong className="text-lime-300">Prickly Cactuses</strong>.</p>
-                <p className="text-[11px] text-slate-200"><strong className="text-amber-300">Archaeology Brush &amp; Netherite Armor:</strong> Grab the <strong>Dig Brush</strong> on Level 1, then sweep Desert buried mounds (<strong className="text-yellow-300">X / K</strong>) in World 7 to unearth coins &amp; rare <strong className="text-purple-300">Netherite Armor</strong>!</p>
+                <p className="text-[11px] text-slate-200"><strong className="text-amber-300">Archaeology Brush &amp; Buried Hoards:</strong> Grab the <strong>Dig Brush</strong> on Level 1, then sweep Desert buried mounds (<strong className="text-yellow-300">X / K</strong>) in World 7 to unearth hidden treasure hoards of Pellet Coins!</p>
                 <p className="text-[11px] text-slate-200"><strong className="text-yellow-200">Pyramid Background Sand Cats &amp; Kittens:</strong> Real-life Sahara Sand Cats roam, curl up to sleep, and eat meat from bones right on the sunlit dunes beside the Great Pyramids.</p>
               </div>
               <div className="bg-sky-950/40 p-3.5 border border-sky-500/60 space-y-1.5">
                 <span className="font-pixel-arcade text-[9px] text-sky-300 block">WORLD 8: PECKERIN COAST (36–40)</span>
                 <p className="text-[11px] text-slate-200"><strong className="text-amber-300">Axe, Trees &amp; Raft:</strong> Pull the <strong>Axe</strong> from the beach stump, chop coastal trees with <strong>X / K</strong>, build your raft from fallen logs, and push it into the sea.</p>
-                <p className="text-[11px] text-slate-200"><strong className="text-rose-300">Sea Rocks, Sharks &amp; Coral Chest:</strong> Dodge rocks &amp; lunging <strong>Sharks</strong> with <strong className="text-yellow-300">▲ / ▼</strong>, and sail close to the <strong>Rock Chest</strong> perched on one sea rock—it may hold vibrant <strong className="text-rose-300">Coral Armor</strong>!</p>
+                <p className="text-[11px] text-slate-200"><strong className="text-rose-300">Sea Rocks, Sharks &amp; Rock Chests:</strong> Dodge rocks &amp; lunging <strong>Sharks</strong> with <strong className="text-yellow-300">▲ / ▼</strong>, and sail close to the <strong>Rock Chest</strong> perched on sea rocks to crack open a rich stash of Pellet Coins!</p>
                 <p className="text-[11px] text-slate-200"><strong className="text-sky-200">Coastal Seagulls:</strong> Real-life coastal gulls soar overhead, dive for silver fish, and perch peacefully on your raft before flying away.</p>
               </div>
             </div>
@@ -2426,23 +2421,23 @@ export const GameModals: React.FC<ModalProps> = ({
   if (currentScreen === 'PAUSED') {
     return wrapWithPopup(
       <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-4 z-40 overflow-y-auto">
-        <div className="w-full max-w-sm my-auto bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-amber-500/80 rounded-3xl p-5 sm:p-7 flex flex-col items-center text-center shadow-[0_0_50px_rgba(245,158,11,0.3)] max-h-[92vh] overflow-y-auto">
-          <h2 className="font-pixel-arcade text-xl sm:text-2xl text-yellow-400 mb-1 drop-shadow-[0_2px_0_#3b1302]">
+        <div className="px-panel !border-amber-400 w-full max-w-sm my-auto p-5 sm:p-7 flex flex-col items-center text-center max-h-[92vh] overflow-y-auto">
+          <h2 className="font-pixel-arcade text-xl sm:text-2xl text-yellow-400 mb-1 pixel-title-shadow">
             GAME PAUSED
           </h2>
-          <p className="text-[10px] text-yellow-400/80 mb-5 font-pixel-arcade">STAGE {activeLevelId} / 40</p>
+          <p className="text-[10px] text-yellow-300 mb-5 font-pixel-arcade pixel-text-outline">STAGE {activeLevelId} / 40</p>
 
           <div className="w-full space-y-2.5">
             <button
               onClick={onResume}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 active:from-yellow-300 active:to-yellow-400 text-slate-950 font-bold font-pixel-arcade text-xs tracking-wider border-2 border-amber-600 shadow-[0_4px_0_#78350f,0_0_15px_rgba(245,158,11,0.3)] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all cursor-pointer flex items-center justify-center gap-2"
+              className="px-btn px-btn-emerald w-full py-3 px-4 text-xs cursor-pointer flex items-center justify-center gap-2"
             >
-              <Play className="w-4 h-4 fill-current text-slate-950" />
-              <span>RESUME GAME</span>
+              <Play className="w-4 h-4 fill-current text-emerald-50" />
+              <span className="pixel-text-outline">RESUME GAME</span>
             </button>
             <button
               onClick={onRestartLevel}
-              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 active:from-yellow-300 active:to-yellow-400 text-slate-950 text-xs font-bold font-pixel-arcade border-2 border-amber-600 shadow-[0_4px_0_#78350f] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="px-btn px-btn-gold w-full py-2.5 px-4 text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 text-slate-950 stroke-[2.5]" />
               <span>RESTART STAGE</span>
@@ -2463,31 +2458,26 @@ export const GameModals: React.FC<ModalProps> = ({
                     if (isShopClosed) return;
                     onOpenScreen('SHOP');
                   }}
-                  className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold font-pixel-arcade border-2 transition-all flex items-center justify-between ${
+                  className={`px-btn w-full py-2.5 px-4 text-xs flex items-center justify-between ${
                     isShopClosed
-                      ? 'bg-slate-900/90 border-slate-700/70 text-slate-400 opacity-65 cursor-not-allowed shadow-none'
-                      : 'bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 active:from-yellow-300 active:to-yellow-400 text-slate-950 border-amber-600 shadow-[0_4px_0_#78350f] active:translate-y-1 active:shadow-[0_1px_0_#78350f] cursor-pointer'
+                      ? 'px-btn-slate opacity-60 cursor-not-allowed'
+                      : 'px-btn-wood cursor-pointer'
                   }`}
                   title={isShopClosed ? `Shop is closed for 2 hours! Reopens in: ${timeStr}` : 'Enter Upgrades & Skins Shop'}
                   aria-disabled={isShopClosed}
                 >
                   <div className="flex items-center gap-2">
-                    <Store className={`w-3.5 h-3.5 stroke-[2.5] ${isShopClosed ? 'text-slate-400' : 'text-slate-950'}`} />
-                    <span>UPGRADES & SKINS</span>
+                    <Store className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span className="pixel-text-outline">UPGRADES &amp; SKINS</span>
                   </div>
                   {isShopClosed ? (
-                    <span 
-                      className="text-[9px] font-pixel-arcade px-2 py-0.5 rounded bg-rose-950/90 border border-rose-500/80 text-rose-300 font-bold flex items-center gap-1 shadow-sm"
-                      title={`Closed for 2 hours (Reopens in ${timeStr})`}
-                    >
+                    <span className="text-[8.5px] font-pixel-arcade px-1.5 py-0.5 bg-rose-950 border border-rose-500 text-rose-300 font-bold flex items-center gap-1">
                       <Lock className="w-2.5 h-2.5 text-rose-400" />
                       <span>CLOSED</span>
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
                     </span>
                   ) : (
-                    <span className="text-[9px] font-pixel-arcade px-2 py-0.5 rounded bg-yellow-200 border border-amber-700/60 text-slate-950 font-bold flex items-center gap-1 shadow-sm">
-                      <span>OPEN</span>
-                      <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+                    <span className="text-[8.5px] font-pixel-arcade px-1.5 py-0.5 bg-emerald-950 border border-emerald-400 text-emerald-300 font-bold">
+                      OPEN
                     </span>
                   )}
                 </button>
@@ -2495,24 +2485,24 @@ export const GameModals: React.FC<ModalProps> = ({
             })()}
             <button
               onClick={() => onOpenScreen('QUESTS_BADGES')}
-              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 active:from-yellow-300 active:to-yellow-400 text-slate-950 text-xs font-bold font-pixel-arcade border-2 border-amber-600 shadow-[0_4px_0_#78350f] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="px-btn px-btn-cobalt w-full py-2.5 px-4 text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Scroll className="w-3.5 h-3.5 text-slate-950 stroke-[2.5]" />
-              <span>QUESTS & BADGES</span>
+              <Scroll className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span className="pixel-text-outline">QUESTS &amp; BADGES</span>
             </button>
             <button
               onClick={() => onOpenScreen('LEVEL_SELECT')}
-              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 active:from-yellow-300 active:to-yellow-400 text-slate-950 text-xs font-bold font-pixel-arcade border-2 border-amber-600 shadow-[0_4px_0_#78350f] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="px-btn px-btn-violet w-full py-2.5 px-4 text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Trophy className="w-3.5 h-3.5 text-slate-950 stroke-[2.5]" />
-              <span>LEVEL SELECTION</span>
+              <Trophy className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span className="pixel-text-outline">LEVEL SELECTION</span>
             </button>
             <button
               onClick={onReturnToMenu}
-              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 active:from-yellow-300 active:to-yellow-400 text-slate-950 text-xs font-bold font-pixel-arcade border-2 border-amber-600 shadow-[0_4px_0_#78350f] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="px-btn px-btn-slate w-full py-2.5 px-4 text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
-              <MenuIcon className="w-3.5 h-3.5 text-slate-950 stroke-[2.5]" />
-              <span>MAIN MENU</span>
+              <MenuIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span className="pixel-text-outline">MAIN MENU</span>
             </button>
           </div>
         </div>
@@ -2526,7 +2516,7 @@ export const GameModals: React.FC<ModalProps> = ({
       <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-40 select-none">
         <button
           onClick={onNextLevel}
-          className="px-8 sm:px-12 py-4 sm:py-5 rounded-2xl bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:via-amber-300 hover:to-yellow-400 active:from-yellow-300 active:to-yellow-400 text-slate-950 font-bold font-pixel-arcade text-xs sm:text-sm tracking-wider border-4 border-amber-600 shadow-[0_6px_0_#78350f,0_0_35px_rgba(245,158,11,0.5)] active:translate-y-1 active:shadow-[0_2px_0_#78350f] transition-all cursor-pointer flex items-center justify-center gap-3 animate-pulse hover:animate-none"
+          className="px-btn px-btn-gold px-8 sm:px-12 py-4 sm:py-5 text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-3 animate-pulse hover:animate-none"
         >
           <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current text-slate-950" />
           <span>CONTINUE ADVENTURE!</span>
@@ -3003,27 +2993,24 @@ export const GameModals: React.FC<ModalProps> = ({
   if (currentScreen === 'GAME_OVER') {
     return wrapWithPopup(
       <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-4 z-40">
-        <div className="w-full max-w-sm bg-slate-900/95 border-2 border-rose-500/80 rounded-2xl p-6 sm:p-7 flex flex-col items-center text-center shadow-[0_0_40px_rgba(244,63,94,0.35)]">
-          
+        <div className="px-panel !border-rose-500 w-full max-w-sm p-6 sm:p-7 flex flex-col items-center text-center">
           {/* Pixelated Warning Skull Icon */}
-          <div className="w-12 h-12 rounded-xl bg-rose-950/60 border-2 border-rose-500 flex items-center justify-center mb-3 shadow-[0_0_15px_rgba(244,63,94,0.4)]">
+          <div className="w-12 h-12 bg-rose-950 border-2 border-rose-500 flex items-center justify-center mb-3 shadow-[3px_3px_0_#000000]">
             <svg viewBox="0 0 10 10" className="w-6 h-6" style={{ shapeRendering: 'crispEdges' }}>
               <rect x="2" y="1" width="6" height="5" fill="#f43f5e" />
               <rect x="3" y="0" width="4" height="1" fill="#f43f5e" />
               <rect x="3" y="6" width="4" height="3" fill="#f43f5e" />
-              {/* Eye sockets */}
               <rect x="3" y="3" width="1.5" height="2" fill="#0f172a" />
               <rect x="5.5" y="3" width="1.5" height="2" fill="#0f172a" />
-              {/* Teeth */}
               <rect x="4" y="8" width="1" height="1" fill="#0f172a" />
               <rect x="5" y="8" width="1" height="1" fill="#0f172a" />
             </svg>
           </div>
 
-          <h2 className="font-pixel-arcade text-xl sm:text-2xl text-rose-500 mb-1.5 drop-shadow-[0_2px_0_#4c0519]">
+          <h2 className="font-pixel-arcade text-xl sm:text-2xl text-rose-400 mb-1.5 pixel-title-shadow">
             GAME OVER
           </h2>
-          <p className="text-[10px] text-yellow-400 font-pixel-arcade mb-6 drop-shadow-[0_2px_0_#3b1302]">
+          <p className="text-[10px] text-yellow-300 font-pixel-arcade mb-6 pixel-text-outline">
             A CHICKEN NEVER RETREATS!
           </p>
 
@@ -3031,42 +3018,38 @@ export const GameModals: React.FC<ModalProps> = ({
             {/* RESPAWN / RETRY BUTTON WITH PIXELATED '!' SIGN */}
             <button
               onClick={activeLevelId === 30 && onRespawn ? onRespawn : onRestartLevel}
-              className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-yellow-400 font-bold font-pixel-arcade text-xs tracking-wider border-2 border-yellow-500 shadow-[0_0_20px_rgba(245,158,11,0.35)] drop-shadow-[0_2px_0_#3b1302] transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98"
+              className="px-btn px-btn-gold w-full py-3.5 px-4 text-xs cursor-pointer flex items-center justify-center gap-2"
             >
-              {/* Pixelated '!' Exclamation Mark */}
               <svg viewBox="0 0 5 9" className="w-3.5 h-4.5" style={{ shapeRendering: 'crispEdges' }}>
-                {/* Stem */}
                 <rect x="1" y="0" width="3" height="5" fill="#3b1302" />
-                <rect x="1.5" y="0.5" width="2" height="4" fill="#facc15" />
+                <rect x="1.5" y="0.5" width="2" height="4" fill="#fef08a" />
                 <rect x="2" y="1" width="1" height="3" fill="#ffffff" />
-                {/* Dot */}
                 <rect x="1" y="6" width="3" height="3" fill="#3b1302" />
-                <rect x="1.5" y="6.5" width="2" height="2" fill="#facc15" />
+                <rect x="1.5" y="6.5" width="2" height="2" fill="#fef08a" />
                 <rect x="2" y="7" width="1" height="1" fill="#ffffff" />
               </svg>
               <span>{activeLevelId === 30 ? 'RESPAWN' : 'RETRY LEVEL'}</span>
-              {/* Mirror Pixelated '!' Exclamation Mark on right */}
               <svg viewBox="0 0 5 9" className="w-3.5 h-4.5" style={{ shapeRendering: 'crispEdges' }}>
                 <rect x="1" y="0" width="3" height="5" fill="#3b1302" />
-                <rect x="1.5" y="0.5" width="2" height="4" fill="#facc15" />
+                <rect x="1.5" y="0.5" width="2" height="4" fill="#fef08a" />
                 <rect x="2" y="1" width="1" height="3" fill="#ffffff" />
                 <rect x="1" y="6" width="3" height="3" fill="#3b1302" />
-                <rect x="1.5" y="6.5" width="2" height="2" fill="#facc15" />
+                <rect x="1.5" y="6.5" width="2" height="2" fill="#fef08a" />
                 <rect x="2" y="7" width="1" height="1" fill="#ffffff" />
               </svg>
             </button>
 
             <button
               onClick={() => onOpenScreen('LEVEL_SELECT')}
-              className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-yellow-400 font-pixel-arcade text-[10px] border-2 border-yellow-500/70 shadow-[0_0_12px_rgba(245,158,11,0.2)] drop-shadow-[0_2px_0_#3b1302] transition-colors cursor-pointer"
+              className="px-btn px-btn-slate w-full py-2.5 px-4 text-yellow-300 text-[10px] cursor-pointer"
             >
-              LEVEL SELECTION
+              <span className="pixel-text-outline">LEVEL SELECTION</span>
             </button>
             <button
               onClick={onReturnToMenu}
-              className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-yellow-400 font-pixel-arcade text-[10px] border-2 border-yellow-500/70 shadow-[0_0_12px_rgba(245,158,11,0.2)] drop-shadow-[0_2px_0_#3b1302] transition-colors cursor-pointer"
+              className="px-btn px-btn-slate w-full py-2.5 px-4 text-yellow-300 text-[10px] cursor-pointer"
             >
-              MAIN MENU
+              <span className="pixel-text-outline">MAIN MENU</span>
             </button>
           </div>
         </div>
@@ -3129,30 +3112,30 @@ export const GameModals: React.FC<ModalProps> = ({
           <div className="w-full flex flex-col gap-2.5">
             <button
               onClick={() => onStartGame(1, false)}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-bold font-pixel text-xs tracking-wide shadow-lg transition-all cursor-pointer"
+              className="px-btn px-btn-gold w-full py-3 text-xs cursor-pointer"
             >
               PLAY AGAIN FROM LEVEL 1 (AS ADULT)
             </button>
             <button
               onClick={() => onStartGame(40, false)}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-500 hover:from-sky-300 hover:to-cyan-400 text-slate-950 font-bold font-pixel text-xs tracking-wide shadow-lg transition-all cursor-pointer"
+              className="px-btn px-btn-cobalt w-full py-2.5 text-xs cursor-pointer"
             >
-              REPLAY LEVEL 40 (PECKERIN COAST)
+              <span className="pixel-text-outline">REPLAY LEVEL 40 (PECKERIN COAST)</span>
             </button>
             <button
               onClick={() => onOpenScreen('LEVEL_SELECT')}
-              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors cursor-pointer"
+              className="px-btn px-btn-slate w-full py-2.5 text-xs cursor-pointer"
             >
-              Explore All 8 Worlds (Level Select)
+              <span className="pixel-text-outline">EXPLORE ALL 8 WORLDS</span>
             </button>
             <button
               onClick={() => {
                 if (onStartNewRun) onStartNewRun();
                 else onStartGame(1, true);
               }}
-              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-colors cursor-pointer"
+              className="px-btn px-btn-slate w-full py-2.5 text-xs cursor-pointer"
             >
-              Start a New Game
+              <span className="pixel-text-outline">START A NEW GAME</span>
             </button>
           </div>
         </div>
@@ -3284,23 +3267,9 @@ export const GameModals: React.FC<ModalProps> = ({
         cost: 30,
         isMaxed: hasShield,
       },
-      {
-        id: 'diamond_sword',
-        type: 'sword' as const,
-        tierValue: 'diamond',
-        title: 'Diamond Greatsword',
-        desc: 'Apex crystalline blade dealing 6x lethal strike damage',
-        icon: <Sword className="w-5 h-5 text-cyan-300 stroke-[2.5]" />,
-        cost: 80,
-        isMaxed: currentSword === 'diamond' || (saveData.unlockedSwords || []).includes('diamond'),
-      },
     ];
 
     const handleBuyItem = (item: typeof shopItems[0]) => {
-      if ((item as any).isLockedDiscovery) {
-        speakDialogue("Check the treasure chests perched on Peckerin Coast's sea rocks for Coral Armor!", 'again');
-        return;
-      }
       if (isShopClosed && !(item as any).isEquipOnly) {
         speakDialogue("Sorry, we are currently closed! Please check back later!", 'again');
         return;

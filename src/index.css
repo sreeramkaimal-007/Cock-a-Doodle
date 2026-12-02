@@ -73,7 +73,7 @@
 }
 
 .pixel-title-shadow {
-  text-shadow: 
+  text-shadow:
     3px 0 0 #3b1302,
     -3px 0 0 #3b1302,
     0 3px 0 #3b1302,
@@ -94,9 +94,18 @@
     0 3px 0 #1a0600;
 }
 
+.pixel-text-outline {
+  text-shadow:
+    1px 1px 0 #000000,
+    -1px 0 0 #000000,
+    1px 0 0 #000000,
+    0 -1px 0 #000000,
+    0 2px 0 #000000;
+}
+
 /* ═══════════════════════════════════════════════════════════════════
    UNIVERSAL 8-BIT SQUARED PIXEL CORNERS
-   Eliminate modern smooth round corners across modals, buttons & cards
+   Zero modern rounded pills anywhere — authentic 8-bit cartridge UI
    ═══════════════════════════════════════════════════════════════════ */
 
 .rounded-3xl,
@@ -104,44 +113,291 @@
 .rounded-xl,
 .rounded-lg,
 .rounded-md,
-.rounded {
-  border-radius: 0px !important;
-}
-
+.rounded,
 .rounded-full {
   border-radius: 0px !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   CHUNKY 8-BIT RETRO HARDWARE BORDERS & BUTTON ELEVATION
+   HANDCRAFTED 8-BIT BEVELED PIXEL BUTTONS (OUTSIDE + RICH INSIDE)
+   Every button gets stepped inner highlights, top sheen band, corner
+   pixel rivets, deep bottom lip, and tactile press sink!
    ═══════════════════════════════════════════════════════════════════ */
 
-/* Authentic 8-bit beveled tactile pixel button */
 button:not(.no-pixel-btn) {
+  position: relative;
   border-radius: 0px !important;
+  border: 2px solid #facc15 !important;
+  outline: 2px solid #dc2626 !important;
+  outline-offset: 0px;
   image-rendering: pixelated;
-  transition: transform 90ms ease, filter 120ms ease, box-shadow 90ms ease, background-color 120ms ease, border-color 120ms ease;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.32),
+    inset -2px -3px 0 rgba(0, 0, 0, 0.5),
+    0 5px 0 #1a0600;
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.22) 18%,
+      rgba(255, 255, 255, 0.05) 18%,
+      rgba(255, 255, 255, 0.05) 48%,
+      rgba(0, 0, 0, 0) 48%,
+      rgba(0, 0, 0, 0) 74%,
+      rgba(0, 0, 0, 0.26) 74%,
+      rgba(0, 0, 0, 0.26) 100%
+    );
+  transition: transform 65ms steps(2), filter 85ms steps(2), box-shadow 65ms steps(2);
+}
+
+button:not(.no-pixel-btn)::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28);
 }
 
 button:not(.no-pixel-btn):not(:disabled):hover {
-  filter: brightness(1.07);
+  filter: brightness(1.12);
+  border-color: #fde047 !important;
+  outline-color: #ef4444 !important;
 }
 
 button:not(.no-pixel-btn):not(:disabled):active {
-  filter: brightness(0.97);
+  transform: translateY(2px);
+  filter: brightness(0.95);
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.45),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.2),
+    0 3px 0 #1a0600;
 }
 
 button:not(.no-pixel-btn):focus-visible {
-  outline: 2px solid #fde047;
-  outline-offset: 2px;
+  border-color: #fef08a !important;
+  outline: 2px solid #ef4444 !important;
+  box-shadow:
+    0 0 0 4px #fef08a,
+    inset 2px 2px 0 rgba(255, 255, 255, 0.32),
+    inset -2px -3px 0 rgba(0, 0, 0, 0.5);
+}
+
+/* Signature Crafted 8-Bit Arcade Button Palettes (Rich Banded Interiors + Yellow & Red Double Outline) */
+.px-btn {
+  position: relative;
+  border: 2px solid #facc15 !important;
+  outline: 2px solid #dc2626 !important;
+  outline-offset: 0px;
+  font-family: 'Press Start 2P', 'Silkscreen', monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  overflow: hidden;
+}
+
+.px-btn::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.72) 0px,
+      rgba(255, 255, 255, 0.72) 3px,
+      rgba(255, 255, 255, 0.32) 3px,
+      rgba(255, 255, 255, 0.32) calc(100% - 3px),
+      rgba(255, 255, 255, 0.72) calc(100% - 3px),
+      rgba(255, 255, 255, 0.72) 100%
+    );
+  pointer-events: none;
+}
+
+.px-btn-gold {
+  background-color: #eab308 !important;
+  background-image:
+    linear-gradient(
+      to bottom,
+      #fef08a 0%,
+      #fef08a 14%,
+      #facc15 14%,
+      #f59e0b 72%,
+      #b45309 72%,
+      #92400e 100%
+    ) !important;
+  color: #271002 !important;
+  box-shadow:
+    inset 3px 3px 0 #fef9c3,
+    inset -3px -4px 0 #78350f,
+    0 4px 0 #090d16 !important;
+}
+
+.px-btn-emerald {
+  background-color: #059669 !important;
+  background-image:
+    linear-gradient(
+      to bottom,
+      #6ee7b7 0%,
+      #6ee7b7 14%,
+      #10b981 14%,
+      #059669 72%,
+      #065f46 72%,
+      #064e3b 100%
+    ) !important;
+  color: #ecfdf5 !important;
+  box-shadow:
+    inset 3px 3px 0 #a7f3d0,
+    inset -3px -4px 0 #022c22,
+    0 4px 0 #090d16 !important;
+}
+
+.px-btn-crimson {
+  background-color: #dc2626 !important;
+  background-image:
+    linear-gradient(
+      to bottom,
+      #fda4af 0%,
+      #fda4af 14%,
+      #ef4444 14%,
+      #dc2626 72%,
+      #991b1b 72%,
+      #7f1d1d 100%
+    ) !important;
+  color: #fff1f2 !important;
+  box-shadow:
+    inset 3px 3px 0 #fecdd3,
+    inset -3px -4px 0 #450a0a,
+    0 4px 0 #090d16 !important;
+}
+
+.px-btn-cobalt {
+  background-color: #0284c7 !important;
+  background-image:
+    linear-gradient(
+      to bottom,
+      #7dd3fc 0%,
+      #7dd3fc 14%,
+      #0ea5e9 14%,
+      #0284c7 72%,
+      #075985 72%,
+      #0c4a6e 100%
+    ) !important;
+  color: #f0f9ff !important;
+  box-shadow:
+    inset 3px 3px 0 #bae6fd,
+    inset -3px -4px 0 #082f49,
+    0 4px 0 #090d16 !important;
+}
+
+.px-btn-violet {
+  background-color: #7c3aed !important;
+  background-image:
+    linear-gradient(
+      to bottom,
+      #d8b4fe 0%,
+      #d8b4fe 14%,
+      #8b5cf6 14%,
+      #6d28d9 72%,
+      #4c1d95 72%,
+      #3b0764 100%
+    ) !important;
+  color: #faf5ff !important;
+  box-shadow:
+    inset 3px 3px 0 #e9d5ff,
+    inset -3px -4px 0 #2e1065,
+    0 4px 0 #090d16 !important;
+}
+
+.px-btn-wood {
+  background-color: #92400e !important;
+  background-image:
+    linear-gradient(
+      to bottom,
+      #fbbf24 0%,
+      #fbbf24 12%,
+      #b45309 12%,
+      #92400e 74%,
+      #5c2606 74%,
+      #451a03 100%
+    ) !important;
+  color: #fef3c7 !important;
+  box-shadow:
+    inset 3px 3px 0 #fcd34d,
+    inset -3px -4px 0 #2b0f01,
+    0 4px 0 #090d16 !important;
+}
+
+.px-btn-slate {
+  background-color: #1e293b !important;
+  background-image:
+    linear-gradient(
+      to bottom,
+      #475569 0%,
+      #475569 14%,
+      #1e293b 14%,
+      #0f172a 76%,
+      #090d16 76%,
+      #020617 100%
+    ) !important;
+  color: #f8fafc !important;
+  box-shadow:
+    inset 2px 2px 0 #64748b,
+    inset -2px -3px 0 #020617,
+    0 4px 0 #000000 !important;
+}
+
+.px-btn-pressed {
+  transform: translateY(3px) !important;
+  box-shadow:
+    inset 3px 3px 0 rgba(0, 0, 0, 0.45),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.2),
+    0 1px 0 #000000 !important;
+}
+
+/* Handcrafted 8-bit Wooden & Slate HUD/Modal Panels */
+.px-panel {
+  border: 3px solid #090d16;
+  background-color: #0f172a;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.16),
+    inset -2px -3px 0 rgba(0, 0, 0, 0.65),
+    0 5px 0 rgba(0, 0, 0, 0.72);
+}
+
+.px-panel-wood {
+  border: 3px solid #1a0802;
+  background-color: #5c2808;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 224, 150, 0.05) 0px,
+      rgba(255, 224, 150, 0.05) 4px,
+      rgba(0, 0, 0, 0.1) 4px,
+      rgba(0, 0, 0, 0.1) 8px
+    );
+  box-shadow:
+    inset 3px 3px 0 #b45309,
+    inset -3px -3px 0 #2b0f02,
+    0 5px 0 rgba(0, 0, 0, 0.75);
 }
 
 /* Subtle top-bevel highlight for retro adventure panels */
 .pixel-panel-bevel {
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.45),
-    0 6px 0 rgba(0, 0, 0, 0.65);
+    inset 2px 2px 0 rgba(255, 255, 255, 0.18),
+    inset -2px -3px 0 rgba(0, 0, 0, 0.55),
+    0 6px 0 rgba(0, 0, 0, 0.72);
 }
 
 /* Pixel canvas crisp rendering */
@@ -161,19 +417,19 @@ canvas {
   position: absolute;
   inset: 0;
   z-index: 50;
-  background: 
+  background:
     linear-gradient(
-      rgba(18, 16, 16, 0) 50%, 
-      rgba(0, 0, 0, 0.22) 50%
+      rgba(18, 16, 16, 0) 50%,
+      rgba(0, 0, 0, 0.18) 50%
     ),
     linear-gradient(
       90deg,
-      rgba(255, 0, 0, 0.025),
-      rgba(0, 255, 0, 0.015),
-      rgba(0, 0, 255, 0.025)
+      rgba(255, 0, 0, 0.02),
+      rgba(0, 255, 0, 0.012),
+      rgba(0, 0, 255, 0.02)
     );
   background-size: 100% 3px, 6px 100%;
-  box-shadow: inset 0 0 70px rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.52);
 }
 
 /* 8-bit Stepped Pixel Corner Pattern Helper */
@@ -233,4 +489,3 @@ canvas {
     opacity: 0.78;
   }
 }
-
