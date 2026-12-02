@@ -26,7 +26,6 @@ import { PixelHUDCombArmor } from './GameHUD';
 import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { BestiaryView } from './BestiaryView';
 import { PixelEmoteIcon } from './PixelEmoteIcons';
-import { FastTravelPanel } from './FastTravelPanel';
 import { DailyQuestPanel } from './DailyQuestPanel';
 
 interface ModalProps {
@@ -1749,14 +1748,6 @@ export const GameModals: React.FC<ModalProps> = ({
                 </span>
               </button>
             )}
-
-            {/* FAST TRAVEL PANEL (Unlocked for players who completed the game) */}
-            <FastTravelPanel
-              unlockedLevel={saveData.unlockedLevel}
-              activeLevelId={activeLevelId}
-              hasCompletedGame={Boolean(saveData.hasCompletedGame || saveData.hasFinishedEntireGame)}
-              onJumpToLevel={onSelectLevel}
-            />
 
             {/* DAILY QUEST SECTION (Daily Challenges with Bonus Coin Rewards) */}
             {onClaimDailyChallenge && onClaimDailyAllBonus && (
