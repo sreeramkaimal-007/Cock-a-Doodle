@@ -1186,50 +1186,6 @@ export default function App() {
     });
   }, [updateSaveData]);
 
-  const handleBuyCombArmor = useCallback((combArmorId: Exclude<CombArmorType, 'none'>, cost: number): boolean => {
-    if (saveData.totalCoins < cost) return false;
-    audio.playCoin();
-    updateSaveData(prev => {
-      const currentUnlocked = Array.from(new Set<CombArmorType>(['copper_crest', ...(prev.unlockedCombArmors || [])]));
-      const nextUnlocked = currentUnlocked.includes(combArmorId) ? currentUnlocked : [...currentUnlocked, combArmorId];
-      const prevPurchases = prev.stats?.shopPurchases || 0;
-      const nextPurchases = cost > 0 ? prevPurchases + 1 : prevPurchases;
-      const newlyUnlocked = cost > 0 ? getNewlyUnlockedEmotes(prevPurchases, nextPurchases) : [];
-      const nextUnlockedEmotes = Array.from(
-        new Set([...(prev.unlockedEmotes || ['squawk']), ...newlyUnlocked.map(e => e.id)])
-      ) as EmoteId[];
-      if (newlyUnlocked.length > 0) {
-        audio.playBadgeUnlock();
-      }
-      return {
-        ...prev,
-        totalCoins: prev.totalCoins - cost,
-        comb_armor: combArmorId,
-        unlockedCombArmors: nextUnlocked,
-        unlockedEmotes: nextUnlockedEmotes,
-        stats: {
-          ...prev.stats,
-          shopPurchases: nextPurchases,
-        },
-      };
-    });
-    if (engineRef.current) {
-      engineRef.current.equipCombArmor(combArmorId);
-    }
-    return true;
-  }, [saveData.totalCoins, updateSaveData]);
-
-  const handleEquipCombArmor = useCallback((combArmorId: CombArmorType) => {
-    audio.playCoin();
-    updateSaveData(prev => ({
-      ...prev,
-      comb_armor: combArmorId,
-    }));
-    if (engineRef.current) {
-      engineRef.current.equipCombArmor(combArmorId);
-    }
-  }, [updateSaveData]);
-
   const handleChangeDifficulty = useCallback((diff: 'easy' | 'normal' | 'hard') => {
     audio.playCoin();
     updateSaveData(prev => ({
@@ -1660,10 +1616,10 @@ export default function App() {
           renderer.renderFarmer(engine.level.farmer, engine.camera, engine.time);
         }
 
-        // Player Chick with armor, comb_armor, sword, crouch tuck, held axe, and equipped appearance skin
-        renderer.renderPlayer(engine.player, engine.camera, engine.time, engine.armorType, engine.swordType, {
+        // Player Chick with sword, crouch tuck, held axe, and equipped appearance skin
+        renderer.renderPlayer(engine.player, engine.camera, engine.time, 'none', engine.swordType, {
           skin: saveData.selectedSkin || 'classic',
-          combArmor: engine.combArmorType,
+          combArmor: 'none',
         });
 
         // World 7: Swooping Desert Falcons & Shield-Snatch Cutscene
@@ -1836,10 +1792,9 @@ export default function App() {
             worldName={currentLevelData.worldName}
             levelTitle={currentLevelData.title}
             health={playerHealth}
-            maxHealth={3 + (saveData.upgrades?.extraHearts || 0) + (saveData.comb_armor === 'phoenix_crown' ? 1 : 0)}
+            maxHealth={3 + (saveData.upgrades?.extraHearts || 0)}
             coins={saveData.totalCoins + coinsEarned}
             stage={playerStage}
-            sword={saveData.sword}
             poisonTimer={playerPoisonTimer}
             poisonMaxDuration={playerPoisonMaxDuration}
             soundEnabled={saveData.soundEnabled}
@@ -1869,21 +1824,6 @@ export default function App() {
                 if (next) setEmoteTrayOpen(false);
                 return next;
               });
-            }}
-            combArmor={saveData.comb_armor || 'none'}
-            unlockedCombArmors={saveData.unlockedCombArmors}
-            unlockedSwords={saveData.unlockedSwords}
-            hasAxe={playerHasAxe || Boolean(saveData.hasAxe)}
-            hasBrush={playerHasBrush || Boolean(saveData.hasBrush)}
-            selectedItem={playerSelectedItem}
-            onEquipCombArmor={(combArmorType) => {
-              handleEquipCombArmor(combArmorType);
-            }}
-            onEquipSword={(swordType) => {
-              engineRef.current?.equipSword(swordType);
-            }}
-            onSelectInventoryItem={(item) => {
-              engineRef.current?.selectInventoryItem(item);
             }}
           />
 
@@ -1956,8 +1896,6 @@ export default function App() {
         onBuySkin={handleBuySkin}
         onEquipSkin={handleEquipSkin}
         onUnlockSkin={handleUnlockSkin}
-        onBuyCombArmor={handleBuyCombArmor}
-        onEquipCombArmor={handleEquipCombArmor}
         onChangeDifficulty={handleChangeDifficulty}
         currentUser={currentUser}
         onLogOut={handleLogOut}

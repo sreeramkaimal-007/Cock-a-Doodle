@@ -3360,14 +3360,15 @@ export class GameEngine {
             gull.state = 'taking_off';
             gull.stateTimer = 1.6;
           } else {
+            const raftWaveBob = Math.sin(raft.bobPhase) * 3;
             const perchX = raft.x + gull.raftOffsetX;
-            const perchY = raft.y - 10;
+            const perchY = raft.y + raftWaveBob - 12;
             gull.facing = perchX >= gull.x ? 'right' : 'left';
             gull.x += (perchX - gull.x) * Math.min(1, dt * 4.5);
             gull.y += (perchY - gull.y) * Math.min(1, dt * 4.5);
             if (Math.hypot(perchX - gull.x, perchY - gull.y) < 10) {
               gull.state = 'resting_on_raft';
-              gull.stateTimer = 4.2 + Math.random() * 2.6;
+              gull.stateTimer = 5.4 + Math.random() * 2.8;
               gull.facing = 'right';
               audio.playSeagullCall();
             }
@@ -3379,8 +3380,13 @@ export class GameEngine {
             gull.vx = 95;
             gull.facing = 'right';
           } else {
-            gull.x = raft.x + gull.raftOffsetX;
-            gull.y = raft.y - 10;
+            const raftWaveBob = Math.sin(raft.bobPhase) * 3;
+            // Subtle side-step shuffle while standing on the raft deck
+            const deckShift = Math.sin(gull.animTimer * 1.35) * 3.5;
+            gull.x = raft.x + gull.raftOffsetX + deckShift;
+            gull.y = raft.y + raftWaveBob - 12;
+            // Curious periodic look-around left/right while perched on our raft
+            gull.facing = Math.sin(gull.animTimer * 0.95) >= -0.25 ? 'right' : 'left';
           }
         } else if (gull.state === 'taking_off') {
           gull.x += (gull.facing === 'right' ? 95 : -95) * dt;

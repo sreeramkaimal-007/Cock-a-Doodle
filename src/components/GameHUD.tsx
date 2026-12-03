@@ -1,6 +1,5 @@
 import React from 'react';
-import { GrowthStage, CombArmorType, SwordType, EmoteId } from '../game/types';
-import { COMB_ARMOR_CATALOG, getCombArmorDefinition } from '../game/combArmor';
+import { GrowthStage, EmoteId } from '../game/types';
 import { EMOTES } from '../game/emotes';
 import {
   PixelChick,
@@ -31,8 +30,6 @@ interface GameHUDProps {
   maxHealth: number;
   coins: number;
   stage: GrowthStage;
-  combArmor?: CombArmorType;
-  sword: SwordType;
   poisonTimer?: number;
   poisonMaxDuration?: number;
   soundEnabled: boolean;
@@ -54,14 +51,6 @@ interface GameHUDProps {
   onTriggerEmote?: (emoteId: EmoteId) => void;
   hideUI?: boolean;
   onToggleHideUI?: () => void;
-  unlockedCombArmors?: CombArmorType[];
-  unlockedSwords?: SwordType[];
-  hasAxe?: boolean;
-  hasBrush?: boolean;
-  selectedItem?: 'sword' | 'axe' | 'brush';
-  onEquipCombArmor?: (combArmor: CombArmorType) => void;
-  onEquipSword?: (sword: SwordType) => void;
-  onSelectInventoryItem?: (item: 'sword' | 'axe' | 'brush') => void;
 }
 
 // Retro 8-bit Pixelated Snake Venom Drop Icon Component
@@ -202,98 +191,11 @@ const PixelCoin: React.FC<{ className?: string }> = ({ className = 'w-5 h-5 sm:w
   </svg>
 );
 
-// Retro 8-bit Forged Iron Sword Icon Component
-const PixelHUDIronSword: React.FC<{ equipped: boolean; className?: string }> = ({ equipped, className = 'w-4 h-4' }) => {
-  const blade = equipped ? '#cbd5e1' : '#64748b';
-  const shine = equipped ? '#ffffff' : '#94a3b8';
-  const edge = equipped ? '#475569' : '#334155';
-  const hilt = equipped ? '#94a3b8' : '#475569';
-  const grip = equipped ? '#78350f' : '#3f2e21';
-
-  return (
-    <svg viewBox="0 0 12 12" className={className} style={{ shapeRendering: 'crispEdges' }}>
-      <rect x="1" y="9" width="2" height="2" fill="#09090b" />
-      <rect x="1" y="10" width="1" height="1" fill={hilt} />
-      <rect x="2" y="8" width="2" height="2" fill={grip} />
-      <rect x="2" y="6" width="5" height="2" fill="#09090b" />
-      <rect x="3" y="6" width="3" height="1" fill={hilt} />
-      <rect x="4" y="4" width="3" height="3" fill="#09090b" />
-      <rect x="5" y="4" width="2" height="2" fill={blade} />
-      <rect x="6" y="2" width="3" height="3" fill="#09090b" />
-      <rect x="7" y="2" width="2" height="2" fill={blade} />
-      <rect x="8" y="1" width="3" height="3" fill="#09090b" />
-      <rect x="9" y="1" width="2" height="2" fill={shine} />
-      <rect x="7" y="3" width="1" height="1" fill={shine} />
-      <rect x="5" y="5" width="1" height="1" fill={edge} />
-    </svg>
-  );
-};
-
-// Retro 8-bit Pixelated Woodcutter Axe Component
-const PixelHUDAxe: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg viewBox="0 0 10 10" className={className} style={{ shapeRendering: 'crispEdges' }}>
-    <rect x="1" y="7" width="2" height="2" fill="#451a03" />
-    <rect x="2" y="6" width="2" height="2" fill="#92400e" />
-    <rect x="3" y="5" width="2" height="2" fill="#92400e" />
-    <rect x="4" y="4" width="2" height="2" fill="#b45309" />
-    <rect x="5" y="3" width="2" height="2" fill="#92400e" />
-    <rect x="4" y="0" width="4" height="1" fill="#000000" />
-    <rect x="3" y="1" width="6" height="4" fill="#334155" />
-    <rect x="4" y="1" width="4" height="3" fill="#cbd5e1" />
-    <rect x="7" y="1" width="2" height="3" fill="#f8fafc" />
-    <rect x="6" y="4" width="3" height="2" fill="#94a3b8" />
-    <rect x="8" y="4" width="1" height="2" fill="#f8fafc" />
-  </svg>
-);
-
-// Retro 8-bit Pixelated Archaeology Brush Component
-const PixelHUDBrush: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg viewBox="0 0 10 10" className={className} style={{ shapeRendering: 'crispEdges' }}>
-    <rect x="1" y="7" width="2" height="2" fill="#451a03" />
-    <rect x="2" y="6" width="2" height="2" fill="#b45309" />
-    <rect x="3" y="5" width="2" height="2" fill="#d97706" />
-    <rect x="4" y="3" width="3" height="3" fill="#a16207" />
-    <rect x="5" y="4" width="1" height="1" fill="#fef08a" />
-    <rect x="5" y="1" width="4" height="3" fill="#fde68a" />
-    <rect x="6" y="0" width="3" height="2" fill="#f59e0b" />
-    <rect x="7" y="1" width="2" height="2" fill="#fef3c7" />
-    <rect x="8" y="2" width="1" height="2" fill="#b45309" />
-  </svg>
-);
-
-// Retro 8-bit Pixelated Comb Armor Crest Icon Component
-export const PixelHUDCombArmor: React.FC<{ type: CombArmorType; className?: string }> = ({ type, className = 'w-4 h-4' }) => {
-  const def = getCombArmorDefinition(type);
-  const dark = def ? def.palette.dark : '#0f172a';
-  const base = def ? def.palette.base : '#475569';
-  const bright = def ? def.palette.bright : '#64748b';
-  const shine = def ? def.palette.shine : '#94a3b8';
-  const gem = def ? def.palette.gem : '#64748b';
-
-  return (
-    <svg viewBox="0 0 12 12" className={className} style={{ shapeRendering: 'crispEdges' }}>
-      <rect x="2" y="2" width="2" height="4" fill={dark} />
-      <rect x="5" y="1" width="2" height="5" fill={dark} />
-      <rect x="8" y="2" width="2" height="4" fill={dark} />
-      <rect x="2" y="3" width="2" height="3" fill={bright} />
-      <rect x="5" y="2" width="2" height="4" fill={bright} />
-      <rect x="8" y="3" width="2" height="3" fill={bright} />
-      <rect x="5" y="2" width="1" height="2" fill={shine} />
-      <rect x="1" y="6" width="10" height="4" fill={dark} />
-      <rect x="2" y="7" width="8" height="2" fill={base} />
-      <rect x="2" y="7" width="8" height="1" fill={bright} />
-      <rect x="5" y="7" width="2" height="2" fill={gem} />
-    </svg>
-  );
-};
-
 export const GameHUD: React.FC<GameHUDProps> = ({
   health,
   maxHealth,
   coins,
   stage,
-  combArmor = 'none',
-  sword,
   poisonTimer = 0,
   poisonMaxDuration = 0,
   soundEnabled,
@@ -315,51 +217,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onTriggerEmote,
   hideUI = false,
   onToggleHideUI,
-  unlockedCombArmors = ['copper_crest'],
-  unlockedSwords = [],
-  hasAxe = false,
-  hasBrush = false,
-  selectedItem = 'sword',
-  onEquipCombArmor,
-  onEquipSword,
-  onSelectInventoryItem,
 }) => {
-  const [openSlotMenu, setOpenSlotMenu] = React.useState<'none' | 'comb_armor' | 'sword'>('none');
-
-  React.useEffect(() => {
-    if (hideUI) {
-      setOpenSlotMenu('none');
-    }
-  }, [hideUI]);
-
   const isPoisoned = poisonTimer > 0;
   const poisonBaseDuration = Math.max(poisonMaxDuration, poisonTimer, 0.1);
   const poisonPercent = isPoisoned ? Math.max(0, Math.min(100, (poisonTimer / poisonBaseDuration) * 100)) : 0;
-
-  const effectiveUnlockedCombArmors: CombArmorType[] = React.useMemo(() => {
-    const list = new Set<CombArmorType>(['copper_crest', ...unlockedCombArmors]);
-    if (combArmor && combArmor !== 'none') list.add(combArmor);
-    return Array.from(list);
-  }, [unlockedCombArmors, combArmor]);
-
-  const hasIronSword = sword === 'iron' || unlockedSwords.includes('iron');
-  const activeCombArmorDef = getCombArmorDefinition(combArmor);
-
-  const combArmorChoices: { id: CombArmorType; label: string; shortLabel: string; perk: string; accent: string }[] = [
-    { id: 'none', label: 'No Comb Gear', shortLabel: 'NONE', perk: 'Bare chicken comb', accent: 'text-slate-300 border-slate-600 bg-slate-900' },
-    ...COMB_ARMOR_CATALOG.map(item => ({
-      id: item.id as CombArmorType,
-      label: item.name,
-      shortLabel: item.shortLabel,
-      perk: item.perkLabel,
-      accent: item.accent,
-    })),
-  ];
-
-  const swordChoices: { id: SwordType; label: string; shortLabel: string }[] = [
-    { id: 'none', label: stage === 'teen' || stage === 'adult' ? 'Bare Bite' : 'Bare Peck', shortLabel: stage === 'teen' || stage === 'adult' ? 'BITE' : 'PECK' },
-    { id: 'iron', label: 'Iron Sword', shortLabel: 'IRON' },
-  ];
 
   return (
     <>
@@ -588,14 +449,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   Stage: {stage === 'adult' ? 'adult chicken' : (stage === 'baby' ? 'baby chick' : (stage === 'juvenile' ? 'juvenile chicken' : 'teen chicken'))}
                 </span>
               </div>
-
-              {/* Active Comb Gear Readout (only shown when a Comb Crest is equipped) */}
-              {activeCombArmorDef && (
-                <div className={`px-panel px-3 sm:px-3.5 py-1 flex items-center gap-1.5 text-[8px] sm:text-[9px] font-pixel-arcade ${activeCombArmorDef.accent}`}>
-                  <PixelHUDCombArmor type={combArmor} className="w-3.5 h-3.5 shrink-0" />
-                  <span className="pixel-text-outline">Comb: {activeCombArmorDef.name}</span>
-                </div>
-              )}
             </div>
 
             {/* Right Side: Interactive Pixel Emote Trigger & Quickbar */}
@@ -675,188 +528,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           </div>
         )}
       </div>
-
-      {/* Bottom-Center Gameplay Inventory Hotbar (Iron Sword when unlocked, Axe, Brush, Comb Gear) */}
-      {!hideUI && (
-        <div
-          onClick={e => e.stopPropagation()}
-          onPointerDown={e => e.stopPropagation()}
-          className="fixed bottom-2.5 sm:bottom-3.5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto select-none flex flex-col items-center gap-1.5"
-        >
-          {/* Upward Iron Sword Toggle Popup (only available after unlocking Iron Sword) */}
-          {openSlotMenu === 'sword' && hasIronSword && onEquipSword && (
-            <div className="px-panel p-1.5 flex items-center gap-1.5 justify-center">
-              {swordChoices.map(choice => {
-                const isEquipped = sword === choice.id;
-                return (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    onClick={() => {
-                      onEquipSword(choice.id);
-                      onSelectInventoryItem?.('sword');
-                      setOpenSlotMenu('none');
-                    }}
-                    className={`px-btn px-2 py-1 flex flex-col items-center justify-center gap-0.5 min-w-[52px] cursor-pointer ${
-                      isEquipped ? 'px-btn-gold' : 'px-btn-slate text-slate-200'
-                    }`}
-                    title={`Switch to ${choice.label}`}
-                  >
-                    <PixelHUDIronSword equipped={choice.id === 'iron'} className="w-4 h-4" />
-                    <span className={`font-pixel-arcade text-[6.5px] font-bold tracking-tight ${isEquipped ? 'text-slate-950' : 'pixel-text-outline'}`}>
-                      {choice.shortLabel}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Upward Comb Armor Selection Popup */}
-          {openSlotMenu === 'comb_armor' && onEquipCombArmor && (
-            <div className="px-panel p-1.5 flex items-center gap-1.5 flex-wrap justify-center max-w-[320px] sm:max-w-[400px]">
-              {combArmorChoices.map(choice => {
-                const isUnlocked = choice.id === 'none' || effectiveUnlockedCombArmors.includes(choice.id);
-                const isEquipped = combArmor === choice.id;
-                return (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    disabled={!isUnlocked}
-                    onClick={() => {
-                      if (!isUnlocked) return;
-                      onEquipCombArmor(choice.id);
-                      setOpenSlotMenu('none');
-                    }}
-                    className={`px-btn px-2 py-1 flex flex-col items-center justify-center gap-0.5 min-w-[50px] ${
-                      isUnlocked
-                        ? isEquipped
-                          ? 'px-btn-gold cursor-pointer'
-                          : 'px-btn-slate text-slate-200 cursor-pointer'
-                        : 'px-btn-slate opacity-50 text-slate-500 cursor-not-allowed'
-                    }`}
-                    title={isUnlocked ? `Equip ${choice.label} (${choice.perk})` : `${choice.label} (Buy in Sam's Shop → Comb Gear)`}
-                  >
-                    {isUnlocked ? (
-                      <PixelHUDCombArmor type={choice.id} className="w-4 h-4" />
-                    ) : (
-                      <PixelLock className="w-3.5 h-3.5 text-slate-400" />
-                    )}
-                    <span className={`font-pixel-arcade text-[6.5px] font-bold tracking-tight ${isEquipped ? 'text-slate-950' : 'pixel-text-outline'}`}>
-                      {choice.shortLabel}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Main Compact 8-Bit Inventory Hotbar */}
-          <div className="px-panel px-2 py-1.5 flex items-center gap-1.5">
-            {/* Iron Sword Slot — ONLY visible once the Iron Sword is unlocked/bestowed! */}
-            {hasIronSword && (
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectInventoryItem?.('sword');
-                  if (onEquipSword) {
-                    setOpenSlotMenu(prev => (prev === 'sword' ? 'none' : 'sword'));
-                  }
-                }}
-                className={`px-btn w-11 h-11 sm:w-12 sm:h-12 flex flex-col items-center justify-center gap-0.5 cursor-pointer touch-manipulation ${
-                  selectedItem === 'sword' && sword === 'iron' ? 'px-btn-gold' : 'px-btn-slate text-slate-200'
-                }`}
-                aria-label="Iron Sword Inventory Slot"
-                title="Iron Sword (Click to wield or sheathe)"
-              >
-                <PixelHUDIronSword equipped={sword === 'iron'} className="w-4.5 h-4.5" />
-                <span className={`font-pixel-arcade text-[6px] sm:text-[6.5px] font-bold leading-none tracking-tight ${selectedItem === 'sword' && sword === 'iron' ? 'text-slate-950' : 'pixel-text-outline'}`}>
-                  {sword === 'iron' ? 'IRON' : (stage === 'teen' || stage === 'adult' ? 'BITE' : 'PECK')}
-                </span>
-              </button>
-            )}
-
-            {/* Axe Slot */}
-            <button
-              type="button"
-              onClick={() => {
-                setOpenSlotMenu('none');
-                if (hasAxe) {
-                  onSelectInventoryItem?.(selectedItem === 'axe' ? 'sword' : 'axe');
-                }
-              }}
-              className={`px-btn w-11 h-11 sm:w-12 sm:h-12 flex flex-col items-center justify-center gap-0.5 touch-manipulation ${
-                hasAxe
-                  ? selectedItem === 'axe'
-                    ? 'px-btn-gold cursor-pointer'
-                    : 'px-btn-wood text-amber-100 cursor-pointer'
-                  : 'px-btn-slate opacity-50 text-slate-500 cursor-not-allowed'
-              }`}
-              aria-label="Axe Inventory Slot"
-              title={hasAxe ? 'Woodcutter Axe (Click to hold)' : 'Axe Slot (Locked — find the axe on Peckerin Coast)'}
-            >
-              {hasAxe ? (
-                <PixelHUDAxe className="w-4.5 h-4.5" />
-              ) : (
-                <PixelLock className="w-3.5 h-3.5 text-slate-400" />
-              )}
-              <span className={`font-pixel-arcade text-[6px] sm:text-[6.5px] font-bold leading-none tracking-tight ${selectedItem === 'axe' && hasAxe ? 'text-slate-950' : 'pixel-text-outline'}`}>
-                AXE
-              </span>
-            </button>
-
-            {/* Brush Slot */}
-            <button
-              type="button"
-              onClick={() => {
-                setOpenSlotMenu('none');
-                if (hasBrush) {
-                  onSelectInventoryItem?.(selectedItem === 'brush' ? 'sword' : 'brush');
-                }
-              }}
-              className={`px-btn w-11 h-11 sm:w-12 sm:h-12 flex flex-col items-center justify-center gap-0.5 touch-manipulation ${
-                hasBrush
-                  ? selectedItem === 'brush'
-                    ? 'px-btn-gold cursor-pointer'
-                    : 'px-btn-wood text-amber-100 cursor-pointer'
-                  : 'px-btn-slate opacity-50 text-slate-500 cursor-not-allowed'
-              }`}
-              aria-label="Brush Inventory Slot"
-              title={hasBrush ? 'Archaeology Brush (Click to hold)' : 'Brush Slot (Locked — get the brush in Desert Lands)'}
-            >
-              {hasBrush ? (
-                <PixelHUDBrush className="w-4.5 h-4.5" />
-              ) : (
-                <PixelLock className="w-3.5 h-3.5 text-slate-400" />
-              )}
-              <span className={`font-pixel-arcade text-[6px] sm:text-[6.5px] font-bold leading-none tracking-tight ${selectedItem === 'brush' && hasBrush ? 'text-slate-950' : 'pixel-text-outline'}`}>
-                BRUSH
-              </span>
-            </button>
-
-            {/* Crisp Pixel Divider */}
-            <div className="w-[3px] h-8 bg-slate-700 border-x border-black mx-0.5" />
-
-            {/* Comb Armor Equipment Slot */}
-            <button
-              type="button"
-              onClick={() => setOpenSlotMenu(prev => (prev === 'comb_armor' ? 'none' : 'comb_armor'))}
-              className={`px-btn h-11 sm:h-12 px-2.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer touch-manipulation ${
-                openSlotMenu === 'comb_armor' || activeCombArmorDef
-                  ? 'px-btn-gold'
-                  : 'px-btn-slate text-slate-200'
-              }`}
-              aria-label="Comb Armor Equipment Slot"
-              title={activeCombArmorDef ? `Comb Slot: ${activeCombArmorDef.name} (${activeCombArmorDef.perkLabel})` : 'Comb Gear Slot (Click to equip comb gear)'}
-            >
-              <PixelHUDCombArmor type={combArmor} className={`w-4.5 h-4.5 ${combArmor === 'none' ? 'opacity-65' : ''}`} />
-              <span className={`font-pixel-arcade text-[6px] sm:text-[6.5px] font-bold leading-none tracking-tight ${openSlotMenu === 'comb_armor' || activeCombArmorDef ? 'text-slate-950' : 'pixel-text-outline'}`}>
-                {activeCombArmorDef ? activeCombArmorDef.shortLabel : 'COMB'}
-              </span>
-            </button>
-          </div>
-        </div>
-      )}
     </>
   );
 };
