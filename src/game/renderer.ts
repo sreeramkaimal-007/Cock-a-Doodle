@@ -5992,13 +5992,8 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  // Draw Royal Shield Kite Sprite
-  private drawShieldSprite(ctx: CanvasRenderingContext2D, scale: number = 1) {
-    const s = Math.max(0.5, Math.abs(scale));
-    this.drawCartoonOutlined(ctx, Math.ceil(36 * s), Math.ceil(42 * s), Math.ceil(18 * s), Math.ceil(20 * s), (ctx) => {
-    ctx.save();
-    ctx.scale(scale, scale);
-
+  // Core Royal Shield Kite Artwork (shared by Boss Level shield, dropped shield, and Level 31 Falcon snatch!)
+  private _drawRoyalShieldBody(ctx: CanvasRenderingContext2D) {
     // Outer Gilded Golden Dragon Rim
     ctx.fillStyle = '#ca8a04';
     ctx.beginPath();
@@ -6057,8 +6052,16 @@ export class GameRenderer {
     // Diamond Star Flash in center
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(-1, -3, 2, 2);
+  }
 
-    ctx.restore();
+  // Draw Royal Shield Kite Sprite
+  private drawShieldSprite(ctx: CanvasRenderingContext2D, scale: number = 1) {
+    const s = Math.max(0.5, Math.abs(scale));
+    this.drawCartoonOutlined(ctx, Math.ceil(36 * s), Math.ceil(42 * s), Math.ceil(18 * s), Math.ceil(20 * s), (octx) => {
+      octx.save();
+      octx.scale(scale, scale);
+      this._drawRoyalShieldBody(octx);
+      octx.restore();
     }, 1.7);
   }
 
@@ -6120,77 +6123,82 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  // Core Forged Iron Sword Artwork (shared by Level 30 boss drop and Level 31 Falcon snatch!)
+  private _drawIronSwordBody(ctx: CanvasRenderingContext2D) {
+    // Leather-wrapped hilt with brass wire bands
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(-2, 7, 4, 11);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(-2, 9, 4, 2);
+    ctx.fillRect(-2, 13, 4, 2);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(-1, 9, 2, 1);
+    ctx.fillRect(-1, 13, 2, 1);
+
+    // Forged Iron Pommel
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-4, 17, 8, 5);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(-3, 18, 6, 3);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-2, 18, 2, 1);
+
+    // Heavy Forged Iron Crossguard
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-11, 4, 22, 4);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(-10, 5, 20, 2);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-9, 5, 18, 1);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-1, 4, 2, 4);
+
+    // Double-Edged Tempered Iron Blade (crisp 8-bit pixel shading)
+    const bladeLen = 32;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-5, -bladeLen + 4, 10, bladeLen);
+
+    // Left steel shadow bevel
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(-4, -bladeLen + 4, 4, bladeLen);
+
+    // Right polished steel bevel
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(0, -bladeLen + 4, 4, bladeLen);
+
+    // Razor-bright edge highlight
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(2, -bladeLen + 4, 2, bladeLen);
+
+    // Central iron fuller groove
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(-1, -bladeLen + 7, 2, bladeLen - 7);
+
+    // Stepped 8-bit pointed tip
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-4, -bladeLen + 1, 8, 3);
+    ctx.fillRect(-3, -bladeLen - 2, 6, 3);
+    ctx.fillRect(-1, -bladeLen - 5, 2, 3);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-3, -bladeLen + 2, 6, 2);
+    ctx.fillRect(-2, -bladeLen - 1, 4, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, -bladeLen - 3, 2, 5);
+
+    // Crisp metallic specular pixel glints
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(1, -bladeLen + 12, 2, 2);
+    ctx.fillRect(-2, -bladeLen + 21, 2, 2);
+  }
+
   // Draw Handcrafted 8-Bit Iron Sword Sprite (Forged steel silver blade, white edge shine, leather hilt)
   private drawDroppedNetheriteSwordSprite(ctx: CanvasRenderingContext2D, scale: number = 1) {
     ctx.save();
     ctx.scale(scale, scale);
 
-    this.drawCartoonOutlined(ctx, 36, 76, 18, 46, (ctx) => {
-      // Leather-wrapped hilt with brass wire bands
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(-2, 7, 4, 11);
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(-2, 9, 4, 2);
-      ctx.fillRect(-2, 13, 4, 2);
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(-1, 9, 2, 1);
-      ctx.fillRect(-1, 13, 2, 1);
-
-      // Forged Iron Pommel
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(-4, 17, 8, 5);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(-3, 18, 6, 3);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(-2, 18, 2, 1);
-
-      // Heavy Forged Iron Crossguard
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(-11, 4, 22, 4);
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(-10, 5, 20, 2);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(-9, 5, 18, 1);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(-1, 4, 2, 4);
-
-      // Double-Edged Tempered Iron Blade (crisp 8-bit pixel shading)
-      const bladeLen = 32;
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-5, -bladeLen + 4, 10, bladeLen);
-
-      // Left steel shadow bevel
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(-4, -bladeLen + 4, 4, bladeLen);
-
-      // Right polished steel bevel
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(0, -bladeLen + 4, 4, bladeLen);
-
-      // Razor-bright edge highlight
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(2, -bladeLen + 4, 2, bladeLen);
-
-      // Central iron fuller groove
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(-1, -bladeLen + 7, 2, bladeLen - 7);
-
-      // Stepped 8-bit pointed tip
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-4, -bladeLen + 1, 8, 3);
-      ctx.fillRect(-3, -bladeLen - 2, 6, 3);
-      ctx.fillRect(-1, -bladeLen - 5, 2, 3);
-
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(-3, -bladeLen + 2, 6, 2);
-      ctx.fillRect(-2, -bladeLen - 1, 4, 3);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, -bladeLen - 3, 2, 5);
-
-      // Crisp metallic specular pixel glints
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(1, -bladeLen + 12, 2, 2);
-      ctx.fillRect(-2, -bladeLen + 21, 2, 2);
+    this.drawCartoonOutlined(ctx, 36, 76, 18, 46, (octx) => {
+      this._drawIronSwordBody(octx);
     }, 1.8);
 
     ctx.restore();
@@ -6728,11 +6736,6 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.ellipse(tx, ty, ringRx * 0.55, 5.5, 0, 0, Math.PI * 2);
       ctx.stroke();
-
-      ctx.fillStyle = sp.spark;
-      ctx.font = '700 10px "Press Start 2P", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('⚡ STRIKE ⚡', tx, ty - 13);
       ctx.restore();
     }
 
@@ -9221,22 +9224,11 @@ export class GameRenderer {
           ctx.closePath();
           ctx.fill();
         }
-
-        // Flashing Warning Label
-        ctx.textAlign = 'center';
-        ctx.font = '700 12px "Silkscreen", monospace';
-        ctx.fillStyle = pulse > 0.5 ? '#fde047' : '#ffffff';
-        ctx.shadowColor = '#dc2626';
-        ctx.shadowBlur = 10;
-        ctx.fillText("⚠ DANGER: COCKATRICE STOMPING THIS PLATFORM! ⚠", tx, ty - 32);
-        ctx.font = '700 10px "Silkscreen", monospace';
-        ctx.fillStyle = '#fca5a5';
-        ctx.fillText("JUMP OVER THE SHOCKWAVES TO DODGE!", tx, ty - 16);
         ctx.restore();
       }
     }
 
-    // 2.5. Render Summoning Telegraph Runes & Active Summon Arena Banner
+    // 2.5. Render Summoning Telegraph Runes (no warning text banners)
     if (boss.state === 'prepare_summon') {
       const waveType = boss.summonWaveType || 'wolf';
       const offsets = waveType === 'bear' ? [-280, 280] : [-340, 20, 340];
@@ -9258,33 +9250,6 @@ export class GameRenderer {
         ctx.fillStyle = '#fde047';
         ctx.fillRect(rx - 4, groundY - 22 - Math.sin(time * 14) * 6, 8, 8);
       });
-
-      const beastLabel = waveType === 'wolf' ? 'WOLVES' : (waveType === 'fox' ? 'FOXES' : (waveType === 'snake' ? 'VENOMOUS SNAKES' : 'BEARS'));
-      ctx.textAlign = 'center';
-      ctx.font = '700 12px "Silkscreen", monospace';
-      ctx.fillStyle = waveType === 'snake' ? (pulse > 0.5 ? '#86efac' : '#fde047') : (pulse > 0.5 ? '#f5d0fe' : '#fde047');
-      ctx.shadowColor = waveType === 'snake' ? '#15803d' : '#7e22ce';
-      ctx.shadowBlur = 8;
-      ctx.fillText(`⚠ COCKATRICE SUMMONING ${beastLabel}! ⚠`, this.canvas.width / 2, 96);
-      ctx.restore();
-    } else if (boss.state === 'waiting_summons') {
-      const waveType = boss.summonWaveType || 'wolf';
-      const beastLabel = waveType === 'wolf' ? 'WOLVES' : (waveType === 'fox' ? 'FOXES' : (waveType === 'snake' ? 'SNAKES' : 'BEARS'));
-      const pulse = 0.65 + Math.sin(time * 8) * 0.35;
-      const bannerW = Math.min(480, this.canvas.width - 28);
-      const bannerX = (this.canvas.width - bannerW) / 2;
-      const bannerY = 82;
-
-      ctx.save();
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      ctx.fillRect(bannerX, bannerY, bannerW, 26);
-      ctx.strokeStyle = waveType === 'snake' ? `rgba(74, 222, 128, ${pulse})` : `rgba(192, 132, 252, ${pulse})`;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(bannerX, bannerY, bannerW, 26);
-      ctx.textAlign = 'center';
-      ctx.font = '700 9.5px "Silkscreen", monospace';
-      ctx.fillStyle = '#fde047';
-      ctx.fillText(`⚔ DEFEAT ALL SUMMONED ${beastLabel} TO RESUME BATTLE! ⚔`, this.canvas.width / 2, bannerY + 17);
       ctx.restore();
     }
 
@@ -10528,34 +10493,6 @@ export class GameRenderer {
     }
 
     ctx.restore(); // Restore rotated beam transform
-
-    // 4. Arcade Countdown Hold Banner on Top of Screen
-    const bannerW = 440;
-    const bannerH = 34;
-    const bx = (w - bannerW) / 2;
-    const by = 82;
-
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
-    ctx.fillRect(bx, by, bannerW, bannerH);
-    ctx.strokeStyle = player.isBlocking ? '#38bdf8' : '#ef4444';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(bx, by, bannerW, bannerH);
-
-    // Progress bar inside banner
-    const remainingTime = Math.max(0, boss.infernoFlameTimer ?? 5);
-    const progress = remainingTime / 5.0; // 1 down to 0
-    ctx.fillStyle = player.isBlocking ? '#0284c7' : '#991b1b';
-    ctx.fillRect(bx + 4, by + bannerH - 6, (bannerW - 8) * progress, 3);
-
-    ctx.textAlign = 'center';
-    ctx.font = '700 11px "Silkscreen", monospace';
-    ctx.fillStyle = player.isBlocking ? '#38bdf8' : '#fef08a';
-    ctx.shadowColor = player.isBlocking ? '#0284c7' : '#dc2626';
-    ctx.shadowBlur = 8;
-    const statusText = player.isBlocking
-      ? `🛡️ DEFLECTING INFERNO FLAME! HOLD S / DOWN: ${remainingTime.toFixed(1)}s`
-      : `⚠ INFERNO FLAME! HOLD S OR DOWN ARROW TO BLOCK: ${remainingTime.toFixed(1)}s ⚠`;
-    ctx.fillText(statusText, w / 2, by + 18);
 
     ctx.restore();
   }
@@ -15308,18 +15245,20 @@ export class GameRenderer {
     animTime: number,
     scale: number = 1,
     variantIndex: number = 0,
-    carryingShield: boolean = false
+    carryingShield: boolean = false,
+    carryingSword: boolean = false
   ) {
     const s = Math.max(0.75, Math.abs(scale));
-    const bw = Math.ceil(116 * s);
-    const bh = Math.ceil(96 * s);
+    const hasLoot = carryingShield || carryingSword;
+    const bw = Math.ceil((hasLoot ? 142 : 116) * s);
+    const bh = Math.ceil((hasLoot ? 132 : 96) * s);
     this.drawCartoonOutlined(
       ctx,
       bw,
       bh,
       Math.ceil(bw / 2),
-      Math.ceil(bh / 2),
-      (octx) => this._drawFalconSprite(octx, _width, _height, flipLeft, animTime, scale, variantIndex, carryingShield),
+      Math.ceil(bh * (hasLoot ? 0.42 : 0.5)),
+      (octx) => this._drawFalconSprite(octx, _width, _height, flipLeft, animTime, scale, variantIndex, carryingShield, carryingSword),
       Math.max(1.45, Math.min(2.4, 1.65 * Math.sqrt(s)))
     );
   }
@@ -15332,7 +15271,8 @@ export class GameRenderer {
     animTime: number,
     scale: number = 1,
     variantIndex: number = 0,
-    carryingShield: boolean = false
+    carryingShield: boolean = false,
+    carryingSword: boolean = false
   ) {
     // Stylized Handcrafted Desert Falcons (Lanner, Peregrine, Barbary & Saker)
     const palettes = [
@@ -15558,23 +15498,24 @@ export class GameRenderer {
       ctx.stroke();
     }
 
-    // 7. Stolen Royal Shield clutched in talons during the cutscene!
+    // 7. Stolen Boss-Level Iron Sword clutched in the back talon during the Level 31 cutscene!
+    if (carryingSword) {
+      ctx.save();
+      ctx.translate(-7, 17);
+      ctx.rotate(-0.78 + Math.sin(animTime * 8 + 0.8) * 0.12);
+      ctx.scale(0.68, 0.68);
+      this._drawIronSwordBody(ctx);
+      ctx.restore();
+    }
+
+    // 8. Stolen Boss-Level Royal Shield clutched in talons during the Level 31 cutscene!
+    // Matches the exact Royal Shield used in the Level 30 Cockatrice Boss Fight!
     if (carryingShield) {
       ctx.save();
-      ctx.translate(2, 20);
+      ctx.translate(4, 21);
       ctx.rotate(Math.sin(animTime * 8) * 0.14);
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.roundRect(-10, -9, 20, 21, 3);
-      ctx.fill();
-      ctx.fillStyle = '#0ea5e9';
-      ctx.beginPath();
-      ctx.roundRect(-8, -7, 16, 17, 2);
-      ctx.fill();
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(-8, -7, 16, 3);
-      ctx.fillRect(-2, -4, 4, 12);
-      ctx.fillRect(-6, 0, 12, 3);
+      ctx.scale(0.95, 0.95);
+      this._drawRoyalShieldBody(ctx);
       ctx.restore();
     }
 
@@ -15589,7 +15530,7 @@ export class GameRenderer {
       const sy = f.y - camera.y;
       if (sx < -160 || sx > this.canvas.width + 160) return;
 
-      // Telegraph danger arc & CROUCH prompt!
+      // Subtle swoop arc without any warning badge/text
       if (f.state === 'telegraph') {
         const pulse = 0.55 + 0.45 * Math.sin(time * 22);
         const tx = f.targetX - camera.x;
@@ -15603,17 +15544,6 @@ export class GameRenderer {
         ctx.quadraticCurveTo(tx, ty + 18, tx + (f.facing === 'right' ? 140 : -140), sy);
         ctx.stroke();
         ctx.setLineDash([]);
-
-        // Warning badge above falcon
-        ctx.fillStyle = 'rgba(127, 29, 29, 0.92)';
-        ctx.fillRect(Math.round(sx - 28), Math.round(sy - 30), 112, 18);
-        ctx.strokeStyle = '#fca5a5';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(Math.round(sx - 28), Math.round(sy - 30), 112, 18);
-        ctx.fillStyle = '#fef08a';
-        ctx.font = '700 9px "Silkscreen", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('▼ CROUCH! ▼', sx + 28, sy - 18);
         ctx.restore();
       }
 
@@ -15633,6 +15563,7 @@ export class GameRenderer {
         f.wingPhase,
         1.15,
         f.variantIndex,
+        false,
         false
       );
       ctx.restore();
@@ -15645,13 +15576,13 @@ export class GameRenderer {
     const sx = cs.falconX - camera.x;
     const sy = cs.falconY - camera.y;
 
-    // Cinematic letterbox bars
+    // Cinematic letterbox bars (no warning text overlays)
     ctx.save();
     ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-    ctx.fillRect(0, 0, this.canvas.width, 40);
-    ctx.fillRect(0, this.canvas.height - 58, this.canvas.width, 58);
+    ctx.fillRect(0, 0, this.canvas.width, 36);
+    ctx.fillRect(0, this.canvas.height - 40, this.canvas.width, 40);
 
-    // Draw the thieving Desert Falcon clutching the shield
+    // Draw the thieving Desert Falcon clutching the Boss-Level Royal Shield & Iron Sword!
     ctx.save();
     ctx.translate(sx, sy);
     this.drawFalconSprite(
@@ -15662,19 +15593,10 @@ export class GameRenderer {
       time * 1.4,
       1.35,
       0,
-      cs.carryingShield
+      cs.carryingShield,
+      Boolean(cs.carryingSword)
     );
     ctx.restore();
-
-    // Retro Cutscene Banner
-    ctx.fillStyle = '#facc15';
-    ctx.font = '700 11px "Silkscreen", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('! DESERT AMBUSH !', this.canvas.width / 2, 25);
-
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = '700 12px "Silkscreen", monospace';
-    ctx.fillText(cs.speechText, this.canvas.width / 2, this.canvas.height - 25);
     ctx.restore();
   }
 
@@ -16953,11 +16875,6 @@ export class GameRenderer {
         ctx.scale(dir, 1);
         this.drawSharkDorsalFin(ctx, pal, 1.5, 4.5, 1.15);
         ctx.restore();
-
-        ctx.fillStyle = '#fef08a';
-        ctx.font = '700 9px "Silkscreen", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('! SHARK !', sx, sy - 27);
       } else if (s.state === 'lunging') {
         // Full realistic Shark breaching dramatically out of the ocean!
         ctx.save();

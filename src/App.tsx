@@ -537,6 +537,11 @@ export default function App() {
       currentSave.hasShield = false;
     }
 
+    // Levels 1-29 and 32+: no sword equipped. Level 30 uses the Iron Sword (delivered by Sam on first clear).
+    if (levelId < 30 || levelId > 31) {
+      currentSave.sword = 'none';
+    }
+
     // In Level 30 before defeating the Cockatrice, player begins bare so Silkie Sam can fly in
     // and bestow the Royal Shield and forged Iron Sword!
     if (levelId === 30 && !currentSave.hasCompletedGame) {
@@ -600,8 +605,8 @@ export default function App() {
               hasCompletedGame: prev.hasCompletedGame || completedLevelId >= 30,
               hasFinishedEntireGame: prev.hasFinishedEntireGame || completedLevelId >= 40,
               armor: 'none',
-              sword: engineRef.current?.swordType === 'iron' ? 'iron' : prev.sword,
-              hasShield: engineRef.current?.hasShield || prev.hasShield,
+              sword: engineRef.current?.swordType === 'iron' && completedLevelId === 30 ? 'iron' : 'none',
+              hasShield: engineRef.current?.hasShield || (completedLevelId < 31 ? prev.hasShield : false),
               dailyChallenges: incrementDailyChallengeProgress(prev.dailyChallenges, 'levels_cleared', 1),
             };
           });
@@ -652,7 +657,7 @@ export default function App() {
               unlockedLevel: Math.max(prev.unlockedLevel, nextLvl),
               totalCoins: prev.totalCoins + (engineRef.current?.coinsEarnedThisLevel || 0),
               armor: 'none',
-              sword: engineRef.current?.swordType === 'iron' ? 'iron' : prev.sword,
+              sword: engineRef.current?.swordType === 'iron' && levelId === 30 ? 'iron' : 'none',
             };
           });
 

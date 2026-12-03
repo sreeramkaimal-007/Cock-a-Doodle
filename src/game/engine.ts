@@ -87,7 +87,9 @@ export class GameEngine {
     }
     this.armorType = 'none';
     this.combArmorType = saveData.comb_armor || 'none';
-    this.swordType = saveData.sword === 'iron' || saveData.sword === 'netherite' ? 'iron' : 'none';
+    // Sword is ONLY used on Level 30 (and briefly at Level 31 start before the Falcon snatches it!)
+    // Levels 1-29 (including Level 10) and Levels 32+ have no sword equipped.
+    this.swordType = levelId === 30 && saveData.hasCompletedGame ? 'iron' : 'none';
     this.hasShield = Boolean(saveData.hasShield);
 
     this.level = getLevelConfig(levelId);
@@ -166,14 +168,16 @@ export class GameEngine {
       selectedItem: 'sword',
     };
 
-    // World 7: the Desert lands — Falcon snatches the Royal Shield in Level 31 cutscene,
-    // and player must traverse the Desert Lands without a shield using crouch (Down Arrow / S)!
+    // World 7: the Desert lands — Falcon snatches BOTH the Royal Shield AND Iron Sword in Level 31 cutscene,
+    // and player must traverse the Desert Lands without a shield or sword using crouch (Down Arrow / S)!
     if (this.level.theme === 'desert') {
       if (this.level.hasShieldSnatchCutscene) {
-        // Show shield briefly in cutscene before Falcon snatches it!
+        // Show Royal Shield & Iron Sword briefly in Level 31 cutscene before Falcon snatches both!
         this.hasShield = true;
         this.player.hasShield = true;
+        this.player.isBlocking = true;
         this.player.shieldSnatched = false;
+        this.swordType = 'iron';
         this.shieldSnatchCutscene = {
           active: true,
           completed: false,
@@ -183,12 +187,14 @@ export class GameEngine {
           falconY: 75,
           falconFacing: 'left',
           carryingShield: false,
-          speechText: 'WAIT — A DESERT FALCON IS DIVING FROM THE SUN!',
+          carryingSword: false,
+          speechText: '',
         };
       } else {
         this.hasShield = false;
         this.player.hasShield = false;
         this.player.shieldSnatched = true;
+        this.swordType = 'none';
       }
     }
 
@@ -202,7 +208,7 @@ export class GameEngine {
 
     this.currentCheckpoint = { ...this.level.spawnPoint };
 
-    // Auto-equip defaults only if no armor or sword is currently equipped
+    // Auto-equip defaults only if no armor is currently equipped (sword is NEVER auto-equipped on Levels 1-29 or 32+)
     if (this.armorType === 'none') {
       if (this.player.stage === 'teen' || this.player.stage === 'adult') {
         this.armorType = 'gold';
@@ -210,15 +216,8 @@ export class GameEngine {
         this.armorType = 'iron';
       }
     }
-    if (levelId === 10) {
-      // Level 10 ("Growing Up"): Player has NO sword until they open the Level 10 Sword Chest!
+    if (levelId < 30 || levelId > 31) {
       this.swordType = 'none';
-    } else if (this.swordType === 'none') {
-      if (this.player.stage === 'teen' || this.player.stage === 'adult') {
-        this.swordType = 'gold';
-      } else if (this.player.stage === 'juvenile') {
-        this.swordType = 'iron';
-      }
     }
 
     // Anchor checkpoint flags firmly on non-moving platforms while preserving safe offsets away from chests & hazards
@@ -757,15 +756,6 @@ export class GameEngine {
   private triggerAttack() {
     if (this.player.attackCooldown > 0) return;
 
-    // On Level 10, the player has no sword until opening the Level 10 Treasure Chest!
-    if (this.level.id === 10 && this.swordType === 'none') {
-      this.player.attackCooldown = 0.4;
-      if (!this.floatingTexts.some(ft => ft.text.includes('OPEN THE CHEST'))) {
-        this.addFloatingText('⚔️ NO SWORD! OPEN THE CHEST ABOVE!', this.player.x + this.player.width / 2, this.player.y - 26, '#fde047');
-      }
-      return;
-    }
-
     this.player.isAttacking = true;
     this.player.attackTimer = 0.22;
     this.player.attackCooldown = 0.35;
@@ -930,7 +920,7 @@ export class GameEngine {
         ) {
           const ironBeakBonus = this.saveData.upgrades?.ironBeak || 0;
           const combDmgBonus = this.combArmorType === 'spiked_diadem' ? 1 : 0;
-          const baseDmg = this.swordType === 'netherite' ? 5 : this.swordType === 'coral' ? 5 : this.swordType === 'diamond' ? 4 : 2;
+          const baseDmg = this.swordType === 'iron' ? 5 : 3;
           const dmg = baseDmg + ironBeakBonus + combDmgBonus;
           falcon.health -= dmg;
           falcon.hurtTimer = 0.3;
@@ -1475,7 +1465,6 @@ export class GameEngine {
     this.player.poisonTimer = totalDuration;
     this.player.poisonMaxDuration = totalDuration;
 
-    this.addFloatingText('☠ VENOM BITE! POISONED!', this.player.x + this.player.width / 2, this.player.y - 24, '#4ade80');
     for (let i = 0; i < 12; i++) {
       this.particles.push({
         x: this.player.x + this.player.width / 2 + (Math.random() - 0.5) * 16,
@@ -2217,7 +2206,6 @@ export class GameEngine {
             b.vy = 0;
             audio.playRockSmash();
             this.callbacks.onActionStat?.('trapsTriggered');
-            this.addFloatingText('TEMPLE TRAP TRIGGERED! BOULDER DROPPING!', b.startX, b.y + 45, '#f97316');
           } else {
             // Stays held inside the overhead trap dropper until triggered
             b.x = b.startX;
@@ -2598,13 +2586,26 @@ export class GameEngine {
         cs.phase = 'snatch';
         cs.timer = 0;
         cs.carryingShield = true;
+        cs.carryingSword = true;
         this.hasShield = false;
         this.player.hasShield = false;
+        this.player.isBlocking = false;
         this.player.shieldSnatched = true;
+        this.swordType = 'none';
+        this.saveData.sword = 'none';
+        this.saveData.hasShield = false;
         audio.playFalconScreech();
         this.triggerScreenShake(7.5, 0.32);
-        cs.speechText = 'OH NO! THE FALCON SNATCHED YOUR ROYAL SHIELD! USE ▼ DOWN TO CROUCH!';
-        this.addFloatingText('SHIELD SNATCHED! PRESS ▼ TO CROUCH!', targetX, p.y - 34, '#fbbf24');
+        cs.speechText = '';
+        this.callbacks.onSaveDataUpdate?.({ sword: 'none', hasShield: false });
+        this.callbacks.onStatsUpdate(
+          this.player.health,
+          this.coinsEarnedThisLevel,
+          this.player.stage,
+          this.armorType,
+          'none',
+          false
+        );
         for (let i = 0; i < 16; i++) {
           this.particles.push({
             x: targetX,
@@ -2715,7 +2716,6 @@ export class GameEngine {
             f.y < p.y + p.height - 4
           ) {
             this.takeDamage(1.5, dir);
-            this.addFloatingText('SNATCHED BY FALCON! CROUCH (▼)!', pCenterX, p.y - 28, '#f87171');
             f.state = 'recovering';
             f.timer = 0;
           }
@@ -3193,7 +3193,6 @@ export class GameEngine {
           const dist = Math.hypot((p.x + p.width / 2) - shark.x, (p.y + p.height / 2) - shark.y);
           if (dist < 40 && p.invulnerableTimer <= 0) {
             this.takeDamage(1.5, 0);
-            this.addFloatingText('🦈 SHARK BITE! STEER ▲▼ OR SLASH (X)!', p.x, p.y - 32, '#f87171');
             shark.state = 'submerging';
             shark.vy = 140;
           }
@@ -3755,7 +3754,6 @@ export class GameEngine {
         boss.rageMode = 'sky rage';
         boss.burntMarksCount = 0;
         audio.playCockatriceScreech();
-        this.addFloatingText('⚡ SKY RAGE! ⚡', bossCenter, boss.y - 20, '#38bdf8');
       }
       return;
     }
@@ -3843,12 +3841,6 @@ export class GameEngine {
 
       if (boss.stateTimer < dt * 2) {
         audio.playCockatriceScreech();
-        const label = waveType === 'wolf'
-          ? '🐺 COCKATRICE SUMMONS WOLVES! 🐺'
-          : (waveType === 'fox'
-            ? '🦊 COCKATRICE SUMMONS FOXES! 🦊'
-            : (waveType === 'snake' ? '🐍 COCKATRICE SUMMONS VENOMOUS SNAKES! 🐍' : '🐻 COCKATRICE SUMMONS BEARS! 🐻'));
-        this.addFloatingText(label, bossCenter, boss.y - 24, waveType === 'snake' ? '#4ade80' : '#c084fc');
       }
 
       // Ground summoning sparkles
@@ -3968,10 +3960,6 @@ export class GameEngine {
     else if (boss.state === 'prepare_fire') {
       const isFireballs = boss.fireAttackType === 'fireballs';
       if (boss.stateTimer < dt * 2) {
-        const warnText = isFireballs
-          ? '🔥 FIREBALL BARRAGE! HOLD C / S / DOWN TO DEFLECT! 🔥'
-          : '🔥 INFERNO FLAME INCOMING! HOLD S OR DOWN ARROW FOR 5s! 🔥';
-        this.addFloatingText(warnText, this.player.x + this.player.width / 2, this.player.y - 28, '#f97316');
         audio.playBossFireWindup();
       }
       boss.jawOpen = Math.min(1, boss.stateTimer / 0.6);
@@ -4002,7 +3990,6 @@ export class GameEngine {
           boss.infernoFlameDuration = 5.0;
           boss.infernoFlameBlockedTime = 0;
           audio.playBossFireShoot();
-          this.addFloatingText('🔥 INFERNO FLAME! HOLD S OR DOWN ARROW! [5.0s] 🔥', this.player.x + this.player.width / 2, this.player.y - 32, '#f97316');
         }
       }
     }
@@ -4120,18 +4107,10 @@ export class GameEngine {
           if (Math.floor(boss.stateTimer * 4) !== Math.floor((boss.stateTimer - dt) * 4)) {
             audio.playFireDeflect();
           }
-
-          // Countdown reminder text every second
-          const prevSec = Math.ceil(boss.infernoFlameTimer + dt);
-          const currSec = Math.ceil(boss.infernoFlameTimer);
-          if (prevSec !== currSec && currSec > 0) {
-            this.addFloatingText(`🛡️ BLOCKING! ${currSec}s REMAINING!`, pCenterX, this.player.y - 20, '#38bdf8');
-          }
         } else {
           // NOT BLOCKING: Inferno flame engulfs and damages player!
           if (this.player.invulnerableTimer <= 0) {
             this.takeDamage(1, dir);
-            this.addFloatingText('🔥 HOLD S OR DOWN TO BLOCK! 🔥', pCenterX, this.player.y - 20, '#ef4444');
             audio.playBossFireShoot();
           }
         }
@@ -4781,10 +4760,6 @@ export class GameEngine {
       this.addFloatingText('⚡ ATTACK COUNTERED! ⚡', boss.x + boss.width / 2, boss.y - 5, '#38bdf8');
       boss.vy = -180;
       boss.x += (this.player.facing === 'right' ? 70 : -70);
-    }
-
-    if (boss.health <= 20) {
-      this.addFloatingText('★ 1 HEALTH DOWN! COUNTER HIS NEXT BITE OR CLAW! ★', boss.x + boss.width / 2, boss.y - 30, '#ef4444');
     }
   }
 

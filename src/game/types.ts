@@ -301,6 +301,7 @@ export interface ShieldSnatchCutscene {
   falconY: number;
   falconFacing: 'left' | 'right';
   carryingShield: boolean;
+  carryingSword?: boolean;
   speechText: string;
 }
 

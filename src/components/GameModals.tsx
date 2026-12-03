@@ -2068,7 +2068,7 @@ export const GameModals: React.FC<ModalProps> = ({
                 {[
                   { key: 'A / D · ◀ ▶', action: 'Walk, Push Raft & Set Sea Speed' },
                   { key: 'SPACE / W / ▲', action: 'Jump · Steer Raft Up at Sea' },
-                  { key: 'X / K', action: 'Sword Slash · Chop Trees with Axe' },
+                  { key: 'X / K', action: 'Peck / Bite · Sword (Lv 30) · Axe' },
                   { key: '▼ / S · C', action: 'Crouch (Desert) · Shield · Raft Down' },
                   { key: 'E · T / 1–6', action: "Silkie Sam's Shop · Pixel Emotes" },
                   { key: 'ESC / P · R', action: 'Pause Menu · Quick Restart' },
@@ -2116,7 +2116,7 @@ export const GameModals: React.FC<ModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div className="bg-amber-950/35 p-3.5 border border-amber-500/60 space-y-1.5">
                 <span className="font-pixel-arcade text-[9px] text-amber-300 block">WORLD 7: THE DESERT LANDS (31–35)</span>
-                <p className="text-[11px] text-slate-200"><strong className="text-rose-300">Shield-Snatch &amp; Falcons:</strong> On Stage 31, a Falcon steals your Royal Shield! Hold <strong className="text-yellow-300">Down Arrow (▼ / S)</strong> to <strong>Crouch</strong> beneath diving Falcons and jump over <strong className="text-lime-300">Prickly Cactuses</strong>.</p>
+                <p className="text-[11px] text-slate-200"><strong className="text-rose-300">Falcon Ambush:</strong> On Stage 31, a Falcon steals your Royal Shield and Iron Sword! Hold <strong className="text-yellow-300">Down Arrow (▼ / S)</strong> to <strong>Crouch</strong> beneath diving Falcons and jump over <strong className="text-lime-300">Prickly Cactuses</strong>.</p>
                 <p className="text-[11px] text-slate-200"><strong className="text-amber-300">Archaeology Brush &amp; Buried Hoards:</strong> Grab the <strong>Dig Brush</strong> on Level 1, then sweep Desert buried mounds (<strong className="text-yellow-300">X / K</strong>) in World 7 to unearth hidden treasure hoards of Pellet Coins!</p>
                 <p className="text-[11px] text-slate-200"><strong className="text-yellow-200">Pyramid Background Sand Cats &amp; Kittens:</strong> Real-life Sahara Sand Cats roam, curl up to sleep, and eat meat from bones right on the sunlit dunes beside the Great Pyramids.</p>
               </div>
