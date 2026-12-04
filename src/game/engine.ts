@@ -162,6 +162,10 @@ export class GameEngine {
       woodTarget: this.level.woodTarget || 0,
       onRaft: false,
       raftPushProgress: 0,
+      hasPaddle: Boolean(this.level.theme === 'coast' && this.level.id > 36),
+      paddleStumpsChopped: 0,
+      paddleStumpsTarget: this.level.paddleStumpsTarget || 0,
+      paddleStrokePhase: 0,
       hasBrush: Boolean(saveData.hasBrush || this.level.theme === 'desert'),
       isBrushing: false,
       brushTimer: 0,
@@ -897,7 +901,7 @@ export class GameEngine {
     this.level.chests.forEach(chest => {
       if (!chest.opened) {
         const dist = Math.hypot((this.player.x + this.player.width / 2) - (chest.x + chest.width / 2), (this.player.y + this.player.height / 2) - (chest.y + chest.height / 2));
-        const reach = chest.isRockChest ? 82 : 56;
+        const reach = chest.isRockChest ? 108 : 56;
         if (dist < reach) {
           if (chest.isDigSite) {
             this.brushDigSite(chest, 0.36);
@@ -939,12 +943,14 @@ export class GameEngine {
       }
     }
 
-    // World 8: Chop coastal trees with the stump axe!
+    // World 8: Chop coastal trees & extra fallen tree stumps (any side, except the extra big & small stump!) for the Paddle
     if (this.level.choppableTrees && this.player.hasAxe && !this.player.onRaft) {
       const pCenter = this.player.x + this.player.width / 2;
+      let choppedStandingTree = false;
       for (const tree of this.level.choppableTrees) {
         if (tree.state !== 'standing') continue;
         if (Math.abs(pCenter - tree.x) < 68 && Math.abs(this.player.y + this.player.height - tree.y) < 42) {
+          choppedStandingTree = true;
           tree.hp -= 1;
           tree.shakeTimer = 0.24;
           audio.playTreeChop();
@@ -972,6 +978,68 @@ export class GameEngine {
             this.addFloatingText('TIMBER!!', tree.x, tree.y - 80, '#fbbf24');
           }
           break;
+        }
+      }
+
+      // After chopping down a tree trunk, chop any 2 remaining tree stumps (from either side) to craft your Paddle!
+      const paddleTarget = this.player.paddleStumpsTarget || this.level.paddleStumpsTarget || 0;
+      if (!choppedStandingTree && paddleTarget > 0 && !this.player.hasPaddle) {
+        for (const tree of this.level.choppableTrees) {
+          if (tree.state !== 'fallen' || tree.stumpChopped) continue;
+          if (Math.abs(pCenter - tree.x) < 64 && Math.abs(this.player.y + this.player.height - tree.y) < 42) {
+            tree.stumpHp = Math.max(0, (tree.stumpHp ?? 2) - 1);
+            tree.stumpShakeTimer = 0.24;
+            audio.playTreeChop();
+            this.triggerScreenShake(3, 0.12);
+
+            for (let i = 0; i < 9; i++) {
+              this.particles.push({
+                x: tree.x + (Math.random() - 0.5) * 20,
+                y: tree.y - 12 - Math.random() * 10,
+                vx: (Math.random() - 0.5) * 145,
+                vy: -55 - Math.random() * 90,
+                size: 2.8 + Math.random() * 2.5,
+                color: i % 2 === 0 ? '#fde68a' : '#92400e',
+                life: 0.45,
+                maxLife: 0.45,
+                gravity: 320,
+              });
+            }
+
+            if (tree.stumpHp > 0) {
+              this.addFloatingText(`CHOP STUMP! (${tree.stumpHp} LEFT)`, tree.x, tree.y - 46, '#fde047');
+            } else {
+              tree.stumpChopped = true;
+              this.player.paddleStumpsChopped = (this.player.paddleStumpsChopped || 0) + 1;
+              if (this.player.paddleStumpsChopped >= paddleTarget) {
+                this.player.hasPaddle = true;
+                audio.playChest();
+                this.addFloatingText('🚣 PADDLE CRAFTED!', tree.x, tree.y - 54, '#4ade80');
+                for (let i = 0; i < 14; i++) {
+                  this.particles.push({
+                    x: tree.x + (Math.random() - 0.5) * 26,
+                    y: tree.y - 16,
+                    vx: (Math.random() - 0.5) * 160,
+                    vy: -70 - Math.random() * 95,
+                    size: 3.4,
+                    color: i % 2 === 0 ? '#fde047' : '#d97706',
+                    life: 0.55,
+                    maxLife: 0.55,
+                    gravity: 240,
+                  });
+                }
+              } else {
+                audio.playCoin();
+                this.addFloatingText(
+                  `🪵 PADDLE WOOD (${this.player.paddleStumpsChopped}/${paddleTarget})`,
+                  tree.x,
+                  tree.y - 50,
+                  '#fde047'
+                );
+              }
+            }
+            break;
+          }
         }
       }
     }
@@ -2837,12 +2905,16 @@ export class GameEngine {
     if (this.level.choppableTrees) {
       for (const tree of this.level.choppableTrees) {
         if (tree.shakeTimer > 0) tree.shakeTimer = Math.max(0, tree.shakeTimer - dt);
+        if (tree.stumpShakeTimer && tree.stumpShakeTimer > 0) {
+          tree.stumpShakeTimer = Math.max(0, tree.stumpShakeTimer - dt);
+        }
         if (tree.state === 'falling') {
           tree.fallVel += 5.2 * dt;
           tree.fallAngle += tree.fallDir * tree.fallVel * dt;
           if (Math.abs(tree.fallAngle) >= Math.PI / 2) {
             tree.fallAngle = tree.fallDir * (Math.PI / 2);
             tree.state = 'fallen';
+            tree.fallFade = 1;
             this.triggerScreenShake(5.5, 0.24);
             // Burst of coastal leaves & sand dust on timber impact
             const tipX = tree.x + tree.fallDir * (tree.height * 0.72);
@@ -2869,6 +2941,10 @@ export class GameEngine {
               vy: -130,
               collected: false,
             });
+          }
+        } else if (tree.state === 'fallen') {
+          if ((tree.fallFade ?? 1) > 0) {
+            tree.fallFade = Math.max(0, (tree.fallFade ?? 1) - dt * 0.9);
           }
         }
       }
@@ -2935,11 +3011,21 @@ export class GameEngine {
         if (raft.buildProgress >= 1) {
           raft.state = 'built_on_shore';
           audio.playChest();
-          this.addFloatingText('RAFT COMPLETE! PUSH IT RIGHT INTO THE SEA! →', raftCenterX, raft.y - 40, '#4ade80');
+          const needsPaddle = (this.level.paddleStumpsTarget || 0) > 0 && !p.hasPaddle;
+          this.addFloatingText(
+            needsPaddle
+              ? 'RAFT COMPLETE! CHOP 2 STUMPS FOR YOUR PADDLE!'
+              : 'RAFT COMPLETE! PUSH IT RIGHT INTO THE SEA! →',
+            raftCenterX,
+            raft.y - 40,
+            '#4ade80'
+          );
         }
       } else if (raft.state === 'built_on_shore' || raft.state === 'pushing') {
-        // Player pushes the raft along the sandy beach into the waves
+        const paddleReady = (this.level.paddleStumpsTarget || 0) <= 0 || Boolean(p.hasPaddle);
+        // Player pushes the raft along the sandy beach into the waves (once paddle is crafted!)
         const playerPushing =
+          paddleReady &&
           this.input.right &&
           p.x + p.width >= raft.x - 16 &&
           p.x <= raft.x + raft.width * 0.6 &&
@@ -2975,7 +3061,7 @@ export class GameEngine {
             p.facing = 'right';
             audio.playSharkLunge();
             this.triggerScreenShake(4, 0.2);
-            this.addFloatingText('⛵ ALL ABOARD! WIDE SEA — STEER ▲▼ FREELY!', raft.x + 50, raft.y - 54, '#38bdf8');
+            this.addFloatingText('🚣 ALL ABOARD! ROW & STEER ▲▼ FREELY!', raft.x + 50, raft.y - 54, '#38bdf8');
             for (let i = 0; i < 18; i++) {
               this.particles.push({
                 x: raft.x + Math.random() * raft.width,
@@ -2994,8 +3080,8 @@ export class GameEngine {
           raft.state = 'built_on_shore';
         }
       } else if (raft.state === 'sailing') {
-        // Horizontal sailing speed (gentle forward breeze + player control)
-        const targetVx = this.input.right ? 220 : this.input.left ? 56 : 140;
+        // Horizontal sailing speed (gentle forward breeze + active paddle rowing!)
+        const targetVx = this.input.right ? 235 : this.input.left ? 56 : 145;
         raft.vx += (targetVx - raft.vx) * Math.min(1, dt * 6);
         raft.x += raft.vx * dt;
 
@@ -3006,12 +3092,36 @@ export class GameEngine {
         raft.laneOffsetY = Math.max(-125, Math.min(118, raft.laneOffsetY + raft.vy * dt));
         raft.y = waterLevelY + raft.laneOffsetY + Math.sin(raft.bobPhase) * 3.5;
 
-        // Keep hero perched cleanly on the raft deck
+        // Keep hero perched cleanly on the raft deck & animate continuous paddle rowing strokes
         p.x = raft.x + raft.width * 0.36;
         p.y = raft.y - p.height + 6;
         p.vx = raft.vx;
         p.vy = 0;
         p.facing = this.input.left ? 'left' : 'right';
+
+        if (p.hasPaddle) {
+          const prevPhase = p.paddleStrokePhase || 0;
+          const strokeRate = this.input.right ? 8.4 : this.input.left ? -4.2 : steerDir !== 0 ? 6.8 : 4.8;
+          const nextPhase = prevPhase + dt * strokeRate;
+          p.paddleStrokePhase = nextPhase;
+
+          // Emit crisp ocean droplets whenever the paddle blade dips cleanly into the water
+          if (Math.sin(prevPhase) <= 0.65 && Math.sin(nextPhase) > 0.65) {
+            for (let i = 0; i < 4; i++) {
+              this.particles.push({
+                x: raft.x + raft.width * 0.44 + (Math.random() - 0.5) * 10,
+                y: raft.y + raft.height - 2,
+                vx: -55 - Math.random() * 45,
+                vy: -22 - Math.random() * 38,
+                size: 2.5 + Math.random() * 1.5,
+                color: i % 2 === 0 ? '#ffffff' : '#bae6fd',
+                life: 0.34,
+                maxLife: 0.34,
+                gravity: 210,
+              });
+            }
+          }
+        }
 
         // Sea foam wake behind raft
         if (Math.random() < 0.38) {
@@ -3063,23 +3173,107 @@ export class GameEngine {
             const overlapY = Math.abs((raft.y + raft.height * 0.5) - (rockY + rock.height * 0.55)) < 24;
 
             if (overlapX && overlapY) {
-              // Immediately shatter & crumble the rock away on raft contact
+              // Check if this rock holds a treasure chest that has NOT been scavenged yet
+              const rockChest = rock.hasChest && this.level.chests
+                ? this.level.chests.find(
+                    ch => ch.isRockChest && (ch.rockId === rock.id || Math.abs(ch.x - rock.x) < 60)
+                  )
+                : undefined;
+
+              if (rockChest && !rockChest.opened) {
+                // Chest rock stays solid and does NOT break until the chest is scavenged!
+                if (rock.hitCooldown <= 0) {
+                  rock.hitCooldown = 0.9;
+                  audio.playRockCrunch();
+                  this.triggerScreenShake(4.2, 0.16);
+
+                  // Small splash & stone spark without breaking the rock
+                  const rockCenterX = rock.x + rock.width * 0.5;
+                  const rockCenterY = rockY + rock.height * 0.45;
+                  for (let i = 0; i < 8; i++) {
+                    this.particles.push({
+                      x: rockCenterX + (Math.random() - 0.5) * rock.width * 0.6,
+                      y: rockCenterY,
+                      vx: (Math.random() - 0.5) * 120,
+                      vy: -45 - Math.random() * 60,
+                      size: 2.8,
+                      color: i % 2 === 0 ? '#e0f2fe' : '#94a3b8',
+                      life: 0.36,
+                      maxLife: 0.36,
+                      gravity: 220,
+                    });
+                  }
+
+                  if (raft.invulnTimer <= 0) {
+                    if (this.armorType === 'coral' && Math.random() < 0.5) {
+                      raft.invulnTimer = 0.9;
+                      audio.playShieldBlock();
+                    } else {
+                      raft.health = Math.max(0, raft.health - 1);
+                      raft.invulnTimer = 1.25;
+                      if (raft.health <= 0) {
+                        this.takeDamage(1, 0);
+                        if (this.player.health > 0) {
+                          if (this.level.id === 36) {
+                            raft.x = waterStartX - 110;
+                            raft.y = 438;
+                            raft.laneOffsetY = 0;
+                            raft.vx = 0;
+                            raft.vy = 0;
+                            raft.health = raft.maxHealth;
+                            raft.state = 'built_on_shore';
+                            p.onRaft = false;
+                            p.x = raft.x - p.width - 14;
+                            p.y = 460 - p.height;
+                          } else {
+                            raft.x = Math.max(90, raft.x - 160);
+                            raft.laneOffsetY = 0;
+                            raft.y = waterLevelY;
+                            raft.vx = 60;
+                            raft.vy = 0;
+                            raft.health = raft.maxHealth;
+                            raft.invulnTimer = 2.0;
+                            raft.state = 'sailing';
+                            p.onRaft = true;
+                            p.x = raft.x + raft.width * 0.36;
+                            p.y = raft.y - p.height + 6;
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                continue;
+              }
+
+              // If a coastal crab was perched on this rock, knock it into the ocean to live by the kelp & starfish!
+              if (rock.hasCrab) {
+                if (!this.level.seafloorCrabs) this.level.seafloorCrabs = [];
+                const launchDir = Math.random() > 0.5 ? 1 : -1;
+                this.level.seafloorCrabs.push({
+                  id: `seafloor_crab_${rock.id}`,
+                  x: rock.x + rock.width * 0.48,
+                  y: rockY - 2,
+                  vx: launchDir * (38 + Math.random() * 24),
+                  vy: -95,
+                  state: 'falling',
+                  floorY: 527 + Math.random() * 6,
+                  patrolMinX: Math.max(waterStartX + 24, rock.x - 60),
+                  patrolMaxX: Math.min(this.level.worldWidth - 36, rock.x + rock.width + 60),
+                  dir: launchDir > 0 ? 1 : -1,
+                  animPhase: rock.foamPhase,
+                  variant: rock.crabVariant ?? 0,
+                  spinAngle: 0,
+                });
+              }
+
+              // Shatter & crumble the rock away on raft contact
               rock.crumbling = true;
               rock.crumbleProgress = 0;
               rock.hasCrab = false;
               rock.hitCooldown = 1.4;
               audio.playRockCrunch();
               this.triggerScreenShake(7.0, 0.25);
-
-              // If the crumbling rock held a treasure chest, auto-claim it so loot isn't lost
-              if (rock.hasChest && this.level.chests) {
-                const rockChest = this.level.chests.find(
-                  ch => ch.isRockChest && !ch.opened && Math.abs(ch.x - rock.x) < 60
-                );
-                if (rockChest) {
-                  this.openChest(rockChest);
-                }
-              }
 
               // Shattering stone rubble & ocean spray burst
               const rockCenterX = rock.x + rock.width * 0.5;
@@ -3175,6 +3369,62 @@ export class GameEngine {
         if (raft.x + raft.width * 0.65 >= this.level.exitPoint.x - 20) {
           this.handleLevelClear();
           return;
+        }
+      }
+    }
+
+    // 4b. Fallen Rock Crabs tumbling into the ocean & scuttling on the seafloor beside the kelp & starfish!
+    if (this.level.seafloorCrabs && this.level.seafloorCrabs.length > 0) {
+      for (const crab of this.level.seafloorCrabs) {
+        if (crab.state === 'falling') {
+          crab.vy = Math.min(130, crab.vy + 235 * dt);
+          crab.vx *= Math.max(0, 1 - 1.7 * dt);
+          crab.x = Math.max(waterStartX + 20, Math.min(this.level.worldWidth - 30, crab.x + crab.vx * dt));
+          crab.y += crab.vy * dt;
+          crab.spinAngle += dt * (crab.vx >= 0 ? 4.4 : -4.4);
+          if (Math.random() < 0.28) {
+            this.particles.push({
+              x: crab.x + (Math.random() - 0.5) * 8,
+              y: crab.y - 4,
+              vx: (Math.random() - 0.5) * 14,
+              vy: -32 - Math.random() * 26,
+              size: 2 + Math.random() * 1.5,
+              color: '#e0f2fe',
+              life: 0.45,
+              maxLife: 0.45,
+            });
+          }
+          if (crab.y >= crab.floorY) {
+            crab.y = crab.floorY;
+            crab.vx = 0;
+            crab.vy = 0;
+            crab.spinAngle = 0;
+            crab.state = 'scuttling';
+            crab.patrolMinX = Math.max(waterStartX + 24, crab.x - 58);
+            crab.patrolMaxX = Math.min(this.level.worldWidth - 34, crab.x + 58);
+            for (let i = 0; i < 6; i++) {
+              this.particles.push({
+                x: crab.x + (Math.random() - 0.5) * 14,
+                y: crab.y - 2,
+                vx: (Math.random() - 0.5) * 40,
+                vy: -20 - Math.random() * 28,
+                size: 2.2,
+                color: i % 2 === 0 ? '#bae6fd' : '#e0f2fe',
+                life: 0.42,
+                maxLife: 0.42,
+              });
+            }
+          }
+        } else {
+          crab.animPhase += dt * 4.5;
+          crab.x += crab.dir * 26 * dt;
+          if (crab.x <= crab.patrolMinX) {
+            crab.x = crab.patrolMinX;
+            crab.dir = 1;
+          } else if (crab.x >= crab.patrolMaxX) {
+            crab.x = crab.patrolMaxX;
+            crab.dir = -1;
+          }
         }
       }
     }
@@ -5340,10 +5590,9 @@ export class GameEngine {
         const playerDist = Math.hypot(p.x + p.width / 2 - cx, p.y + p.height / 2 - cy);
 
         if (chest.isRockChest) {
-          const raftDist = raft
-            ? Math.hypot((raft.x + raft.width / 2) - cx, (raft.y + raft.height / 2) - cy)
-            : 999;
-          if (playerDist < 76 || raftDist < 78) {
+          // Only open when the chicken directly reaches the chest top (or presses X/K to scavenge it),
+          // so simply bashing the rock underneath keeps the rock intact until the chest is scavenged!
+          if (playerDist < 42) {
             this.openChest(chest);
           }
         } else if (chest.isDigSite && this.level.theme === 'desert') {

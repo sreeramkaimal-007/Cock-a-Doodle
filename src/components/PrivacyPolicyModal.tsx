@@ -13,7 +13,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ onClose 
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-yellow-400" />
             <h2 className="font-pixel-arcade text-xs sm:text-sm text-yellow-400">
-              PRIVACY POLICY & ADS INFO
+              PRIVACY POLICY
             </h2>
           </div>
           <button
@@ -40,32 +40,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ onClose 
 
           <section>
             <h3 className="font-pixel-arcade text-[10px] text-amber-300 mb-1">
-              2. GOOGLE ADSENSE, ADMOB &amp; COOKIES
-            </h3>
-            <p>
-              This game may display advertisements served by Google AdSense (on web) and Google AdMob
-              (in mobile app builds). Third-party vendors, including Google, use cookies or mobile
-              advertising identifiers to serve ads based on a user&apos;s prior visits or app usage.
-              Google&apos;s use of advertising identifiers enables it and its partners to serve ads to
-              users based on their activity.
-            </p>
-            <p className="mt-2">
-              Users may opt out of personalized advertising by visiting{' '}
-              <a
-                href="https://www.google.com/settings/ads"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-yellow-400 underline hover:text-yellow-300"
-              >
-                Google Ads Settings
-              </a>
-              .
-            </p>
-          </section>
-
-          <section>
-            <h3 className="font-pixel-arcade text-[10px] text-amber-300 mb-1">
-              3. LOCAL STORAGE
+              2. LOCAL STORAGE
             </h3>
             <p>
               Browser local storage is used alongside your verified cloud profile to keep audio
@@ -75,7 +50,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ onClose 
 
           <section>
             <h3 className="font-pixel-arcade text-[10px] text-amber-300 mb-1">
-              4. CONTACT
+              3. CONTACT
             </h3>
             <p>
               For account, privacy, or data-removal inquiries, please contact the game administrator

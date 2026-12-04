@@ -1807,7 +1807,7 @@ export const LEVELS: LevelConfig[] = [
     {
       id: 36,
       title: 'Driftwood Cove',
-      subtitle: 'Grab the stump axe, chop trees, build & push your raft into the sea!',
+      subtitle: 'Grab the axe, chop trees for your raft, and chop 2 tree stumps to carve a paddle!',
       worldWidth: 3200,
       treeXs: [315, 430, 545],
       woodTarget: 3,
@@ -1962,6 +1962,11 @@ export const LEVELS: LevelConfig[] = [
           fallDir: (tIdx % 2 === 0 ? 1 : -1) as 1 | -1,
           shakeTimer: 0,
           variant: (tIdx % 2 === 0 ? 'palm' : 'coastal_pine') as 'palm' | 'coastal_pine',
+          stumpHp: 2,
+          stumpMaxHp: 2,
+          stumpChopped: false,
+          stumpShakeTimer: 0,
+          fallFade: 1,
         }))
       : [];
 
@@ -2204,9 +2209,10 @@ export const LEVELS: LevelConfig[] = [
       waterStartX,
       waterLevelY,
       woodTarget: spec.woodTarget,
+      paddleStumpsTarget: isFirstCoastLevel ? 2 : 0,
       hint: isFirstCoastLevel
-        ? 'Pick up the Axe in the stump, press X/K to chop trees, build & push your Raft into the wide sea, then keep paddling past rocks & Sharks!'
-        : 'Keep paddling aboard your Raft! Steer ▲▼ across the open sea to dodge rocks & Sharks and sail straight into the next stretch!',
+        ? 'Grab the Axe from the big stump, chop down trees for your Raft, chop 2 fallen tree stumps (any side!) for your Paddle, then push off to sea!'
+        : 'Row your Paddle aboard the Raft! Steer ▲▼ across the open sea to dodge rocks & Sharks and sail straight into the next stretch!',
     };
   }),
 ];

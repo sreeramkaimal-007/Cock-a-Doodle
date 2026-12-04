@@ -4,14 +4,6 @@ import { GameRenderer } from './game/renderer';
 import { GameScreen, SaveData, GrowthStage, ChickenGender, ChickenSkinId, BadgeItem, EmoteId, CombArmorType } from './game/types';
 import { loadSaveData, saveSaveData, clearSaveData } from './game/storage';
 import { audio } from './game/audio';
-import {
-  initializeAdMob,
-  showAdMobInterstitial,
-  hideAdMobBanner,
-  subscribeAdMobInterstitial,
-  notifyAdMobInterstitialClosed,
-  AdMobInterstitialRequest,
-} from './game/admob';
 import { LEVELS } from './game/levels';
 import { getBadgesWithStatus } from './game/quests';
 import {
@@ -25,7 +17,6 @@ import { EMOTES, getNewlyUnlockedEmotes, getUnlockedEmotes, isEmoteUnlocked } fr
 import { GameHUD } from './components/GameHUD';
 import { GameModals } from './components/GameModals';
 import { TouchControls } from './components/TouchControls';
-import { AdMobInterstitialModal } from './components/AdMobInterstitialModal';
 
 import { onAuthStateChanged, signOut, applyActionCode, User } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -82,9 +73,6 @@ export default function App() {
   const [immersiveFullscreen, setImmersiveFullscreen] = useState<boolean>(false);
   const [fullscreenTip, setFullscreenTip] = useState<string | null>(null);
   const fullscreenTipTimerRef = useRef<number | null>(null);
-  const [activeAdMobRequest, setActiveAdMobRequest] = useState<AdMobInterstitialRequest | null>(null);
-  const activeAdMobRef = useRef<AdMobInterstitialRequest | null>(null);
-  activeAdMobRef.current = activeAdMobRequest;
 
   // Firebase Authentication & Verification Gate
   // Note: user.reload() mutates auth.currentUser in-place, so we track isEmailVerified separately
@@ -1240,58 +1228,12 @@ export default function App() {
     }
   }, [screen, activeLevelId, saveData.unlockedLevel, saveData.hasCompletedGame, updateMusicForLevel]);
 
-  // Trigger AdMob popup interstitial only for mid-world achievements (never when moving to the next world or at the end of the game)
-  useEffect(() => {
-    if (screen === 'LEVEL_CLEAR') {
-      const currLvl = LEVELS.find(l => l.id === activeLevelId);
-      const nextLvl = LEVELS.find(l => l.id === activeLevelId + 1);
-      const isWorldBoundaryOrGameEnd =
-        activeLevelId >= 40 || !nextLvl || (currLvl && nextLvl.world !== currLvl.world);
-      if (!isWorldBoundaryOrGameEnd) {
-        void showAdMobInterstitial({
-          reason: 'achievement_level_clear',
-          title: `Stage ${activeLevelId} Cleared!`,
-          subtitle: 'Level completion achievement unlocked',
-        });
-      }
-    } else if (screen === 'EVOLUTION') {
-      void showAdMobInterstitial({
-        reason: 'achievement_evolution',
-        title: 'Chicken Evolved!',
-        subtitle: 'Major growth milestone unlocked',
-      });
-    }
-  }, [screen, activeLevelId]);
-
-  // Initialize native AdMob bridge, keep banners hidden, and subscribe to interstitial popups
-  useEffect(() => {
-    void initializeAdMob();
-    void hideAdMobBanner();
-    const unsubscribe = subscribeAdMobInterstitial((request) => {
-      if (engineRef.current) {
-        engineRef.current.isPaused = true;
-        engineRef.current.setInput({ left: false, right: false, jump: false, attack: false, block: false, down: false });
-      }
-      setActiveAdMobRequest(request);
-    });
-    return unsubscribe;
-  }, []);
-
-  const handleCloseAdMobInterstitial = useCallback(() => {
-    setActiveAdMobRequest(null);
-    notifyAdMobInterstitialClosed();
-    if (screen === 'PLAYING' && engineRef.current) {
-      engineRef.current.isPaused = false;
-      engineRef.current.player.invulnerableTimer = Math.max(engineRef.current.player.invulnerableTimer, 1.5);
-    }
-  }, [screen]);
-
   // Robust keyboard controls listener using keysHeld Set
   useEffect(() => {
     const keysHeld = new Set<string>();
 
     const updateControlsFromKeys = () => {
-      if (!engineRef.current || screen !== 'PLAYING' || activeAdMobRef.current) return;
+      if (!engineRef.current || screen !== 'PLAYING') return;
       const left = keysHeld.has('keya') || keysHeld.has('arrowleft') || keysHeld.has('a');
       const right = keysHeld.has('keyd') || keysHeld.has('arrowright') || keysHeld.has('d');
       const jump = keysHeld.has('space') || keysHeld.has('keyw') || keysHeld.has('arrowup') || keysHeld.has('w') || keysHeld.has(' ');
@@ -1309,8 +1251,8 @@ export default function App() {
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Never intercept or preventDefault keys when Auth gate or AdMob popup is open, or user is typing in a form field
-      if (!hasGameAccess || activeAdMobRef.current || isFormField(e.target)) {
+      // Never intercept or preventDefault keys when Auth gate is open, or user is typing in a form field
+      if (!hasGameAccess || isFormField(e.target)) {
         return;
       }
 
@@ -1439,7 +1381,7 @@ export default function App() {
 
   // Touch controls input bridge
   const handleTouchInput = useCallback((controls: { left?: boolean; right?: boolean; jump?: boolean; attack?: boolean; block?: boolean; down?: boolean }) => {
-    if (engineRef.current && screen === 'PLAYING' && !activeAdMobRef.current) {
+    if (engineRef.current && screen === 'PLAYING') {
       engineRef.current.setInput(controls);
     }
   }, [screen]);
@@ -1527,6 +1469,9 @@ export default function App() {
           if (engine.level.seaFish) {
             renderer.renderSeaFish(engine.level.seaFish, engine.camera, engine.time);
           }
+          if (engine.level.seafloorCrabs && engine.level.seafloorCrabs.length > 0) {
+            renderer.renderSeafloorCrabs(engine.level.seafloorCrabs, engine.camera, engine.time);
+          }
         }
 
         // Starting Chicken Coop: ONLY appears on Level 1, and never floats (firmly on ground platform)
@@ -1589,7 +1534,10 @@ export default function App() {
           renderer.renderAxeStump(engine.level.axeStump, engine.camera, engine.time);
         }
         if (engine.level.choppableTrees) {
-          renderer.renderChoppableTrees(engine.level.choppableTrees, engine.camera, engine.time);
+          const needsPaddleStumps = Boolean(
+            (engine.level.paddleStumpsTarget || 0) > 0 && !engine.player.hasPaddle
+          );
+          renderer.renderChoppableTrees(engine.level.choppableTrees, engine.camera, engine.time, needsPaddleStumps);
         }
         if (engine.level.woodLogs) {
           renderer.renderWoodLogs(engine.level.woodLogs, engine.camera, engine.time);
@@ -1600,6 +1548,10 @@ export default function App() {
         // Peckerin Coast Sea Rock Chests perched directly on top of jagged sea rocks!
         engine.level.chests.forEach(chest => {
           if (chest.isRockChest) {
+            if (chest.opened && chest.rockId && engine.level.seaRocks) {
+              const hostRock = engine.level.seaRocks.find(r => r.id === chest.rockId);
+              if (hostRock && (hostRock.crumbling || hostRock.destroyed)) return;
+            }
             renderer.renderChest(chest, engine.camera, engine.time, engine.level.theme);
           }
         });
@@ -1612,7 +1564,12 @@ export default function App() {
             engine.player.woodCount || 0,
             engine.player.woodTarget || engine.level.woodTarget || 3,
             engine.camera,
-            engine.time
+            engine.time,
+            {
+              hasPaddle: Boolean(engine.player.hasPaddle),
+              stumpsChopped: engine.player.paddleStumpsChopped || 0,
+              stumpsTarget: engine.player.paddleStumpsTarget || engine.level.paddleStumpsTarget || 0,
+            }
           );
         }
 
@@ -1965,12 +1922,6 @@ export default function App() {
           </button>
         </div>
       )}
-
-      {/* Google AdMob Interstitial Ad Popup (Life Lost & In-Game Achievements) */}
-      <AdMobInterstitialModal
-        request={activeAdMobRequest}
-        onClose={handleCloseAdMobInterstitial}
-      />
 
       {/* Registration & Login Gate: Must be registered & email verified before playing */}
       {authLoading ? (

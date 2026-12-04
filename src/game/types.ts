@@ -80,6 +80,10 @@ export interface PlayerState {
   woodTarget?: number;
   onRaft?: boolean;
   raftPushProgress?: number;
+  hasPaddle?: boolean;
+  paddleStumpsChopped?: number;
+  paddleStumpsTarget?: number;
+  paddleStrokePhase?: number;
   hasBrush?: boolean;
   isBrushing?: boolean;
   brushTimer?: number;
@@ -324,6 +328,11 @@ export interface ChoppableTree {
   fallDir: 1 | -1;
   shakeTimer: number;
   variant: 'palm' | 'coastal_pine';
+  stumpHp?: number;
+  stumpMaxHp?: number;
+  stumpChopped?: boolean;
+  stumpShakeTimer?: number;
+  fallFade?: number;
 }
 
 export interface WoodLogPickup {
@@ -369,6 +378,22 @@ export interface SeaRock {
   crumbling?: boolean;
   crumbleProgress?: number;
   destroyed?: boolean;
+}
+
+export interface SeafloorCrab {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  state: 'falling' | 'scuttling';
+  floorY: number;
+  patrolMinX: number;
+  patrolMaxX: number;
+  dir: 1 | -1;
+  animPhase: number;
+  variant: number;
+  spinAngle: number;
 }
 
 export interface SeaShark {
@@ -679,12 +704,14 @@ export interface LevelConfig {
   woodLogs?: WoodLogPickup[];
   raft?: CoastalRaft;
   seaRocks?: SeaRock[];
+  seafloorCrabs?: SeafloorCrab[];
   sharks?: SeaShark[];
   seagulls?: CoastalSeagull[];
   seaFish?: SeaFish[];
   waterStartX?: number;
   waterLevelY?: number;
   woodTarget?: number;
+  paddleStumpsTarget?: number;
   // Archaeology Brush pickup (shown on Level 1 to dig buried treasure mounds)
   brushPickup?: BrushPickup;
 }

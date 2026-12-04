@@ -598,7 +598,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'falcon',
-    name: 'Desert Falcon',
+    name: 'DESERT FALCON',
     scientificName: 'Falco cherrug arenarius',
     subtitle: 'Skybound Shield-Snatching Raptor',
     category: 'creature',
@@ -631,7 +631,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'shark',
-    name: 'Coastal Shark',
+    name: 'COASTAL SHARK',
     scientificName: 'Carcharhinus peckerini',
     subtitle: 'Stalking Reef & Open-Sea Predator',
     category: 'creature',
@@ -664,7 +664,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'sand_cat',
-    name: 'Desert Sand Cat',
+    name: 'DESERT SAND CAT',
     scientificName: 'Felis margarita',
     subtitle: 'Peaceful Pyramid Dune Prowler & Kitten',
     category: 'wildlife',
@@ -698,7 +698,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'seagull',
-    name: 'Coastal Seagull',
+    name: 'COASTAL SEAGULL',
     scientificName: 'Larus peckerinus',
     subtitle: 'Innocent Sea-Skimming Companion',
     category: 'wildlife',
@@ -730,7 +730,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'sea_fish',
-    name: 'Coastal Sea Fish',
+    name: 'COASTAL SEA FISH',
     scientificName: 'Amphiprion, Paracanthurus & Lutjanus',
     subtitle: 'Colorful Schools of Reef & Coastal Ocean Fish',
     category: 'wildlife',
@@ -764,7 +764,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'rock_crab',
-    name: 'Coastal Rock Crab',
+    name: 'COASTAL ROCK CRAB',
     scientificName: 'Cancer productus & Callinectes',
     subtitle: 'Scuttling Reef Crabs Perched on Sea Rocks',
     category: 'wildlife',
@@ -796,7 +796,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'sea_starfish',
-    name: 'Reef Sea Starfish',
+    name: 'REEF SEA STARFISH',
     scientificName: 'Pisaster ochraceus & Linckia',
     subtitle: 'Colorful 5-Armed Sea Stars Clinging to Ocean Kelp',
     category: 'wildlife',
@@ -830,7 +830,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   // ── PLANTS & BOTANICAL FLORA ──────────────────────────────────────────────
   {
     id: 'desert_cactus',
-    name: 'Desert Cactus',
+    name: 'DESERT CACTUS',
     scientificName: 'Carnegiea gigantea & Opuntia',
     subtitle: 'Needle-Armored Prickly Desert Succulent',
     category: 'plant',
@@ -862,7 +862,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'meadow_sunflower',
-    name: 'Sanctuary Sunflower',
+    name: 'SANCTUARY SUNFLOWER',
     scientificName: 'Helianthus annuus',
     subtitle: 'Sun-Tracking Golden Meadow Bloom',
     category: 'plant',
@@ -894,7 +894,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'jungle_palm',
-    name: 'Canopy Jungle Palm',
+    name: 'CANOPY JUNGLE PALM',
     scientificName: 'Arecaceae tropica',
     subtitle: 'Lush Frond-Crowned Rainforest Tree',
     category: 'plant',
@@ -926,7 +926,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'coastal_tree',
-    name: 'Peckerin Coastal Tree',
+    name: 'PECKERIN COASTAL TREE',
     scientificName: 'Cocos & Pinus littoralis',
     subtitle: 'Harvestable Shoreline Raft Timber',
     category: 'plant',
@@ -957,7 +957,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'grass_wildflower',
-    name: 'Meadow Grass Flowers',
+    name: 'MEADOW GRASS FLOWERS',
     scientificName: 'Bellis & Papaver pratensis',
     subtitle: 'Colorful Wildflowers Blooming in the Grass (Levels 1–30)',
     category: 'plant',
@@ -990,7 +990,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'meadow_oak_tree',
-    name: 'Coop Oak & Orchard Tree',
+    name: 'COOP OAK & ORCHARD TREE',
     scientificName: 'Quercus & Malus domestica',
     subtitle: 'Lush Leafy Meadow & Orchard Tree (Levels 1–30)',
     category: 'plant',
@@ -1022,7 +1022,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'jungle_fern',
-    name: 'Rainforest Fern & Vine',
+    name: 'RAINFOREST FERN & VINE',
     scientificName: 'Pteridium & Monstera silva',
     subtitle: 'Dense Emerald Understory Flora (World 4)',
     category: 'plant',
@@ -1054,7 +1054,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'pine_evergreen',
-    name: 'Frosty Alpine Pine',
+    name: 'FROSTY ALPINE PINE',
     scientificName: 'Picea & Pinus arctica',
     subtitle: 'Snow-Laden Mountain Evergreen (World 5)',
     category: 'plant',
@@ -1086,7 +1086,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'volcanic_ember_bush',
-    name: 'Scorched Ember Shrub',
+    name: 'SCORCHED EMBER SHRUB',
     scientificName: 'Pyrophyta draconis',
     subtitle: 'Fire-Hardy Obsidian Briar (World 6: the Boss)',
     category: 'plant',
@@ -1118,7 +1118,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'desert_oasis_shrub',
-    name: 'Desert Agave & Date Palm',
+    name: 'DESERT AGAVE & DATE PALM',
     scientificName: 'Agave & Phoenix dactylifera',
     subtitle: 'Sun-Baked Oasis Succulent & Palm (World 7)',
     category: 'plant',
@@ -1150,7 +1150,7 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   },
   {
     id: 'sea_kelp_coral',
-    name: 'Coastal Kelp & Reef Coral',
+    name: 'COASTAL KELP & REEF CORAL',
     scientificName: 'Macrocystis & Gorgonia',
     subtitle: 'Swaying Ocean Kelp & Vibrant Sea Coral (World 8)',
     category: 'plant',

@@ -3,7 +3,7 @@ import {
   VolcanoHazard, BoulderHazard, ThundercloudHazard, Enemy, Particle, FloatingText, Camera, LevelConfig,
   ChickenGender, ArmorType, CombArmorType, SwordType, GrowthStage, CockatriceBoss, BossFireProjectile, SilkieSamFriend, FarmerMiniBoss,
   DesertFalcon, DesertBonePile, SandCatWildlife, DesertCactus, ShieldSnatchCutscene,
-  AxeStump, ChoppableTree, WoodLogPickup, CoastalRaft, SeaRock, SeaShark, CoastalSeagull, SeaFish, SeaFishSpecies
+  AxeStump, ChoppableTree, WoodLogPickup, CoastalRaft, SeaRock, SeafloorCrab, SeaShark, CoastalSeagull, SeaFish, SeaFishSpecies
 } from './types';
 import { getSkinPalette } from './skins';
 import { getCombArmorDefinition } from './combArmor';
@@ -11302,10 +11302,14 @@ export class GameRenderer {
     const effArmor: ArmorType = 'none';
 
     const selectedItem = player.selectedItem || 'sword';
-    const holdingAxe = Boolean(player.hasAxe && !player.onRaft && selectedItem === 'axe');
-    const holdingBrush = Boolean((player.isBrushing && (player.brushTimer ?? 0) > 0) || (player.hasBrush && selectedItem === 'brush'));
+    const holdingPaddle = Boolean(
+      player.hasPaddle &&
+      (player.onRaft || ((player.woodTarget || 0) <= 0 || (player.woodCount || 0) >= (player.woodTarget || 0)))
+    );
+    const holdingAxe = Boolean(player.hasAxe && !player.onRaft && !holdingPaddle && selectedItem === 'axe');
+    const holdingBrush = Boolean(!holdingPaddle && ((player.isBrushing && (player.brushTimer ?? 0) > 0) || (player.hasBrush && selectedItem === 'brush')));
     const effSword: SwordType =
-      holdingAxe || holdingBrush
+      holdingPaddle || holdingAxe || holdingBrush
         ? 'none'
         : (equippedSword === 'iron' || equippedSword === 'netherite' ? 'iron' : 'none');
 
@@ -11474,6 +11478,105 @@ export class GameRenderer {
       ctx.fillRect(-4, 8, 8, 8);
       ctx.fillStyle = '#b45309';
       ctx.fillRect(-3, 13, 6, 3);
+      ctx.restore();
+    }
+
+    // Draw handcrafted Wooden Boat Paddle when sailing on the raft (animated rowing stroke!) or carried on shore!
+    if (holdingPaddle) {
+      const ctx = this.ctx;
+      const dir = player.facing === 'right' ? 1 : -1;
+      const strokePhase = player.paddleStrokePhase ?? time * 5.2;
+      const isSailing = Boolean(player.onRaft);
+      const isSwinging = Boolean(player.isAttacking);
+
+      ctx.save();
+      if (isSailing) {
+        // Active elliptical rowing motion dipping the blade smoothly into the ocean waves!
+        const rowX = isSwinging ? 5 : Math.cos(strokePhase) * 6.5;
+        const rowY = isSwinging ? -2 : Math.sin(strokePhase) * 3.8;
+        const paddleAngle = isSwinging
+          ? -0.75 + Math.sin(time * 36) * 0.45
+          : 0.42 + Math.cos(strokePhase) * 0.34;
+        ctx.translate(cx + dir * (6 + rowX), renderCenterY + 5 + rowY);
+        ctx.scale(dir, 1);
+        ctx.rotate(paddleAngle);
+
+        // Ink-black cartoon outline for shaft & teardrop blade
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(-5, -16, 10, 4.5); // T-grip pommel outline
+        ctx.fillRect(-3.2, -14, 6.4, 34); // Shaft outline
+        ctx.beginPath();
+        ctx.ellipse(0, 26, 6.6, 11.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // T-grip wooden handle at top
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-4, -15, 8, 2.8);
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(-3, -14.5, 6, 1.3);
+
+        // Smooth carved cedar shaft
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-2, -13, 4, 32);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(-1.2, -12, 2.2, 30);
+
+        // Cream rope hand-grip wrap
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(-2.4, -2, 4.8, 5);
+        ctx.fillStyle = '#ca8a04';
+        ctx.fillRect(-2.4, 0, 4.8, 1.2);
+
+        // Broad wooden paddle blade dipping into water
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.ellipse(0, 26, 5.2, 9.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.ellipse(-0.8, 25.5, 3.0, 7.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(-1.5, 19, 1.4, 12);
+
+        // Crisp white foam splash collar right around blade tip when dipped deep in water
+        if (!isSwinging && Math.sin(strokePhase) > 0.35) {
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
+          ctx.beginPath();
+          ctx.ellipse(0, 31, 7.5, 2.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Proudly carried upright on shore after carving from the 2 stumps!
+        const bobAngle = -0.18 + Math.sin(time * 4.5) * 0.05;
+        ctx.translate(cx + dir * 11, renderCenterY + 2);
+        ctx.scale(dir, 1);
+        ctx.rotate(bobAngle);
+
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(-4.5, 10, 9, 4);
+        ctx.fillRect(-2.8, -16, 5.6, 28);
+        ctx.beginPath();
+        ctx.ellipse(0, -18, 5.8, 9.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-3.5, 11, 7, 2.2);
+        ctx.fillRect(-1.8, -15, 3.6, 26);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(-1, -14, 1.8, 24);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(-2.2, -1, 4.4, 4.5);
+
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath();
+        ctx.ellipse(0, -18, 4.4, 8.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.ellipse(-0.7, -18, 2.4, 6.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -16353,7 +16456,12 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  public renderChoppableTrees(trees: ChoppableTree[], camera: Camera, time: number) {
+  public renderChoppableTrees(
+    trees: ChoppableTree[],
+    camera: Camera,
+    time: number,
+    needsPaddleStumps: boolean = false
+  ) {
     const ctx = this.ctx;
     trees.forEach(tree => {
       const sx = Math.round(tree.x - camera.x);
@@ -16361,41 +16469,68 @@ export class GameRenderer {
       if (sx < -160 || sx > this.canvas.width + 160) return;
 
       ctx.save();
-      // Always draw the remaining cut base stump with black cartoon outline
-      ctx.fillStyle = '#09090b';
-      ctx.fillRect(sx - 13, sy - 17, 26, 18);
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(sx - 11, sy - 14, 22, 14);
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(sx - 8, sy - 13, 16, 12);
-      ctx.fillStyle = '#fde68a';
-      ctx.fillRect(sx - 9, sy - 15, 18, 3);
+      const stumpShakeX = (tree.stumpShakeTimer && tree.stumpShakeTimer > 0) ? Math.sin(time * 58) * 3.5 : 0;
 
-      // Fading opacity once completely fallen
-      const alpha = tree.state === 'fallen' ? 0.52 : 1;
-      ctx.globalAlpha = alpha;
+      if (tree.state === 'fallen' && tree.stumpChopped) {
+        // Chopped-away wood stump: flat split roots & warm wood chips in the sand
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(sx - 14, sy - 6, 28, 7);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(sx - 12, sy - 4, 24, 4);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(sx - 8, sy - 5, 16, 2);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(sx - 17, sy - 3, 5, 3);
+        ctx.fillRect(sx + 13, sy - 3, 5, 3);
+      } else {
+        // Remaining cut wood stump (medium size — choppable after trunk falls to craft your Paddle!)
+        const stx = Math.round(sx + stumpShakeX);
+        if (tree.state === 'fallen' && needsPaddleStumps) {
+          const glowPulse = 0.25 + 0.18 * Math.sin(time * 5.2 + tree.x);
+          ctx.fillStyle = `rgba(250, 204, 21, ${glowPulse.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(stx, sy - 9, 20, 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(stx - 14, sy - 19, 28, 20);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(stx - 12, sy - 16, 24, 16);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(stx - 9, sy - 15, 18, 14);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(stx - 5, sy - 14, 5, 12);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(stx - 10, sy - 17, 20, 3.5);
+      }
 
-      // Shake offset when struck by the axe
-      const shakeX = tree.shakeTimer > 0 ? Math.sin(time * 55) * 4 : 0;
+      // Smooth fading-out effect for knocked-down tree trunks while keeping the medium wood stump solid!
+      const trunkAlpha = tree.state === 'fallen' ? Math.max(0, tree.fallFade ?? 1) : 1;
+      if (trunkAlpha > 0.01) {
+        ctx.globalAlpha = trunkAlpha;
 
-      // Pivot at trunk cut point so the exact Bestiary Peckerin Coastal Tree falls realistically!
-      ctx.translate(sx + shakeX, sy - 12);
-      ctx.rotate(tree.fallAngle);
+        // Shake offset when struck by the axe
+        const shakeX = tree.shakeTimer > 0 ? Math.sin(time * 55) * 4 : 0;
 
-      const treeScale = Math.max(2.3, tree.height / 42);
-      const variantIdx = tree.variant === 'palm' ? 0 : 1;
-      this.drawPlantSprite(
-        ctx,
-        'coastal_tree',
-        tree.state === 'fallen' ? 0 : time + tree.x * 0.01,
-        treeScale,
-        variantIdx,
-        false
-      );
+        // Pivot at trunk cut point so the exact Bestiary Peckerin Coastal Tree falls realistically!
+        ctx.translate(sx + shakeX, sy - 12);
+        ctx.rotate(tree.fallAngle);
+
+        const treeScale = Math.max(2.3, tree.height / 42);
+        const variantIdx = tree.variant === 'palm' ? 0 : 1;
+        this.drawPlantSprite(
+          ctx,
+          'coastal_tree',
+          tree.state === 'fallen' ? 0 : time + tree.x * 0.01,
+          treeScale,
+          variantIdx,
+          false
+        );
+      }
 
       ctx.restore();
 
-      // Show crisp chop HP pips above standing trees that have been hit or are ready to chop
+      // Show crisp chop HP pips above standing trees that have been hit
       if (tree.state === 'standing' && tree.hp < tree.maxHp) {
         ctx.save();
         const barW = 36;
@@ -16403,6 +16538,32 @@ export class GameRenderer {
         ctx.fillRect(sx - barW / 2 - 2, sy - tree.height - 26, barW + 4, 8);
         ctx.fillStyle = '#f59e0b';
         ctx.fillRect(sx - barW / 2, sy - tree.height - 24, Math.round((tree.hp / tree.maxHp) * barW), 4);
+        ctx.restore();
+      }
+
+      // Show neat stump cue / HP bar for fallen tree stumps ready to be chopped for the Paddle!
+      if (tree.state === 'fallen' && !tree.stumpChopped && needsPaddleStumps) {
+        ctx.save();
+        const stumpHp = tree.stumpHp ?? 2;
+        const stumpMaxHp = tree.stumpMaxHp ?? 2;
+        const bob = Math.sin(time * 5 + tree.x * 0.05) * 2.5;
+        if (stumpHp < stumpMaxHp) {
+          const barW = 28;
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(sx - barW / 2 - 2, sy - 34, barW + 4, 7);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(sx - barW / 2, sy - 32, Math.round((stumpHp / stumpMaxHp) * barW), 3);
+        } else {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.fillRect(sx - 30, Math.round(sy - 40 + bob), 60, 14);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(sx - 30, Math.round(sy - 40 + bob), 60, 14);
+          ctx.fillStyle = '#fde047';
+          ctx.font = '700 7.5px "Silkscreen", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('PADDLE', sx, Math.round(sy - 30 + bob));
+        }
         ctx.restore();
       }
     });
@@ -16447,7 +16608,8 @@ export class GameRenderer {
     woodCount: number,
     woodTarget: number,
     camera: Camera,
-    time: number
+    time: number,
+    paddleInfo?: { hasPaddle: boolean; stumpsChopped: number; stumpsTarget: number }
   ) {
     const ctx = this.ctx;
     const sx = Math.round(raft.x - camera.x);
@@ -16586,15 +16748,21 @@ export class GameRenderer {
     // Action prompt when built on shore or being pushed
     if (raft.state === 'built_on_shore' || raft.state === 'pushing') {
       const bobText = Math.sin(time * 6) * 3;
+      const needsPaddle = Boolean(paddleInfo && paddleInfo.stumpsTarget > 0 && !paddleInfo.hasPaddle);
+      const label = needsPaddle
+        ? `PADDLE: ${paddleInfo?.stumpsChopped || 0}/${paddleInfo?.stumpsTarget || 2} STUMPS`
+        : 'PUSH RAFT RIGHT →';
+      const boxW = needsPaddle ? raft.width + 64 : raft.width + 28;
+      const boxX = Math.round(sx + raft.width / 2 - boxW / 2);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-      ctx.fillRect(sx - 14, Math.round(ry - 82 + bobText), raft.width + 28, 22);
-      ctx.strokeStyle = '#38bdf8';
+      ctx.fillRect(boxX, Math.round(ry - 82 + bobText), boxW, 22);
+      ctx.strokeStyle = needsPaddle ? '#facc15' : '#38bdf8';
       ctx.lineWidth = 2;
-      ctx.strokeRect(sx - 14, Math.round(ry - 82 + bobText), raft.width + 28, 22);
-      ctx.fillStyle = '#7dd3fc';
+      ctx.strokeRect(boxX, Math.round(ry - 82 + bobText), boxW, 22);
+      ctx.fillStyle = needsPaddle ? '#fde047' : '#7dd3fc';
       ctx.font = '700 9px "Silkscreen", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('PUSH RAFT RIGHT →', sx + raft.width / 2, Math.round(ry - 68 + bobText));
+      ctx.fillText(label, sx + raft.width / 2, Math.round(ry - 68 + bobText));
     }
 
     // Raft hull durability bar while sailing
@@ -16728,6 +16896,50 @@ export class GameRenderer {
         this.drawRockCrabSprite(ctx, time + rock.foamPhase, 0.92, rock.crabVariant ?? 0);
         ctx.restore();
       }
+      ctx.restore();
+    });
+  }
+
+  public renderSeafloorCrabs(crabs: SeafloorCrab[], camera: Camera, time: number) {
+    const ctx = this.ctx;
+    crabs.forEach(crab => {
+      const sx = Math.round(crab.x - camera.x);
+      const sy = crab.state === 'scuttling'
+        ? Math.round(this.canvas.height - 9)
+        : Math.round(Math.min(this.canvas.height - 9, crab.y - camera.y));
+      if (sx < -40 || sx > this.canvas.width + 40) return;
+
+      ctx.save();
+      // Subtle seabed shadow when scuttling down among the sea kelp and starfish
+      if (crab.state === 'scuttling') {
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 2, 11, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.translate(sx, sy);
+      if (crab.state === 'falling') {
+        ctx.rotate(crab.spinAngle);
+      } else if (crab.dir < 0) {
+        ctx.scale(-1, 1);
+      }
+      // Slightly tinted underwater alpha so it blends naturally with the kelp & starfish seabed
+      ctx.globalAlpha = 0.94;
+      this.drawRockCrabSprite(ctx, time + crab.animPhase, 0.96, crab.variant);
+      ctx.restore();
+
+      // Tiny rising underwater bubble above scuttling seafloor crab
+      const bubbleCycle = (time * 1.4 + crab.animPhase) % 1;
+      const by = sy - 8 - bubbleCycle * 22;
+      const bx = sx + Math.sin(time * 5 + crab.animPhase) * 3;
+      ctx.save();
+      ctx.globalAlpha = (1 - bubbleCycle) * 0.72;
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     });
   }
