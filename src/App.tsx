@@ -17,6 +17,7 @@ import { EMOTES, getNewlyUnlockedEmotes, getUnlockedEmotes, isEmoteUnlocked } fr
 import { GameHUD } from './components/GameHUD';
 import { GameModals } from './components/GameModals';
 import { TouchControls } from './components/TouchControls';
+import { AdInterstitialModal, AdInterstitialRequest } from './components/AdInterstitialModal';
 
 import { onAuthStateChanged, signOut, applyActionCode, User } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -73,6 +74,11 @@ export default function App() {
   const [immersiveFullscreen, setImmersiveFullscreen] = useState<boolean>(false);
   const [fullscreenTip, setFullscreenTip] = useState<string | null>(null);
   const fullscreenTipTimerRef = useRef<number | null>(null);
+  const [activeAdRequest, setActiveAdRequest] = useState<AdInterstitialRequest | null>(null);
+  const activeAdRef = useRef<AdInterstitialRequest | null>(null);
+  activeAdRef.current = activeAdRequest;
+  const adRequestSeqRef = useRef<number>(0);
+  const lastAdAtRef = useRef<number>(0);
 
   // Firebase Authentication & Verification Gate
   // Note: user.reload() mutates auth.currentUser in-place, so we track isEmailVerified separately
@@ -1228,12 +1234,63 @@ export default function App() {
     }
   }, [screen, activeLevelId, saveData.unlockedLevel, saveData.hasCompletedGame, updateMusicForLevel]);
 
+  const triggerAdInterstitial = useCallback((
+    reason: AdInterstitialRequest['reason'],
+    title: string,
+    subtitle: string
+  ) => {
+    const now = Date.now();
+    if (activeAdRef.current || now - lastAdAtRef.current < 2500) return;
+    lastAdAtRef.current = now;
+    if (engineRef.current) {
+      engineRef.current.isPaused = true;
+      engineRef.current.setInput({ left: false, right: false, jump: false, attack: false, block: false, down: false });
+    }
+    setActiveAdRequest({
+      id: ++adRequestSeqRef.current,
+      reason,
+      title,
+      subtitle,
+    });
+  }, []);
+
+  const handleCloseAdInterstitial = useCallback(() => {
+    setActiveAdRequest(null);
+    if (screen === 'PLAYING' && engineRef.current) {
+      engineRef.current.isPaused = false;
+      engineRef.current.player.invulnerableTimer = Math.max(engineRef.current.player.invulnerableTimer, 1.5);
+    }
+  }, [screen]);
+
+  // Trigger interstitial ad only for mid-world achievements (never when moving to the next world or at the end of the game)
+  useEffect(() => {
+    if (screen === 'LEVEL_CLEAR') {
+      const currLvl = LEVELS.find(l => l.id === activeLevelId);
+      const nextLvl = LEVELS.find(l => l.id === activeLevelId + 1);
+      const isWorldBoundaryOrGameEnd =
+        activeLevelId >= 40 || !nextLvl || (currLvl && nextLvl.world !== currLvl.world);
+      if (!isWorldBoundaryOrGameEnd) {
+        triggerAdInterstitial(
+          'achievement_level_clear',
+          `Stage ${activeLevelId} Cleared!`,
+          'Level completion achievement unlocked'
+        );
+      }
+    } else if (screen === 'EVOLUTION') {
+      triggerAdInterstitial(
+        'achievement_evolution',
+        'Chicken Evolved!',
+        'Major growth milestone unlocked'
+      );
+    }
+  }, [screen, activeLevelId, triggerAdInterstitial]);
+
   // Robust keyboard controls listener using keysHeld Set
   useEffect(() => {
     const keysHeld = new Set<string>();
 
     const updateControlsFromKeys = () => {
-      if (!engineRef.current || screen !== 'PLAYING') return;
+      if (!engineRef.current || screen !== 'PLAYING' || activeAdRef.current) return;
       const left = keysHeld.has('keya') || keysHeld.has('arrowleft') || keysHeld.has('a');
       const right = keysHeld.has('keyd') || keysHeld.has('arrowright') || keysHeld.has('d');
       const jump = keysHeld.has('space') || keysHeld.has('keyw') || keysHeld.has('arrowup') || keysHeld.has('w') || keysHeld.has(' ');
@@ -1251,8 +1308,8 @@ export default function App() {
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Never intercept or preventDefault keys when Auth gate is open, or user is typing in a form field
-      if (!hasGameAccess || isFormField(e.target)) {
+      // Never intercept or preventDefault keys when Auth gate or ad modal is open, or user is typing in a form field
+      if (!hasGameAccess || activeAdRef.current || isFormField(e.target)) {
         return;
       }
 
@@ -1381,7 +1438,7 @@ export default function App() {
 
   // Touch controls input bridge
   const handleTouchInput = useCallback((controls: { left?: boolean; right?: boolean; jump?: boolean; attack?: boolean; block?: boolean; down?: boolean }) => {
-    if (engineRef.current && screen === 'PLAYING') {
+    if (engineRef.current && screen === 'PLAYING' && !activeAdRef.current) {
       engineRef.current.setInput(controls);
     }
   }, [screen]);
@@ -1922,6 +1979,12 @@ export default function App() {
           </button>
         </div>
       )}
+
+      {/* Interstitial Ad Popup (Mid-World Level Clear & Evolution) */}
+      <AdInterstitialModal
+        request={activeAdRequest}
+        onClose={handleCloseAdInterstitial}
+      />
 
       {/* Registration & Login Gate: Must be registered & email verified before playing */}
       {authLoading ? (
