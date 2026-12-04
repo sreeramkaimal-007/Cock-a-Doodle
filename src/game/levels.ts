@@ -953,7 +953,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 20,
     world: 5,
-    worldName: 'World 5: the Artic lands',
+    worldName: 'World 5: the Arctic lands',
     title: 'The Adult Awakening',
     subtitle: 'You are now an adult chicken! Face colossal bears and thunderclouds!',
     worldWidth: 3200,
@@ -991,7 +991,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 21,
     world: 5,
-    worldName: 'World 5: the Artic lands',
+    worldName: 'World 5: the Arctic lands',
     title: 'Bear Country',
     subtitle: 'Tread softly across narrow cliffs guarded by mountain bears.',
     worldWidth: 3200,
@@ -1030,7 +1030,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 22,
     world: 5,
-    worldName: 'World 5: the Artic lands',
+    worldName: 'World 5: the Arctic lands',
     title: 'Thunder Valley',
     subtitle: 'Lightning forks relentlessly across the dark canyon floor.',
     worldWidth: 3200,
@@ -1067,7 +1067,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 23,
     world: 5,
-    worldName: 'World 5: the Artic lands',
+    worldName: 'World 5: the Arctic lands',
     title: 'The Falling Rocks',
     subtitle: 'Avalanches of boulders cascade down the misty mountain peaks.',
     worldWidth: 3300,
@@ -1105,7 +1105,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 24,
     world: 5,
-    worldName: 'World 5: the Artic lands',
+    worldName: 'World 5: the Arctic lands',
     title: 'The Storm Bridge',
     subtitle: 'Traverse floating sky bridges while lightning strikes from above.',
     worldWidth: 3300,
@@ -1144,7 +1144,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 25,
     world: 5,
-    worldName: 'World 5: the Artic lands',
+    worldName: 'World 5: the Arctic lands',
     title: 'The Impossible Climb',
     subtitle: 'Towering cliff ledges and sheer vertical drops test your resolve.',
     worldWidth: 3400,
@@ -1189,7 +1189,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 26,
     world: 5,
-    worldName: 'World 5: the Artic lands',
+    worldName: 'World 5: the Arctic lands',
     title: 'The Bear Ambush',
     subtitle: 'Grizzly bears block the mountain pass. Slay or outsmart them!',
     worldWidth: 3400,
@@ -1227,7 +1227,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 27,
     world: 5,
-    worldName: 'World 5: the Artic lands',
+    worldName: 'World 5: the Arctic lands',
     title: 'The Thunderstorm Run',
     subtitle: 'Lightning, falling rocks, and collapsing platforms in a tempest!',
     worldWidth: 3500,
@@ -1267,7 +1267,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 28,
     world: 5,
-    worldName: 'World 5: the Artic lands',
+    worldName: 'World 5: the Arctic lands',
     title: 'The Super Impossible Challenge',
     subtitle: 'Extremely difficult! Bears, lightning, precision jumps, and narrow perches.',
     worldWidth: 3600,
@@ -1320,7 +1320,7 @@ export const LEVELS: LevelConfig[] = [
   {
     id: 29,
     world: 5,
-    worldName: 'World 5: the Artic lands',
+    worldName: 'World 5: the Arctic lands',
     title: 'The Last Test',
     subtitle: 'The darkest night before dawn. Break through to the Green Fields!',
     worldWidth: 3700,
@@ -1535,26 +1535,64 @@ export const LEVELS: LevelConfig[] = [
       { id: `d${spec.id}_g2`, x: 860, y: 460, width: 420, height: 80, type: 'stone' },
       { id: `d${spec.id}_g3`, x: 1360, y: 460, width: 520, height: 80, type: 'stone' },
       { id: `d${spec.id}_g4`, x: 1960, y: 460, width: w - 1960, height: 80, type: 'stone' },
-      // Sandstone elevated mesas & ruin ledges
+      // Sandstone elevated mesas & faster moving bridge platforms aligned between the floating small lands
       { id: `d${spec.id}_m1`, x: 580, y: 360, width: 150, height: 24, type: 'ruins', oneWay: true },
-      { id: `d${spec.id}_m2`, x: 760, y: 385, width: 110, height: 22, type: 'bridge', isMoving: idx >= 2, moveRangeY: idx >= 2 ? 32 : 0, moveSpeed: 1.5, oneWay: true },
+      { id: `d${spec.id}_m2`, x: 820, y: 342, startX: 820, startY: 342, width: 112, height: 22, type: 'bridge', isMoving: true, moveRangeX: 68, moveRangeY: idx >= 2 ? 16 : 0, moveSpeed: 2.35, oneWay: true },
       { id: `d${spec.id}_m3`, x: 1020, y: 335, width: 165, height: 24, type: 'ruins', oneWay: true },
       { id: `d${spec.id}_m4`, x: 1540, y: 350, width: 170, height: 24, type: 'ruins', oneWay: true },
-      { id: `d${spec.id}_m5`, x: 1850, y: 390, width: 120, height: 22, type: 'bridge', isMoving: idx >= 1, moveRangeX: idx >= 1 ? 35 : 0, moveSpeed: 1.4, oneWay: true },
+      { id: `d${spec.id}_m5`, x: 1875, y: 344, startX: 1875, startY: 344, width: 120, height: 22, type: 'bridge', isMoving: true, moveRangeX: 115, moveRangeY: 0, moveSpeed: 2.55, oneWay: true },
       { id: `d${spec.id}_m6`, x: 2160, y: 345, width: 165, height: 24, type: 'ruins', oneWay: true },
     ];
 
-    const coins: LevelConfig['coins'] = [];
-    for (let cx = 290; cx < w - 220; cx += 165) {
-      coins.push({
-        id: `c_d${spec.id}_${cx}`,
-        x: cx,
-        y: cx % 330 === 0 ? 310 : 418,
+    // Properly placed Desert Lands coins along flat ground stretches, jump arcs, floating small lands & moving platforms
+    const desertCoinSpots: Array<{ x: number; y: number }> = [
+      // Opening flat desert stretch (g1: 0..760)
+      { x: 255, y: 424 },
+      { x: 300, y: 424 },
+      { x: 345, y: 424 },
+      // Floating small land m1 (580..730, y=360)
+      { x: 615, y: 326 },
+      { x: 655, y: 326 },
+      { x: 695, y: 326 },
+      // Above moving bridge m2 (aligned between m1 & m3)
+      { x: 850, y: 304 },
+      { x: 895, y: 304 },
+      // Floating small land m3 (1020..1185, y=335)
+      { x: 1060, y: 300 },
+      { x: 1102, y: 300 },
+      { x: 1144, y: 300 },
+      // Jump arc across pit between g2 (1280) and g3 (1360)
+      { x: 1235, y: 424 },
+      { x: 1320, y: 388 },
+      { x: 1405, y: 424 },
+      // Floating small land m4 (1540..1710, y=350)
+      { x: 1580, y: 316 },
+      { x: 1625, y: 316 },
+      { x: 1670, y: 316 },
+      // Above moving bridge m5 (aligned between m4 & m6)
+      { x: 1915, y: 304 },
+      { x: 1960, y: 304 },
+      // Floating small land m6 (2160..2325, y=345)
+      { x: 2200, y: 310 },
+      { x: 2242, y: 310 },
+      { x: 2284, y: 310 },
+      // Final desert road sprint on g4
+      { x: 2395, y: 424 },
+      { x: 2440, y: 424 },
+      ...(w >= 2750 ? [{ x: 2560, y: 424 }, { x: 2605, y: 424 }] : []),
+      ...(w >= 2950 ? [{ x: 2740, y: 424 }, { x: 2785, y: 424 }] : []),
+    ];
+
+    const coins: LevelConfig['coins'] = desertCoinSpots
+      .filter(pt => pt.x < w - 180)
+      .map((pt, cIdx) => ({
+        id: `c_d${spec.id}_${cIdx}`,
+        x: pt.x,
+        y: pt.y,
         collected: false,
         radius: 10,
-        animOffset: (cx % 7) * 0.4,
-      });
-    }
+        animOffset: (cIdx % 7) * 0.4,
+      }));
 
     // Sand Cats & sun-bleached bones live along the warm golden background dune ridge!
     const bgDuneY = 418;
@@ -1638,50 +1676,50 @@ export const LEVELS: LevelConfig[] = [
       hurtTimer: 0,
     }));
 
-    // Prickly Desert Cactuses (Saguaro Giant, Prickly Pear, and Golden Barrel) standing on desert ground & mesas!
+    // Walk-through Desert Cactuses (Saguaro Giant, Prickly Pear, and Golden Barrel) placed on open flat desert ground stretches!
     const cactiLayouts: Array<Array<{ x: number; y: number; variant: 0 | 1 | 2; flower?: boolean }>> = [
-      // Stage 31: Gentle intro with 4 distinct desert cactuses
+      // Stage 31: Open flat desert sand cactuses
       [
-        { x: 465, y: 460, variant: 1, flower: true },
-        { x: 935, y: 460, variant: 0, flower: true },
-        { x: 1645, y: 460, variant: 2, flower: true },
-        { x: 2140, y: 460, variant: 0, flower: false },
+        { x: 455, y: 460, variant: 1, flower: true },
+        { x: 1010, y: 460, variant: 0, flower: true },
+        { x: 1610, y: 460, variant: 2, flower: true },
+        { x: 2120, y: 460, variant: 0, flower: false },
       ],
-      // Stage 32: 5 prickly cactuses across ground & ruin ledge
-      [
-        { x: 420, y: 460, variant: 0, flower: true },
-        { x: 675, y: 460, variant: 2, flower: true },
-        { x: 1185, y: 460, variant: 1, flower: true },
-        { x: 1615, y: 350, variant: 2, flower: true },
-        { x: 2295, y: 460, variant: 0, flower: true },
-      ],
-      // Stage 33: Canyon cactuses
-      [
-        { x: 390, y: 460, variant: 1, flower: true },
-        { x: 650, y: 460, variant: 0, flower: false },
-        { x: 1170, y: 460, variant: 2, flower: true },
-        { x: 1685, y: 460, variant: 0, flower: true },
-        { x: 2110, y: 460, variant: 1, flower: true },
-        { x: 2480, y: 460, variant: 2, flower: true },
-      ],
-      // Stage 34: Pharaoh's Ruin Ridge
+      // Stage 32: Open desert trail cactuses
       [
         { x: 430, y: 460, variant: 0, flower: true },
-        { x: 680, y: 460, variant: 1, flower: true },
-        { x: 1140, y: 460, variant: 0, flower: false },
-        { x: 1610, y: 350, variant: 2, flower: true },
-        { x: 1755, y: 460, variant: 1, flower: true },
-        { x: 2375, y: 460, variant: 0, flower: true },
+        { x: 635, y: 460, variant: 2, flower: true },
+        { x: 1070, y: 460, variant: 1, flower: true },
+        { x: 1580, y: 460, variant: 2, flower: true },
+        { x: 2260, y: 460, variant: 0, flower: true },
       ],
-      // Stage 35: Mirage Citadel Pass
+      // Stage 33: Open canyon floor cactuses
       [
-        { x: 385, y: 460, variant: 2, flower: true },
-        { x: 645, y: 460, variant: 0, flower: true },
-        { x: 1155, y: 460, variant: 1, flower: true },
-        { x: 1615, y: 350, variant: 2, flower: true },
-        { x: 1765, y: 460, variant: 0, flower: true },
-        { x: 2150, y: 460, variant: 1, flower: true },
-        { x: 2680, y: 460, variant: 0, flower: true },
+        { x: 410, y: 460, variant: 1, flower: true },
+        { x: 620, y: 460, variant: 0, flower: false },
+        { x: 1085, y: 460, variant: 2, flower: true },
+        { x: 1630, y: 460, variant: 0, flower: true },
+        { x: 2110, y: 460, variant: 1, flower: true },
+        { x: 2490, y: 460, variant: 2, flower: true },
+      ],
+      // Stage 34: Open Pharaoh's ridge ground cactuses
+      [
+        { x: 435, y: 460, variant: 0, flower: true },
+        { x: 645, y: 460, variant: 1, flower: true },
+        { x: 1065, y: 460, variant: 0, flower: false },
+        { x: 1550, y: 460, variant: 2, flower: true },
+        { x: 1735, y: 460, variant: 1, flower: true },
+        { x: 2345, y: 460, variant: 0, flower: true },
+      ],
+      // Stage 35: Open Mirage Pass ground cactuses
+      [
+        { x: 405, y: 460, variant: 2, flower: true },
+        { x: 625, y: 460, variant: 0, flower: true },
+        { x: 1095, y: 460, variant: 1, flower: true },
+        { x: 1535, y: 460, variant: 2, flower: true },
+        { x: 1730, y: 460, variant: 0, flower: true },
+        { x: 2140, y: 460, variant: 1, flower: true },
+        { x: 2610, y: 460, variant: 0, flower: true },
       ],
     ];
 
@@ -1910,21 +1948,6 @@ export const LEVELS: LevelConfig[] = [
       ? [{ id: `c${spec.id}_shore`, x: 0, y: 460, width: waterStartX, height: 80, type: 'grass' as const }]
       : [];
 
-    const coins: LevelConfig['coins'] = [];
-    // Shore coins (Level 36) + wide ocean lane coins all the way across the sea
-    const firstCoinX = isFirstCoastLevel ? 340 : 360;
-    for (let cx = firstCoinX; cx < seaEndX - 100; cx += 210) {
-      const seaLaneY = (isFirstCoastLevel && cx < waterStartX) ? 416 : waterLevelY + ((cx % 5) - 2) * 44;
-      coins.push({
-        id: `c_co${spec.id}_${cx}`,
-        x: cx,
-        y: seaLaneY,
-        collected: false,
-        radius: 10,
-        animOffset: (cx % 5) * 0.5,
-      });
-    }
-
     const choppableTrees = isFirstCoastLevel
       ? spec.treeXs.map((tx, tIdx) => ({
           id: `tree_${spec.id}_${tIdx}`,
@@ -1963,6 +1986,62 @@ export const LEVELS: LevelConfig[] = [
       };
     });
     const chestRock = seaRocks[chestRockIndex];
+
+    // Properly placed Sea Lands coins: neat shore guide coins (Lv 36) + rock-free 3-coin sailing ribbons across open sea lanes
+    const coins: LevelConfig['coins'] = [];
+    if (isFirstCoastLevel) {
+      [230, 278, 326, 374].forEach((sx, sIdx) => {
+        coins.push({
+          id: `c_co${spec.id}_shore_${sIdx}`,
+          x: sx,
+          y: 424,
+          collected: false,
+          radius: 10,
+          animOffset: sIdx * 0.45,
+        });
+      });
+    }
+
+    const candidateLanes = [-72, -24, 24, 72];
+    const seaRibbonStartX = isFirstCoastLevel ? waterStartX + 185 : 320;
+    let ribbonIdx = 0;
+    for (let rx = seaRibbonStartX; rx < seaEndX - 180; rx += 265) {
+      const ribbonCenterX = rx + 42;
+      const nearbyRocks = seaRocks.filter(r => Math.abs((r.x + r.width * 0.5) - ribbonCenterX) < 135);
+      // Order candidate lanes starting from a smooth alternating sailing pattern
+      const preferredOrder = [
+        candidateLanes[(ribbonIdx + idx) % candidateLanes.length],
+        ...candidateLanes.filter(l => l !== candidateLanes[(ribbonIdx + idx) % candidateLanes.length]),
+      ];
+      let chosenLane = preferredOrder[0];
+      let bestClearance = -1;
+      for (const lane of preferredOrder) {
+        const minClearance = nearbyRocks.length === 0
+          ? 999
+          : Math.min(...nearbyRocks.map(r => Math.abs(r.laneY - lane)));
+        if (minClearance >= 64) {
+          chosenLane = lane;
+          break;
+        }
+        if (minClearance > bestClearance) {
+          bestClearance = minClearance;
+          chosenLane = lane;
+        }
+      }
+
+      // Place a neat 3-coin sailing ribbon right at raft-rider height in the safe lane
+      for (let k = 0; k < 3; k++) {
+        coins.push({
+          id: `c_co${spec.id}_${ribbonIdx}_${k}`,
+          x: rx + k * 42,
+          y: waterLevelY + chosenLane - 12,
+          collected: false,
+          radius: 10,
+          animOffset: (ribbonIdx * 3 + k) * 0.35,
+        });
+      }
+      ribbonIdx++;
+    }
 
     const sharks = spec.sharkRanges.map((sr, sIdx) => ({
       id: `shark_${spec.id}_${sIdx}`,

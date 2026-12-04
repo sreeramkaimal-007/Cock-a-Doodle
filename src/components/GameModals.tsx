@@ -1938,7 +1938,7 @@ export const GameModals: React.FC<ModalProps> = ({
       { id: 2, name: 'World 2: The Adventure Starts', levels: [6, 7, 8, 9], badge: 'Baby Chick', biome: 'trail' },
       { id: 3, name: 'World 3: The Heat Up', levels: [10], badge: 'Juvenile', biome: 'juvenile' },
       { id: 4, name: 'World 4: the Jungle lands', levels: [11, 12, 13, 14, 15, 16, 17, 18, 19], badge: 'Teen & Gold Armor', biome: 'jungle' },
-      { id: 5, name: 'World 5: the Artic lands', levels: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29], badge: 'Adult & Bears', biome: 'storm' },
+      { id: 5, name: 'World 5: the Arctic lands', levels: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29], badge: 'Adult & Bears', biome: 'storm' },
       { id: 6, name: 'World 6: the Boss', levels: [30], badge: 'Cockatrice Boss', biome: 'fields' },
       { id: 7, name: 'World 7: the Desert lands', levels: [31, 32, 33, 34, 35], badge: 'Shieldless & Falcons', biome: 'desert' },
       { id: 8, name: 'World 8: Peckerin Coast', levels: [36, 37, 38, 39, 40], badge: 'Raft & Sharks', biome: 'coast' },
@@ -2704,7 +2704,7 @@ export const GameModals: React.FC<ModalProps> = ({
           </div>
 
           <h2 className="font-pixel-arcade text-sm sm:text-base text-amber-800 drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] mb-2 leading-relaxed">
-            recarnation in progress...
+            reincarnation processing...
           </h2>
           <p className="font-pixel text-[10px] text-sky-800/90 mb-5">
             DRIFTING THROUGH THE CLOUDS OF HEAVEN

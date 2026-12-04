@@ -366,6 +366,9 @@ export interface SeaRock {
   hasChest?: boolean;
   hasCrab?: boolean;
   crabVariant?: number;
+  crumbling?: boolean;
+  crumbleProgress?: number;
+  destroyed?: boolean;
 }
 
 export interface SeaShark {

@@ -10606,18 +10606,22 @@ export class GameRenderer {
     }
     const displayText = fullText.slice(0, boss.dialogueCharIndex);
 
-    // Measure wrapped lines first so 2-line and 3-line dialogues both fit cleanly without clipping the advance button!
-    const bubbleW = Math.min(470, w - 24);
-    const bubbleX = (w - bubbleW) / 2;
-    const bubbleY = isIntro ? 114 : 72;
+    // Position speech bubble cleanly on the LEFT side so it NEVER covers the Cockatrice's face!
+    const bossCenterX = boss.x + boss.width * 0.5 - camera.x;
+    const bossCenterY = boss.y + boss.height * 0.5 - camera.y;
+    const bossFaceLeftEdge = bossCenterX - (boss.facing === 'left' ? 112 : 46);
+    const bubbleX = 16;
+    const maxClearW = bossFaceLeftEdge > 280 ? Math.floor(bossFaceLeftEdge - bubbleX - 24) : Math.min(350, w - 32);
+    const bubbleW = Math.max(255, Math.min(360, maxClearW));
+    const bubbleY = isIntro ? 116 : 84;
 
     ctx.save();
 
-    ctx.font = isDefeatTalk ? '700 10.5px "Press Start 2P", monospace' : '700 9.5px "Silkscreen", monospace';
+    ctx.font = isDefeatTalk ? '700 9.5px "Press Start 2P", monospace' : '700 9px "Silkscreen", monospace';
     const isTyping = boss.dialogueCharIndex < fullText.length;
     const cursor = (isTyping && Math.floor(Date.now() / 250) % 2 === 0) ? "▮" : "";
-    const bossLines = this.wrapDialogueText(ctx, `"${displayText}${cursor}"`, bubbleW - 84, 3);
-    const bubbleH = bossLines.length >= 3 ? 90 : 78;
+    const bossLines = this.wrapDialogueText(ctx, `"${displayText}${cursor}"`, bubbleW - 92, 3);
+    const bubbleH = Math.max(84, 42 + bossLines.length * 13 + 22);
 
     // 1. Drop shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
@@ -10660,28 +10664,29 @@ export class GameRenderer {
       ctx.fillRect(cx + 3, cy + 3, 2, 2);
     });
 
-    // 4. Downward speech tail pointing toward Cockatrice
-    const bossScreenX = boss.x + boss.width / 2 - camera.x;
-    const tailBaseX = Math.max(bubbleX + 60, Math.min(bubbleX + bubbleW - 60, bossScreenX));
+    // 4. Rightward speech tail pointing cleanly from the left-side bubble toward the Cockatrice's face
+    const tailBaseY = Math.max(bubbleY + 22, Math.min(bubbleY + bubbleH - 22, bossCenterY - 40));
+    const tailTipX = bubbleX + bubbleW + 15;
+    const tailTipY = Math.max(bubbleY + 14, Math.min(bubbleY + bubbleH - 14, bossCenterY - 38));
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.moveTo(tailBaseX - 10, bubbleY + bubbleH - 2);
-    ctx.lineTo(tailBaseX + 6, bubbleY + bubbleH - 2);
-    ctx.lineTo(tailBaseX - 3, bubbleY + bubbleH + 13);
+    ctx.moveTo(bubbleX + bubbleW - 2, tailBaseY - 9);
+    ctx.lineTo(tailTipX, tailTipY);
+    ctx.lineTo(bubbleX + bubbleW - 2, tailBaseY + 9);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(tailBaseX - 10, bubbleY + bubbleH - 2);
-    ctx.lineTo(tailBaseX - 3, bubbleY + bubbleH + 13);
-    ctx.lineTo(tailBaseX + 6, bubbleY + bubbleH - 2);
+    ctx.moveTo(bubbleX + bubbleW - 2, tailBaseY - 9);
+    ctx.lineTo(tailTipX, tailTipY);
+    ctx.lineTo(bubbleX + bubbleW - 2, tailBaseY + 9);
     ctx.stroke();
 
-    // 5. Deluxe Framed Boss Avatar Portrait Box on the Left
-    const portraitX = bubbleX + 11;
-    const portraitY = bubbleY + Math.round((bubbleH - 50) / 2);
-    const portraitSize = 50;
+    // 5. Deluxe Framed Boss Avatar Portrait Box on the Left (faithful match to the redesigned Ancient Cockatrice!)
+    const portraitSize = 54;
+    const portraitX = bubbleX + 10;
+    const portraitY = bubbleY + Math.round((bubbleH - portraitSize) / 2);
 
     ctx.fillStyle = '#000000';
     ctx.fillRect(portraitX - 2, portraitY - 2, portraitSize + 4, portraitSize + 4);
@@ -10692,96 +10697,261 @@ export class GameRenderer {
     ctx.strokeRect(portraitX, portraitY, portraitSize, portraitSize);
 
     // Inner portrait background
-    const portGrad = ctx.createRadialGradient(portraitX + portraitSize/2, portraitY + portraitSize/2, 3, portraitX + portraitSize/2, portraitY + portraitSize/2, portraitSize);
+    const portGrad = ctx.createRadialGradient(
+      portraitX + portraitSize / 2,
+      portraitY + portraitSize / 2,
+      3,
+      portraitX + portraitSize / 2,
+      portraitY + portraitSize / 2,
+      portraitSize * 0.72
+    );
     portGrad.addColorStop(0, '#7f1d1d');
-    portGrad.addColorStop(0.7, '#1e1b4b');
+    portGrad.addColorStop(0.65, '#1e1b4b');
     portGrad.addColorStop(1, '#020617');
     ctx.fillStyle = portGrad;
     ctx.fillRect(portraitX + 2, portraitY + 2, portraitSize - 4, portraitSize - 4);
 
-    // Cockatrice head mini-portrait with sharp horned crest (scaled cleanly to fit 50px box)
-    const pCenter = portraitX + portraitSize / 2;
-    const pMiddle = portraitY + portraitSize / 2 + 1;
-
+    // Clipped redesigned Ancient Cockatrice head portrait (matching renderCockatrice details!)
     ctx.save();
-    ctx.translate(pCenter, pMiddle);
-    ctx.scale(0.8, 0.8);
-    ctx.translate(-pCenter, -pMiddle);
+    ctx.beginPath();
+    ctx.rect(portraitX + 2, portraitY + 2, portraitSize - 4, portraitSize - 4);
+    ctx.clip();
 
-    // Emerald dragon cheek & neck
+    // Translate so Cockatrice head local origin (0, 0) sits right in the portrait center, facing right toward the text
+    const headOriginX = portraitX + portraitSize * 0.44;
+    const headOriginY = portraitY + portraitSize * 0.60;
+    ctx.translate(headOriginX, headOriginY);
+    ctx.scale(0.62, 0.62);
+
+    // Arched emerald neck + glowing furnace throat scutes + royal hackle collar
     ctx.fillStyle = '#047857';
     ctx.beginPath();
-    ctx.arc(pCenter - 4, pMiddle + 6, 17, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Horned dragon crest
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.moveTo(pCenter - 16, pMiddle - 8);
-    ctx.lineTo(pCenter - 12, pMiddle - 24);
-    ctx.lineTo(pCenter - 5, pMiddle - 14);
-    ctx.lineTo(pCenter + 2, pMiddle - 26);
-    ctx.lineTo(pCenter + 9, pMiddle - 14);
-    ctx.lineTo(pCenter + 16, pMiddle - 22);
-    ctx.lineTo(pCenter + 13, pMiddle - 6);
+    ctx.moveTo(-24, 34);
+    ctx.quadraticCurveTo(-15, 16, -6, 2);
+    ctx.lineTo(10, 8);
+    ctx.quadraticCurveTo(2, 22, -4, 36);
     ctx.closePath();
     ctx.fill();
 
-    // Golden horn spines
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(pCenter - 13, pMiddle - 24, 2, 4);
-    ctx.fillRect(pCenter + 1, pMiddle - 26, 2, 5);
-    ctx.fillRect(pCenter + 15, pMiddle - 22, 2, 4);
-
-    // Beak
-    ctx.fillStyle = '#ea580c';
+    ctx.fillStyle = '#b91c1c';
     ctx.beginPath();
-    ctx.moveTo(pCenter + 6, pMiddle + 1);
-    ctx.lineTo(pCenter + 25, pMiddle + 10);
-    ctx.lineTo(pCenter + 6, pMiddle + 18);
+    ctx.ellipse(-6, 22, 6, 12, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.ellipse(-5, 22, 3, 8, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let hIdx = 0; hIdx < 4; hIdx++) {
+      ctx.fillStyle = hIdx % 2 === 0 ? '#065f46' : '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(-18 + hIdx * 5.2, 17 + hIdx * 2.1);
+      ctx.lineTo(-22 + hIdx * 5.2, 30 + hIdx * 2.1);
+      ctx.lineTo(-11 + hIdx * 5.2, 25 + hIdx * 2.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(-18 + hIdx * 5.2, 26 + hIdx * 2.1, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Swept-back twin obsidian-and-gold dragon horns behind skull
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(-8, -8);
+    ctx.quadraticCurveTo(-24, -18, -30, -26);
+    ctx.quadraticCurveTo(-18, -11, -6, -1);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(pCenter + 8, pMiddle + 2, 8, 2);
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.moveTo(-12, -10);
+    ctx.quadraticCurveTo(-22, -17, -27, -23);
+    ctx.lineTo(-15, -10);
+    ctx.closePath();
+    ctx.fill();
 
-    // Dragon Eye: Wide shocked eye when defeated, glowing ruby slit eye otherwise
-    if (isDefeatTalk) {
-      ctx.fillStyle = '#0f172a';
+    // Sculpted Emerald Dragon-Rooster Skull
+    const headGrad = ctx.createRadialGradient(-3, -5, 3, 0, 0, 22);
+    headGrad.addColorStop(0, '#10b981');
+    headGrad.addColorStop(0.6, '#047857');
+    headGrad.addColorStop(1, '#022c22');
+    ctx.fillStyle = headGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 20, 15.5, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cheek scale armor highlight
+    ctx.fillStyle = '#34d399';
+    ctx.beginPath();
+    ctx.ellipse(-5, 4, 8, 4.5, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Blazing 5-Spire Royal Crimson Flame Crown Comb
+    for (let cIdx = 0; cIdx < 5; cIdx++) {
+      const combH = isDefeatTalk ? 22 : (cIdx === 2 ? 36 : (cIdx === 1 || cIdx === 3 ? 30 : 24));
+      const baseX = -14 + cIdx * 7;
+      ctx.fillStyle = '#b91c1c';
       ctx.beginPath();
-      ctx.arc(pCenter + 2, pMiddle + 3, 7.2, 0, Math.PI * 2);
+      ctx.moveTo(baseX, -10);
+      ctx.quadraticCurveTo(baseX + 2, -combH * 0.72, baseX + 4, -combH);
+      ctx.quadraticCurveTo(baseX + 7, -combH * 0.6, baseX + 8.5, -10);
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#f97316';
       ctx.beginPath();
-      ctx.arc(pCenter + 2, pMiddle + 3, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(pCenter + 3, pMiddle + 3, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(pCenter + 3, pMiddle + 3, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(pCenter + 2, pMiddle + 3, 5.5, 0, Math.PI * 2);
+      ctx.moveTo(baseX + 2, -combH * 0.62);
+      ctx.lineTo(baseX + 4, -combH);
+      ctx.lineTo(baseX + 6.2, -combH * 0.62);
+      ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#fef08a';
-      ctx.fillRect(pCenter + 1.5, pMiddle, 1.8, 6.5);
+      ctx.beginPath();
+      ctx.arc(baseX + 4, -combH + 3.2, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.roundRect(-14, -15, 29, 6, 3);
+    ctx.fill();
+
+    // Glossy Hanging Crimson Wattles
+    ctx.fillStyle = '#b91c1c';
+    ctx.beginPath();
+    ctx.ellipse(5, 15, 6.2, 11.5, 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.ellipse(4, 14, 3.8, 8.0, 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fca5a5';
+    ctx.beginPath();
+    ctx.ellipse(2.5, 11, 1.5, 4.2, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Upper Razor Hooked Golden Dragon-Raptor Beak
+    const beakGrad = ctx.createLinearGradient(10, -8, 36, 6);
+    beakGrad.addColorStop(0, '#fbbf24');
+    beakGrad.addColorStop(0.65, '#f59e0b');
+    beakGrad.addColorStop(1, '#b45309');
+    ctx.fillStyle = beakGrad;
+    ctx.beginPath();
+    ctx.moveTo(10, -8);
+    ctx.quadraticCurveTo(36, -4, 37, 6);
+    ctx.quadraticCurveTo(30, 3, 24, 4.5);
+    ctx.lineTo(10, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.ellipse(22, -4, 8, 1.8, 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath();
+    ctx.ellipse(16, -2, 2.2, 1.1, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lower Beak / Jaw (animates open as the Cockatrice speaks!)
+    const talkJaw = isDefeatTalk
+      ? 11
+      : isTyping
+        ? (0.28 + Math.abs(Math.sin(Date.now() * 0.018)) * 0.42) * 14
+        : (boss.jawOpen || 0) * 14;
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.moveTo(10, 5);
+    ctx.lineTo(31, 6 + talkJaw);
+    ctx.quadraticCurveTo(20, 12 + talkJaw, 10, 10 + talkJaw);
+    ctx.closePath();
+    ctx.fill();
+
+    if (talkJaw > 3) {
+      const mawGlow = ctx.createRadialGradient(18, 5 + talkJaw * 0.4, 1, 18, 5 + talkJaw * 0.4, 13);
+      mawGlow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+      mawGlow.addColorStop(0.55, 'rgba(249, 115, 22, 0.72)');
+      mawGlow.addColorStop(1, 'rgba(185, 28, 28, 0)');
+      ctx.fillStyle = mawGlow;
+      ctx.beginPath();
+      ctx.ellipse(18, 5 + talkJaw * 0.45, 10.5, 4 + talkJaw * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(pCenter + 3, pMiddle + 1, 1.5, 1.5);
+      for (let t = 0; t < 3; t++) {
+        ctx.beginPath();
+        ctx.moveTo(13 + t * 5.5, 4);
+        ctx.lineTo(15.5 + t * 5.5, 9.5);
+        ctx.lineTo(18 + t * 5.5, 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Dragon Eye: Wide shocked eye when defeated, glowing fiery ruby slit eye with armored brow otherwise
+    if (isDefeatTalk) {
+      const pupilShake = Math.sin(Date.now() * 0.042) * 0.7;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(6, -3, 9.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(6, -3, 7.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(7 + pupilShake, -3, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(7 + pupilShake, -3, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(4, -6, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const eyeR = 6.5;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(6, -3, eyeR, 0, Math.PI * 2);
+      ctx.fill();
+      const irisGrad = ctx.createRadialGradient(6, -3, 1, 6, -3, eyeR - 1);
+      irisGrad.addColorStop(0, '#fef08a');
+      irisGrad.addColorStop(0.5, '#f97316');
+      irisGrad.addColorStop(1, '#dc2626');
+      ctx.fillStyle = irisGrad;
+      ctx.beginPath();
+      ctx.arc(6, -3, eyeR - 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(6.4, -3, 1.4, eyeR - 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(4.3, -5.2, 1.5, 0, Math.PI * 2);
+      ctx.arc(8.1, -1.5, 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      // Sculpted dark emerald armored brow ridge
+      ctx.strokeStyle = '#022c22';
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-2, -10);
+      ctx.lineTo(12.5, -7);
+      ctx.stroke();
     }
 
     ctx.restore();
 
     // 6. Nameplate Plaque: "The Cockatrice" when still alive, "Defeated Cockatrice" when fallen
-    const textStartX = bubbleX + 70;
+    const textStartX = bubbleX + 74;
     const nameplateTitle = isDefeatTalk ? "Defeated Cockatrice" : "The Cockatrice";
 
-    ctx.font = '700 8.5px "Silkscreen", monospace';
+    ctx.font = '700 8px "Silkscreen", monospace';
     const titleWidth = ctx.measureText(nameplateTitle).width;
-    const plaqueW = Math.max(130, titleWidth + 14);
+    const plaqueW = Math.min(bubbleW - 88, Math.max(124, titleWidth + 14));
     const plaqueH = 15;
     const plaqueY = bubbleY + 9;
 
@@ -10797,19 +10967,19 @@ export class GameRenderer {
 
     // 7. Spoken Dialogue Text with High Contrast & Rich Pixel Font (wrapped cleanly inside bubble)
     ctx.fillStyle = isDefeatTalk ? '#ef4444' : '#fef08a';
-    ctx.font = isDefeatTalk ? '700 10.5px "Press Start 2P", monospace' : '700 9.5px "Silkscreen", monospace';
+    ctx.font = isDefeatTalk ? '700 9.5px "Press Start 2P", monospace' : '700 9px "Silkscreen", monospace';
     ctx.shadowColor = isDefeatTalk ? '#7f1d1d' : '#000000';
     ctx.shadowBlur = isDefeatTalk ? 6 : 3;
     bossLines.forEach((line, idx) => {
-      ctx.fillText(line, textStartX + 2, bubbleY + 36 + idx * 12);
+      ctx.fillText(line, textStartX + 2, bubbleY + 37 + idx * 13);
     });
     ctx.shadowBlur = 0;
 
     // 8. Action Advance Prompt Badge (Pixelated Gold Button at Bottom Right)
-    const promptW = 145;
-    const promptH = 17;
-    const promptX = bubbleX + bubbleW - promptW - 10;
-    const promptY = bubbleY + bubbleH - promptH - 8;
+    const promptW = 128;
+    const promptH = 16;
+    const promptX = bubbleX + bubbleW - promptW - 9;
+    const promptY = bubbleY + bubbleH - promptH - 7;
 
     ctx.fillStyle = '#000000';
     ctx.fillRect(promptX, promptY, promptW, promptH);
@@ -10817,9 +10987,9 @@ export class GameRenderer {
     ctx.fillRect(promptX + 1, promptY + 1, promptW - 2, promptH - 2);
 
     ctx.fillStyle = '#0f172a';
-    ctx.font = '700 7.5px "Silkscreen", monospace';
+    ctx.font = '700 7px "Silkscreen", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText("SPACE / TAP ▶", promptX + promptW / 2, promptY + 12);
+    ctx.fillText("SPACE / TAP ▶", promptX + promptW / 2, promptY + 11);
 
     ctx.restore();
   }
@@ -16449,11 +16619,68 @@ export class GameRenderer {
   public renderSeaRocks(rocks: SeaRock[], _waterLevelY: number, camera: Camera, time: number) {
     const ctx = this.ctx;
     rocks.forEach(rock => {
+      if (rock.destroyed) return;
       const sx = Math.round(rock.x - camera.x);
       const sy = Math.round(rock.y - camera.y);
       if (sx + rock.width < -60 || sx > this.canvas.width + 60) return;
 
       ctx.save();
+
+      // Animated crumbling rubble & splashing surf when struck by the raft
+      if (rock.crumbling) {
+        const p = Math.max(0, Math.min(1, rock.crumbleProgress ?? 0));
+        const alpha = Math.max(0, 1 - p * 1.05);
+        ctx.globalAlpha = alpha;
+
+        // Expanding white ocean splash ring where the rock collapses
+        const ringExpand = p * 22;
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.9)';
+        ctx.lineWidth = Math.max(1, 3.2 * (1 - p));
+        ctx.beginPath();
+        ctx.ellipse(
+          sx + rock.width * 0.5,
+          sy + rock.height - 2,
+          rock.width * 0.55 + ringExpand,
+          6 + p * 6,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.stroke();
+
+        // Five tumbling fractured slate stone chunks breaking apart and sinking into the waves
+        const chunks = [
+          { ox: 0.18, oy: 0.45, vx: -28, vy: -18, rot: -2.4, w: rock.width * 0.34, h: rock.height * 0.46, col: '#1e293b' },
+          { ox: 0.50, oy: 0.22, vx: -6, vy: -30, rot: 1.9, w: rock.width * 0.32, h: rock.height * 0.44, col: '#475569' },
+          { ox: 0.78, oy: 0.42, vx: 28, vy: -20, rot: 2.6, w: rock.width * 0.34, h: rock.height * 0.46, col: '#334155' },
+          { ox: 0.36, oy: 0.72, vx: -16, vy: -8, rot: -1.6, w: rock.width * 0.28, h: rock.height * 0.34, col: '#64748b' },
+          { ox: 0.66, oy: 0.74, vx: 18, vy: -10, rot: 1.8, w: rock.width * 0.26, h: rock.height * 0.34, col: '#1e293b' },
+        ];
+        const gravityDrop = p * p * 36;
+        chunks.forEach(ch => {
+          const cx = sx + rock.width * ch.ox + ch.vx * p;
+          const cy = sy + rock.height * ch.oy + ch.vy * p + gravityDrop;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(ch.rot * p);
+          ctx.strokeStyle = '#09090b';
+          ctx.lineWidth = 2.2;
+          ctx.fillStyle = ch.col;
+          ctx.beginPath();
+          ctx.moveTo(-ch.w * 0.5, ch.h * 0.45);
+          ctx.lineTo(-ch.w * 0.22, -ch.h * 0.5);
+          ctx.lineTo(ch.w * 0.42, -ch.h * 0.25);
+          ctx.lineTo(ch.w * 0.5, ch.h * 0.48);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        ctx.restore();
+        return;
+      }
+
       // Jagged dark coastal reef silhouette with crisp black cartoon outline
       ctx.strokeStyle = '#09090b';
       ctx.lineWidth = 4;
@@ -16938,13 +17165,12 @@ export class GameRenderer {
     if (isPerched) {
       // ── LIVELY STANDING-ON-RAFT ANIMATION ──
       // Subtle rhythmic standing breath, balance sway, periodic foot-shift step,
-      // folded wing ruffle, curious head bob/tilt, eye blink & occasional cheerful squawk!
+      // calm tucked wings (no flapping on the raft!), curious head bob/tilt, eye blink & cheerful squawk!
       const breath = Math.sin(animTime * 3.2) * 0.9;
       const sway = Math.sin(animTime * 1.8) * 0.045;
       const stepPhase = (animTime * 1.45) % (Math.PI * 2);
       const leftLift = stepPhase < 0.75 ? Math.sin((stepPhase / 0.75) * Math.PI) * 2.4 : 0;
       const rightLift = stepPhase > 3.14 && stepPhase < 3.89 ? Math.sin(((stepPhase - 3.14) / 0.75) * Math.PI) * 2.4 : 0;
-      const ruffleWave = (animTime % 3.6) < 0.55 ? Math.sin(((animTime % 3.6) / 0.55) * Math.PI * 3) * 0.16 : 0;
       const headBob = Math.sin(animTime * 3.2 - 0.5) * 1.15;
       const headTilt = Math.sin(animTime * 1.6) * 0.12;
       const isBlinking = (animTime % 3.4) < 0.14;
@@ -17036,10 +17262,10 @@ export class GameRenderer {
       ctx.arc(6.5, -1.8, 4.0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 4. Layered Folded Slate Mantle Wing (with periodic animated wing-ruffle!)
+      // 4. Layered Folded Slate Mantle Wing (calmly tucked at rest — no flapping on the raft!)
       ctx.save();
       ctx.translate(-1.5, -3.4);
-      ctx.rotate(-0.08 + ruffleWave);
+      ctx.rotate(-0.06);
 
       // Folded jet-black primary wingtips extending past white tail
       ctx.fillStyle = pal.primary;

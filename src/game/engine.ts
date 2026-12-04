@@ -2379,33 +2379,25 @@ export class GameEngine {
           this.player.y + this.player.height > cTop &&
           this.player.y < cBottom
         ) {
-          if (this.player.invulnerableTimer <= 0 && (!c.hitCooldown || c.hitCooldown <= 0)) {
-            c.hitCooldown = 0.75;
-            const playerCenterX = this.player.x + this.player.width / 2;
+          // Walk-through desert cactuses: brush past safely with a gentle petal & sand rustle
+          if (!c.hitCooldown || c.hitCooldown <= 0) {
+            c.hitCooldown = 0.85;
             const cactusCenterX = c.x + c.width / 2;
-            const knockDir = playerCenterX < cactusCenterX ? -1 : 1;
-
-            audio.playCactusPrick();
-            this.takeDamage(1, knockDir);
-            // Extra crisp hop away from the prickly spines
-            this.player.vy = -255;
             this.reportEncounter('desert_cactus');
-            this.addFloatingText('🌵 OUCH! PRICKED!', cactusCenterX, cTop - 10, '#bef264');
 
-            // Burst ivory cactus spines & green sap droplets
-            for (let i = 0; i < 10; i++) {
-              const angle = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
-              const speed = 75 + Math.random() * 115;
+            for (let i = 0; i < 6; i++) {
+              const angle = -Math.PI * 0.2 - Math.random() * Math.PI * 0.6;
+              const speed = 35 + Math.random() * 55;
               this.particles.push({
                 x: cactusCenterX + (Math.random() - 0.5) * (c.width * 0.6),
                 y: cTop + Math.random() * (c.height * 0.65),
                 vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed - 30,
-                size: i % 2 === 0 ? 2.5 : 3.2,
-                color: i % 3 === 0 ? '#fef9c3' : i % 3 === 1 ? '#4ade80' : '#f43f5e',
-                life: 0.42 + Math.random() * 0.18,
-                maxLife: 0.6,
-                gravity: 240,
+                vy: Math.sin(angle) * speed - 12,
+                size: 2.2 + Math.random() * 1.2,
+                color: i % 3 === 0 ? '#fde68a' : i % 3 === 1 ? '#4ade80' : '#fb7185',
+                life: 0.35 + Math.random() * 0.16,
+                maxLife: 0.52,
+                gravity: 120,
               });
             }
           }
@@ -3035,90 +3027,145 @@ export class GameEngine {
           });
         }
 
-        // Check Sea Rock collisions (slowly break the raft!)
+        // Check Sea Rock collisions (rocks crumble away on impact & damage the raft!)
         if (this.level.seaRocks) {
           for (const rock of this.level.seaRocks) {
+            if (rock.destroyed) continue;
             if (rock.hitCooldown > 0) rock.hitCooldown = Math.max(0, rock.hitCooldown - dt);
             rock.foamPhase += dt * 3;
             const rockY = waterLevelY + rock.laneY;
+
+            // Advance active crumble animation until rock vanishes cleanly into the sea
+            if (rock.crumbling) {
+              rock.crumbleProgress = Math.min(1, (rock.crumbleProgress ?? 0) + dt * 1.9);
+              if (Math.random() < 0.45) {
+                this.particles.push({
+                  x: rock.x + Math.random() * rock.width,
+                  y: rockY + Math.random() * rock.height * 0.8,
+                  vx: (Math.random() - 0.5) * 90,
+                  vy: -25 - Math.random() * 55,
+                  size: 2.5 + Math.random() * 3,
+                  color: Math.random() > 0.35 ? '#475569' : '#e0f2fe',
+                  life: 0.38,
+                  maxLife: 0.38,
+                  gravity: 260,
+                });
+              }
+              if (rock.crumbleProgress >= 1) {
+                rock.destroyed = true;
+                rock.crumbling = false;
+              }
+              continue;
+            }
+
             // Accurate hitbox aligned with rendered rock bounds (rock.x is left edge, rock.y is top edge)
             const overlapX = raft.x + raft.width - 12 > rock.x + 4 && raft.x + 12 < rock.x + rock.width - 4;
             const overlapY = Math.abs((raft.y + raft.height * 0.5) - (rockY + rock.height * 0.55)) < 24;
 
-            if (overlapX && overlapY && raft.invulnTimer <= 0 && rock.hitCooldown <= 0) {
-              if (this.armorType === 'coral' && Math.random() < 0.5) {
-                raft.invulnTimer = 0.9;
-                rock.hitCooldown = 1.2;
-                audio.playShieldBlock();
-                this.addFloatingText('🪸 CORAL ARMOR GUARDED RAFT!', raft.x + 40, raft.y - 34, '#2dd4bf');
-                for (let i = 0; i < 10; i++) {
-                  this.particles.push({
-                    x: raft.x + raft.width * 0.7,
-                    y: raft.y + 8,
-                    vx: (Math.random() - 0.5) * 140,
-                    vy: -50 - Math.random() * 80,
-                    size: 3.5,
-                    color: i % 2 === 0 ? '#fb7185' : '#2dd4bf',
-                    life: 0.45,
-                    maxLife: 0.45,
-                    gravity: 120,
-                  });
-                }
-                continue;
-              }
-              raft.health = Math.max(0, raft.health - 1);
-              raft.invulnTimer = 1.25;
+            if (overlapX && overlapY) {
+              // Immediately shatter & crumble the rock away on raft contact
+              rock.crumbling = true;
+              rock.crumbleProgress = 0;
+              rock.hasCrab = false;
               rock.hitCooldown = 1.4;
               audio.playRockCrunch();
-              this.triggerScreenShake(7.5, 0.28);
+              this.triggerScreenShake(7.0, 0.25);
 
-              // Wood splinter burst
-              for (let i = 0; i < 14; i++) {
+              // If the crumbling rock held a treasure chest, auto-claim it so loot isn't lost
+              if (rock.hasChest && this.level.chests) {
+                const rockChest = this.level.chests.find(
+                  ch => ch.isRockChest && !ch.opened && Math.abs(ch.x - rock.x) < 60
+                );
+                if (rockChest) {
+                  this.openChest(rockChest);
+                }
+              }
+
+              // Shattering stone rubble & ocean spray burst
+              const rockCenterX = rock.x + rock.width * 0.5;
+              const rockCenterY = rockY + rock.height * 0.45;
+              for (let i = 0; i < 18; i++) {
+                const isFoam = i >= 12;
                 this.particles.push({
-                  x: raft.x + raft.width * 0.7,
-                  y: raft.y + 8,
-                  vx: (Math.random() - 0.5) * 170,
-                  vy: -60 - Math.random() * 100,
-                  size: 3.5,
-                  color: i % 2 === 0 ? '#92400e' : '#fcd34d',
-                  life: 0.55,
-                  maxLife: 0.55,
-                  gravity: 290,
+                  x: rockCenterX + (Math.random() - 0.5) * rock.width * 0.7,
+                  y: rockCenterY + (Math.random() - 0.5) * rock.height * 0.6,
+                  vx: (Math.random() - 0.5) * (isFoam ? 150 : 190),
+                  vy: -70 - Math.random() * (isFoam ? 85 : 130),
+                  size: isFoam ? 3 + Math.random() * 2.5 : 3.5 + Math.random() * 4,
+                  color: isFoam ? '#e0f2fe' : (i % 3 === 0 ? '#1e293b' : i % 3 === 1 ? '#475569' : '#94a3b8'),
+                  life: 0.48 + Math.random() * 0.22,
+                  maxLife: 0.7,
+                  gravity: isFoam ? 180 : 340,
                 });
               }
 
-              if (raft.health <= 0) {
-                // Raft broke apart! Lose 1 heart and recover cleanly (shore launch on Level 36, open sea repair on Levels 37-40)
-                this.addFloatingText('💥 YOUR RAFT BROKE APART!', raft.x + 40, raft.y - 36, '#f87171');
-                this.takeDamage(1, 0);
-                if (this.player.health > 0) {
-                  if (this.level.id === 36) {
-                    raft.x = waterStartX - 110;
-                    raft.y = 438;
-                    raft.laneOffsetY = 0;
-                    raft.vx = 0;
-                    raft.vy = 0;
-                    raft.health = raft.maxHealth;
-                    raft.state = 'built_on_shore';
-                    p.onRaft = false;
-                    p.x = raft.x - p.width - 14;
-                    p.y = 460 - p.height;
-                  } else {
-                    raft.x = Math.max(90, raft.x - 160);
-                    raft.laneOffsetY = 0;
-                    raft.y = waterLevelY;
-                    raft.vx = 60;
-                    raft.vy = 0;
-                    raft.health = raft.maxHealth;
-                    raft.invulnTimer = 2.0;
-                    raft.state = 'sailing';
-                    p.onRaft = true;
-                    p.x = raft.x + raft.width * 0.36;
-                    p.y = raft.y - p.height + 6;
+              if (raft.invulnTimer <= 0) {
+                if (this.armorType === 'coral' && Math.random() < 0.5) {
+                  raft.invulnTimer = 0.9;
+                  audio.playShieldBlock();
+                  for (let i = 0; i < 10; i++) {
+                    this.particles.push({
+                      x: raft.x + raft.width * 0.7,
+                      y: raft.y + 8,
+                      vx: (Math.random() - 0.5) * 140,
+                      vy: -50 - Math.random() * 80,
+                      size: 3.5,
+                      color: i % 2 === 0 ? '#fb7185' : '#2dd4bf',
+                      life: 0.45,
+                      maxLife: 0.45,
+                      gravity: 120,
+                    });
+                  }
+                  continue;
+                }
+                raft.health = Math.max(0, raft.health - 1);
+                raft.invulnTimer = 1.25;
+
+                // Wood splinter burst
+                for (let i = 0; i < 12; i++) {
+                  this.particles.push({
+                    x: raft.x + raft.width * 0.7,
+                    y: raft.y + 8,
+                    vx: (Math.random() - 0.5) * 165,
+                    vy: -55 - Math.random() * 95,
+                    size: 3.2,
+                    color: i % 2 === 0 ? '#92400e' : '#fcd34d',
+                    life: 0.52,
+                    maxLife: 0.52,
+                    gravity: 280,
+                  });
+                }
+
+                if (raft.health <= 0) {
+                  // Raft broke apart! Lose 1 heart and recover cleanly (shore launch on Level 36, open sea repair on Levels 37-40)
+                  this.takeDamage(1, 0);
+                  if (this.player.health > 0) {
+                    if (this.level.id === 36) {
+                      raft.x = waterStartX - 110;
+                      raft.y = 438;
+                      raft.laneOffsetY = 0;
+                      raft.vx = 0;
+                      raft.vy = 0;
+                      raft.health = raft.maxHealth;
+                      raft.state = 'built_on_shore';
+                      p.onRaft = false;
+                      p.x = raft.x - p.width - 14;
+                      p.y = 460 - p.height;
+                    } else {
+                      raft.x = Math.max(90, raft.x - 160);
+                      raft.laneOffsetY = 0;
+                      raft.y = waterLevelY;
+                      raft.vx = 60;
+                      raft.vy = 0;
+                      raft.health = raft.maxHealth;
+                      raft.invulnTimer = 2.0;
+                      raft.state = 'sailing';
+                      p.onRaft = true;
+                      p.x = raft.x + raft.width * 0.36;
+                      p.y = raft.y - p.height + 6;
+                    }
                   }
                 }
-              } else {
-                this.addFloatingText(`🪵 CRACK! RAFT HP ${raft.health}/${raft.maxHealth}`, raft.x + 40, raft.y - 34, '#fb923c');
               }
             }
           }
@@ -3365,7 +3412,7 @@ export class GameEngine {
             gull.facing = perchX >= gull.x ? 'right' : 'left';
             gull.x += (perchX - gull.x) * Math.min(1, dt * 4.5);
             gull.y += (perchY - gull.y) * Math.min(1, dt * 4.5);
-            if (Math.hypot(perchX - gull.x, perchY - gull.y) < 10) {
+            if (Math.hypot(perchX - gull.x, perchY - gull.y) < 16) {
               gull.state = 'resting_on_raft';
               gull.stateTimer = 5.4 + Math.random() * 2.8;
               gull.facing = 'right';
