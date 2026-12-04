@@ -25,6 +25,7 @@ import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { BestiaryView } from './BestiaryView';
 import { PixelEmoteIcon } from './PixelEmoteIcons';
 import { DailyQuestPanel } from './DailyQuestPanel';
+import { MenuFullBackground, useIsDesktopPC } from './MenuSideArt';
 
 interface ModalProps {
   currentScreen: GameScreen;
@@ -999,6 +1000,7 @@ export const GameModals: React.FC<ModalProps> = ({
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
+  const isDesktopPC = useIsDesktopPC();
   const [selectedGender, setSelectedGender] = useState<ChickenGender>(saveData.gender || 'rooster');
   const [previewStage, setPreviewStage] = useState<GrowthStage>('adult');
   const [questTab, setQuestTab] = useState<'daily' | 'quests' | 'badges'>('daily');
@@ -1615,9 +1617,22 @@ export const GameModals: React.FC<ModalProps> = ({
 
   // --- Main Menu: Colorful Retro Typography & Detailed Buttons ---
   if (currentScreen === 'MENU') {
+    const showPcMenuArt = Boolean(currentUser && isDesktopPC);
     return wrapWithPopup(
-      <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto overscroll-contain">
-        <div ref={menuScrollRef} className="px-panel w-full max-w-md my-auto !border-amber-400 p-4 sm:p-6 flex flex-col items-center text-center relative overflow-y-auto max-h-[94vh]">
+      <div
+        className={`absolute inset-0 flex flex-col items-center justify-start sm:justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto overscroll-contain ${
+          showPcMenuArt ? 'bg-slate-950' : 'bg-slate-950/85 backdrop-blur-md'
+        }`}
+      >
+        {/* Full-Bleed PC-Only Background Artwork (Displayed After Login on PC) */}
+        {showPcMenuArt && <MenuFullBackground />}
+
+        <div
+          ref={menuScrollRef}
+          className={`px-panel w-full max-w-md shrink-0 my-auto !border-amber-400 p-4 sm:p-6 flex flex-col items-center text-center relative z-10 overflow-y-auto max-h-[92vh] ${
+            showPcMenuArt ? 'shadow-[0_0_55px_rgba(2,6,23,0.92)]' : ''
+          }`}
+        >
           {/* Farm Adventure Badge */}
           <div className="flex items-center gap-2 px-3.5 py-1 bg-amber-950 border-2 border-yellow-500 text-[9px] sm:text-[10px] font-pixel-arcade text-yellow-300 pixel-text-outline mb-2.5">
             <span>FROM EGG TO LEGENDARY HERO</span>
