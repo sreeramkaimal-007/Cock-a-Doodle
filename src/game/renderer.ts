@@ -15652,7 +15652,8 @@ export class GameRenderer {
     scale: number = 1,
     variantIndex: number = 0,
     carryingShield: boolean = false,
-    carryingSword: boolean = false
+    carryingSword: boolean = false,
+    isPerched: boolean = false
   ) {
     const s = Math.max(0.75, Math.abs(scale));
     const hasLoot = carryingShield || carryingSword;
@@ -15664,7 +15665,7 @@ export class GameRenderer {
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh * (hasLoot ? 0.42 : 0.5)),
-      (octx) => this._drawFalconSprite(octx, _width, _height, flipLeft, animTime, scale, variantIndex, carryingShield, carryingSword),
+      (octx) => this._drawFalconSprite(octx, _width, _height, flipLeft, animTime, scale, variantIndex, carryingShield, carryingSword, isPerched),
       Math.max(1.45, Math.min(2.4, 1.65 * Math.sqrt(s)))
     );
   }
@@ -15678,7 +15679,8 @@ export class GameRenderer {
     scale: number = 1,
     variantIndex: number = 0,
     carryingShield: boolean = false,
-    carryingSword: boolean = false
+    carryingSword: boolean = false,
+    isPerched: boolean = false
   ) {
     // Stylized Handcrafted Desert Falcons (Lanner, Peregrine, Barbary & Saker)
     const palettes = [
@@ -15688,6 +15690,156 @@ export class GameRenderer {
       { crown: '#573f28', mantle: '#85603f', covert: '#b0865c', covertHi: '#d9b991', primary: '#1f160f', chest: '#fef9e7', cheek: '#fffbeb', spot: '#3f2a17', cere: '#f59e0b', iris: '#b45309' },
     ];
     const pal = palettes[Math.abs(variantIndex) % palettes.length];
+
+    if (isPerched) {
+      const breath = Math.sin(animTime * 2.2) * 0.35;
+      ctx.save();
+      ctx.scale(flipLeft ? -scale : scale, scale);
+
+      // 1. Sleek Folded Barred Tail angled downward behind perch
+      ctx.fillStyle = pal.mantle;
+      ctx.beginPath();
+      ctx.moveTo(-6, 7);
+      ctx.lineTo(-17, 21);
+      ctx.lineTo(-11, 23);
+      ctx.lineTo(-2, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = pal.primary;
+      ctx.fillRect(-13, 14, 5, 2);
+      ctx.fillRect(-15.5, 18, 5, 2);
+      ctx.fillStyle = pal.chest;
+      ctx.fillRect(-16.5, 20.5, 5.5, 1.8);
+
+      // 2. Upright Sitting Raptor Torso & Speckled Cream Breast
+      ctx.fillStyle = pal.mantle;
+      ctx.beginPath();
+      ctx.ellipse(-1, 1 + breath, 9.5, 12.2, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = pal.chest;
+      ctx.beginPath();
+      ctx.ellipse(3.4, 2.2 + breath, 6.8, 10.2, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Teardrop breast spots
+      ctx.fillStyle = pal.spot;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.ellipse(2.6 + (i % 2) * 2.8, -2.5 + i * 3.1 + breath, 1.15, 0.85, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. Neatly Folded Wing draped cleanly over back & side
+      ctx.fillStyle = pal.covert;
+      ctx.beginPath();
+      ctx.moveTo(-4, -7 + breath);
+      ctx.quadraticCurveTo(-12.5, 0 + breath, -11, 13 + breath);
+      ctx.quadraticCurveTo(-5, 12 + breath, 0.5, 3 + breath);
+      ctx.quadraticCurveTo(1.5, -4 + breath, -4, -7 + breath);
+      ctx.closePath();
+      ctx.fill();
+      // Wing shoulder highlight & dark primary tip
+      ctx.fillStyle = pal.covertHi;
+      ctx.beginPath();
+      ctx.ellipse(-4.5, -2.5 + breath, 3.6, 5.2, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.primary;
+      ctx.beginPath();
+      ctx.moveTo(-11, 13 + breath);
+      ctx.lineTo(-14.5, 17.5 + breath);
+      ctx.lineTo(-7.5, 13 + breath);
+      ctx.closePath();
+      ctx.fill();
+
+      // 4. Feathered Thighs + Golden Perched Legs & Gripping Talons
+      ctx.fillStyle = pal.chest;
+      ctx.beginPath();
+      ctx.ellipse(-0.5, 12, 3.6, 2.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(4.2, 12, 3.4, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-1.8, 13.5, 2.4, 4.6);
+      ctx.fillRect(3.0, 13.5, 2.4, 4.6);
+      // Gripping toes & black talons
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(-3.2, 17.5, 5.2, 1.6);
+      ctx.fillRect(1.8, 17.5, 5.2, 1.6);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-3.8, 18.2, 1.4, 1.6);
+      ctx.fillRect(1.6, 18.2, 1.4, 1.6);
+      ctx.fillRect(6.5, 18.2, 1.4, 1.6);
+
+      // 5. Regal Upright Raptor Head (matching exact flying falcon crown, cheek, malar & beak)
+      const hy = -12.5 + breath;
+      ctx.fillStyle = pal.crown;
+      ctx.beginPath();
+      ctx.ellipse(2.6, hy, 6.8, 5.8, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.covertHi;
+      ctx.beginPath();
+      ctx.ellipse(1.0, hy - 4.0, 4.0, 1.4, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp white cheek & throat
+      ctx.fillStyle = pal.cheek;
+      ctx.beginPath();
+      ctx.ellipse(3.4, hy + 2.8, 4.8, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Signature dark malar moustache stripe
+      ctx.fillStyle = pal.primary;
+      ctx.beginPath();
+      ctx.moveTo(4.2, hy + 0.2);
+      ctx.lineTo(6.6, hy + 0.5);
+      ctx.quadraticCurveTo(5.6, hy + 4.0, 4.4, hy + 5.2);
+      ctx.lineTo(2.8, hy + 4.2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Golden cere & sharp hooked slate-steel beak
+      ctx.fillStyle = pal.cere;
+      ctx.beginPath();
+      ctx.ellipse(8.8, hy + 0.1, 2.1, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.moveTo(9.4, hy - 1.4);
+      ctx.quadraticCurveTo(14.8, hy - 1.2, 14.3, hy + 4.1);
+      ctx.quadraticCurveTo(12.2, hy + 2.0, 9.4, hy + 2.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.ellipse(11.3, hy - 0.1, 1.8, 0.65, 0.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Expressive raptor eye
+      ctx.fillStyle = pal.cere;
+      ctx.beginPath();
+      ctx.arc(5.5, hy - 0.7, 2.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(5.7, hy - 0.7, 1.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.iris;
+      ctx.beginPath();
+      ctx.arc(5.7, hy - 0.7, 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.arc(5.8, hy - 0.7, 0.58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(5.1, hy - 1.3, 0.55, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      return;
+    }
+
     const flap = Math.sin(animTime * 10.5) * 11.5;
 
     ctx.save();
