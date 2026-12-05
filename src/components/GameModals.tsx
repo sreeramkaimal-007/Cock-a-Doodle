@@ -26,6 +26,8 @@ import { BestiaryView } from './BestiaryView';
 import { PixelEmoteIcon } from './PixelEmoteIcons';
 import { DailyQuestPanel } from './DailyQuestPanel';
 import { MenuFullBackground, useIsDesktopPC } from './MenuSideArt';
+import { CockADoodleSignLogo } from './CockADoodleSignLogo';
+import { MenuIntroOverlay } from './MenuIntroOverlay';
 
 interface ModalProps {
   currentScreen: GameScreen;
@@ -65,6 +67,9 @@ interface ModalProps {
   onChangeDifficulty?: (diff: 'easy' | 'normal' | 'hard') => void;
   currentUser?: { email?: string | null; displayName?: string | null; uid?: string; emailVerified?: boolean } | null;
   onLogOut?: () => void;
+  isMenuIntroPlaying?: boolean;
+  onFinishMenuIntro?: () => void;
+  onReplayMenuIntro?: () => void;
 }
 
 // Tablet and Mobile Ultra-Loose Continuous Smooth Scroll Buttons
@@ -997,6 +1002,9 @@ export const GameModals: React.FC<ModalProps> = ({
   onChangeDifficulty,
   currentUser,
   onLogOut,
+  isMenuIntroPlaying = false,
+  onFinishMenuIntro,
+  onReplayMenuIntro,
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
@@ -1615,7 +1623,7 @@ export const GameModals: React.FC<ModalProps> = ({
     );
   }
 
-  // --- Main Menu: Colorful Retro Typography & Detailed Buttons ---
+  // --- Main Menu: Clean Panorama, Epic Intro & Wooden Cock a Doodle Sign Logo ---
   if (currentScreen === 'MENU') {
     const showPcMenuArt = Boolean(currentUser && isDesktopPC);
     return wrapWithPopup(
@@ -1624,41 +1632,34 @@ export const GameModals: React.FC<ModalProps> = ({
           showPcMenuArt ? 'bg-slate-950' : 'bg-slate-950/85 backdrop-blur-md'
         }`}
       >
-        {/* Full-Bleed PC-Only Background Artwork (Displayed After Login on PC) */}
-        {showPcMenuArt && <MenuFullBackground />}
+        {/* Full-Bleed PC-Only Super-Detailed Pixel-Art Panorama (Displayed After Login on PC) */}
+        {showPcMenuArt && (
+          <MenuFullBackground
+            gender={saveData.gender || 'rooster'}
+            skin={saveData.selectedSkin || 'classic'}
+            isIntroActive={Boolean(isMenuIntroPlaying)}
+          />
+        )}
 
-        <div
+        {/* Cinematic Opening Intro with Epic Music & Grand Cock a Doodle Sign Drop */}
+        {isMenuIntroPlaying && onFinishMenuIntro ? (
+          <MenuIntroOverlay onComplete={onFinishMenuIntro} />
+        ) : (
+        <motion.div
+          initial={{ opacity: 0, y: 18, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           ref={menuScrollRef}
-          className={`px-panel w-full max-w-md shrink-0 my-auto !border-amber-400 p-4 sm:p-6 flex flex-col items-center text-center relative z-10 overflow-y-auto max-h-[92vh] ${
+          className={`px-panel w-full max-w-md shrink-0 my-auto !border-amber-400 p-4 sm:p-5 flex flex-col items-center text-center relative z-10 overflow-y-auto max-h-[92vh] ${
             showPcMenuArt ? 'shadow-[0_0_55px_rgba(2,6,23,0.92)]' : ''
           }`}
         >
-          {/* Farm Adventure Badge */}
-          <div className="flex items-center gap-2 px-3.5 py-1 bg-amber-950 border-2 border-yellow-500 text-[9px] sm:text-[10px] font-pixel-arcade text-yellow-300 pixel-text-outline mb-2.5">
-            <span>FROM EGG TO LEGENDARY HERO</span>
-          </div>
-
-          {/* Rich Detailed Pixel Logo */}
-          <div className="relative mb-5 w-full flex flex-col items-center">
-            {/* 3D Drop shadow layer */}
-            <div className="relative select-none py-1">
-              <h1 
-                className="font-pixel-arcade font-bold text-2xl sm:text-3xl md:text-4xl tracking-wider text-slate-950 absolute top-1.5 left-0 right-0 z-0 drop-shadow-[0_4px_0_#3b1302]"
-                aria-hidden="true"
-              >
-                Cock a Doodle
-              </h1>
-              {/* Front Yellow with Pixel Outlines */}
-              <h1 className="font-pixel-arcade font-bold text-2xl sm:text-3xl md:text-4xl tracking-wider text-yellow-400 relative z-10 pixel-title-shadow">
-                Cock a Doodle
-              </h1>
-            </div>
-
-            {/* Creator Credit in thin white font */}
-            <p className="font-body font-light text-white text-xs sm:text-sm tracking-wide mt-1 select-none">
-              Made by: Raj L. Sreekumar :]
-            </p>
-          </div>
+          {/* Wooden Pixel-Art "COCK A DOODLE" Farm Sign Logo */}
+          <CockADoodleSignLogo
+            variant="menu"
+            showCreator={true}
+            className="mb-3.5"
+          />
 
           {/* Authenticated Adventurer Passport Badge */}
           {currentUser && (
@@ -1931,8 +1932,20 @@ export const GameModals: React.FC<ModalProps> = ({
           {/* Tablet & Mobile Scroll Helper */}
           <TabletScrollButtons containerRef={menuScrollRef} className="mt-3" />
 
-          {/* Privacy Policy link */}
-          <div className="mt-3 pt-2 border-t border-slate-800/80 w-full flex items-center justify-center">
+          {/* Footer Links: Replay Epic Intro & Privacy Policy */}
+          <div className="mt-3 pt-2 border-t border-slate-800/80 w-full flex items-center justify-center gap-4">
+            {onReplayMenuIntro && (
+              <>
+                <button
+                  type="button"
+                  onClick={onReplayMenuIntro}
+                  className="font-pixel text-[8px] text-amber-300 hover:text-yellow-200 underline underline-offset-2 cursor-pointer transition-colors"
+                >
+                  REPLAY INTRO
+                </button>
+                <span className="text-slate-600 text-[8px]" aria-hidden="true">·</span>
+              </>
+            )}
             <button
               type="button"
               onClick={() => setShowPrivacyPolicy(true)}
@@ -1941,7 +1954,8 @@ export const GameModals: React.FC<ModalProps> = ({
               PRIVACY POLICY
             </button>
           </div>
-        </div>
+        </motion.div>
+        )}
       </div>
     );
   }

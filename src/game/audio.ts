@@ -23,6 +23,8 @@ class AudioManager {
   private sfxGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private unlocked = false;
+  private introFanfareGain: GainNode | null = null;
+  private introFanfareOscillators: AudioScheduledSourceNode[] = [];
 
   constructor() {
     this.attachMobileUnlockListeners();
@@ -226,6 +228,10 @@ class AudioManager {
 
   public isMusicEnabled(): boolean {
     return this.musicEnabled;
+  }
+
+  public isContextRunning(): boolean {
+    return Boolean(this.ctx && this.ctx.state === 'running');
   }
 
   // --- Sound Effects (Layered Organic + Retro Synthesis) ---
@@ -2108,6 +2114,8 @@ class AudioManager {
         return 2850;
       case 'boss':
         return 4200;
+      case 'menu_epic':
+        return 3650;
       case 'victory':
         return 3900;
       default:
@@ -2602,6 +2610,28 @@ class AudioManager {
       ];
       bass = [G2, D3, G2, D3, C3, G2, D3, G2];
       bpm = 142;
+    } else if (resolvedTheme === 'menu_epic') {
+      // Heroic golden-dawn adventure overture in D Major for the Main Menu
+      const Fsharp3 = 185.00;
+      const Fsharp5 = 739.99;
+      melody = [
+        D4, 0, A4, 0, G4, Fsharp4, E4, Fsharp4,
+        G4, 0, A4, B4, A4, 0, 0, 0,
+        D5, 0, C5, B4, A4, 0, Fsharp4, G4,
+        A4, 0, E4, Fsharp4, D4, 0, 0, 0,
+        Fsharp5, 0, E5, D5, E5, 0, D5, B4,
+        A4, 0, B4, D5, E5, 0, 0, 0,
+        D5, 0, A4, B4, A4, G4, Fsharp4, E4,
+        D4, 0, Fsharp4, A4, D5, 0, 0, 0
+      ];
+      harmony = [
+        A3, 0, Fsharp4, 0, D4, 0, A3, 0,
+        B3, 0, D4, 0, Fsharp4, 0, D4, 0,
+        Fsharp4, 0, G4, 0, D4, 0, A3, 0,
+        D4, 0, A3, 0, Fsharp3, 0, A3, 0
+      ];
+      bass = [D3, 0, A2, 0, G2, 0, D3, 0, G2, 0, A2, 0, D3, 0, A2, 0];
+      bpm = 122;
     } else { // 'fields' / default restored meadow
       melody = [C5, E4, G4, C5, D5, F4, A4, D5, E5, G4, C5, B4, C5, 0, G4, 0];
       harmony = [G4, C4, E4, G4, A4, D4, F4, A4, C5, E4, G4, G4, E4, 0, E4, 0];
@@ -2743,6 +2773,7 @@ class AudioManager {
       const hasGroove =
         resolvedTheme === 'boss' ||
         resolvedTheme === 'victory' ||
+        resolvedTheme === 'menu_epic' ||
         resolvedTheme === 'jungle' ||
         resolvedTheme === 'juvenile' ||
         resolvedTheme === 'trail';
@@ -3778,6 +3809,191 @@ class AudioManager {
 
     // Layer 2: Delicate dry stem / twig whisper in upper register
     this.playNoiseBurst(0.09, 4400 * jitter, 'highpass', 0.09, this.sfxGain, 0.04);
+  }
+
+  public stopEpicIntroFanfare(fadeSec = 0.18) {
+    if (this.introFanfareGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      const g = this.introFanfareGain;
+      const sources = this.introFanfareOscillators;
+      this.introFanfareGain = null;
+      this.introFanfareOscillators = [];
+      try {
+        g.gain.cancelScheduledValues(now);
+        g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+        g.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+      } catch {
+        // Ignore ramp errors
+      }
+      window.setTimeout(() => {
+        sources.forEach((src) => {
+          try {
+            src.stop();
+            src.disconnect();
+          } catch {
+            // Already stopped
+          }
+        });
+        try {
+          g.disconnect();
+        } catch {
+          // Ignore
+        }
+      }, Math.ceil(fadeSec * 1000) + 60);
+    }
+  }
+
+  /**
+   * Plays a rich 4.6-second synthesized cinematic orchestral + 16-bit heroic fanfare
+   * designed for the Cock a Doodle opening title intro!
+   */
+  public playEpicIntroFanfare(): boolean {
+    if (!this.musicEnabled && !this.soundEnabled) return false;
+    this.initContext();
+    if (!this.ctx || !this.masterGain) return false;
+    if (this.ctx.state !== 'running') {
+      this.ctx.resume().catch(() => {});
+      return false;
+    }
+
+    // Stop any previous fanfare cleanly
+    this.stopEpicIntroFanfare(0.05);
+
+    const ctx = this.ctx;
+    const now = ctx.currentTime + 0.04;
+    const fanfareBus = ctx.createGain();
+    fanfareBus.gain.setValueAtTime(0.001, now);
+    fanfareBus.gain.linearRampToValueAtTime(0.48, now + 0.14);
+    fanfareBus.gain.setValueAtTime(0.48, now + 4.1);
+    fanfareBus.gain.linearRampToValueAtTime(0.0001, now + 4.85);
+    fanfareBus.connect(this.masterGain);
+
+    const fanfareFilter = ctx.createBiquadFilter();
+    fanfareFilter.type = 'lowpass';
+    fanfareFilter.frequency.setValueAtTime(1600, now);
+    fanfareFilter.frequency.exponentialRampToValueAtTime(4200, now + 1.55);
+    fanfareFilter.frequency.setValueAtTime(4200, now + 3.2);
+    fanfareFilter.frequency.exponentialRampToValueAtTime(2400, now + 4.7);
+    fanfareFilter.Q.value = 0.7;
+    fanfareFilter.connect(fanfareBus);
+
+    const sources: AudioScheduledSourceNode[] = [];
+    this.introFanfareGain = fanfareBus;
+    this.introFanfareOscillators = sources;
+
+    const playBrassNote = (freq: number, startOffset: number, dur: number, vol = 0.24) => {
+      const t0 = now + startOffset;
+      // Dual slightly detuned sawtooth oscillators for lush cinematic brass horn chorus
+      [-4.5, 4.5].forEach((detuneCents) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t0);
+        osc.detune.setValueAtTime(detuneCents, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(vol * 0.55, t0 + 0.055);
+        g.gain.setValueAtTime(vol * 0.46, t0 + Math.max(0.08, dur * 0.72));
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(g);
+        g.connect(fanfareFilter);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.05);
+        sources.push(osc);
+      });
+    };
+
+    const playStringChord = (freqs: number[], startOffset: number, dur: number, vol = 0.14) => {
+      const t0 = now + startOffset;
+      freqs.forEach((f) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(vol / freqs.length, t0 + 0.22);
+        g.gain.setValueAtTime((vol / freqs.length) * 0.85, t0 + Math.max(0.26, dur - 0.35));
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(g);
+        g.connect(fanfareFilter);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.06);
+        sources.push(osc);
+      });
+    };
+
+    const playTimpaniHit = (freq: number, startOffset: number, vol = 0.38) => {
+      const t0 = now + startOffset;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq * 1.38, t0);
+      osc.frequency.exponentialRampToValueAtTime(freq, t0 + 0.065);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.88, t0 + 0.42);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.46);
+      osc.connect(g);
+      g.connect(fanfareBus);
+      osc.start(t0);
+      osc.stop(t0 + 0.5);
+      sources.push(osc);
+    };
+
+    const playHarpSparkle = (freq: number, startOffset: number, vol = 0.15) => {
+      const t0 = now + startOffset;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.65);
+      osc.connect(g);
+      g.connect(fanfareBus);
+      osc.start(t0);
+      osc.stop(t0 + 0.7);
+      sources.push(osc);
+    };
+
+    // 1. Opening Cinematic Timpani Roll (0.0s -> 1.35s) building into Sign Drop!
+    for (let i = 0; i < 12; i++) {
+      const t = i * 0.105;
+      const crescendo = 0.11 + (i / 12) * 0.25;
+      playTimpaniHit(i % 2 === 0 ? 73.42 : 110.0, t, crescendo);
+    }
+
+    // 2. Sweeping Warm Orchestral String Pads (Dm -> Bb -> C -> Heroic D Major!)
+    playStringChord([146.83, 220.0, 293.66], 0.0, 1.35, 0.34);     // D5 open mystery
+    playStringChord([116.54, 174.61, 233.08, 293.66], 1.32, 0.82, 0.42); // Bb Major lift
+    playStringChord([130.81, 196.0, 261.63, 329.63], 2.12, 0.68, 0.44);  // C Major rise
+    playStringChord([146.83, 220.0, 293.66, 369.99, 440.0], 2.78, 1.95, 0.54); // Grand D Major climax!
+
+    // 3. Heroic Brass Horn Fanfare Melody
+    playBrassNote(293.66, 0.35, 0.42, 0.20); // D4
+    playBrassNote(440.00, 0.74, 0.56, 0.24); // A4
+    // Sign Drop Heroic Impact @ 1.35s!
+    playTimpaniHit(73.42, 1.34, 0.56);
+    this.playNoiseBurst(0.55, 2900, 'highpass', 0.19, fanfareBus, 1.34);
+    playBrassNote(466.16, 1.34, 0.36, 0.26); // Bb4
+    playBrassNote(440.00, 1.70, 0.40, 0.25); // A4
+    playBrassNote(523.25, 2.12, 0.34, 0.28); // C5
+    playBrassNote(587.33, 2.46, 0.32, 0.30); // D5
+    // Grand Triumphant Resolution @ 2.78s!
+    playTimpaniHit(73.42, 2.78, 0.62);
+    playTimpaniHit(146.83, 2.79, 0.34);
+    this.playNoiseBurst(0.75, 3400, 'highpass', 0.22, fanfareBus, 2.78);
+    playBrassNote(739.99, 2.78, 0.65, 0.32); // F#5
+    playBrassNote(587.33, 2.78, 1.65, 0.24); // D5 sustain
+    playBrassNote(880.00, 3.38, 1.25, 0.26); // A5 crowning note!
+
+    // 4. Sparkling Golden Harp Flourish right as the Cock a Doodle sign illuminates!
+    const harpNotes = [587.33, 739.99, 880.0, 1174.66, 1479.98, 1760.0];
+    harpNotes.forEach((freq, idx) => {
+      playHarpSparkle(freq, 1.42 + idx * 0.065, 0.12);
+      playHarpSparkle(freq, 2.86 + idx * 0.075, 0.15);
+    });
+
+    return true;
   }
 
   public stopMusic(fadeDuration = 0.28, preserveTheme = false) {

@@ -11984,81 +11984,68 @@ export class GameRenderer {
     }
 
     // =========================================================================
-    // SILKIE SAM-STYLE PLAYER MODEL (ROOSTER & HEN — BABY, JUVENILE, TEEN, ADULT)
+    // NORMAL FARM ROOSTER & HEN MODEL (UPGRADED CEL-SHADED ART STYLE — BABY, JUVENILE, TEEN, ADULT)
     // =========================================================================
-    const isClassicSkin = !opts.skin || opts.skin === 'classic';
-
-    // Color harmonies: Classic matches Silkie Sam's iconic snowy cloud plumage;
-    // all other 25 skins tint the cloud puffs, crest, comb, and tail plumes cohesively.
-    const plumeLight = isClassicSkin
-      ? '#ffffff'
-      : (stage === 'baby' || stage === 'egg'
-          ? (isRooster ? pal.babyRoosterBody[0] : pal.babyHenBody[0])
-          : (isRooster ? pal.roosterBodyGrad[0] : pal.henBodyGrad[0]));
-    const plumeMid = isClassicSkin
-      ? '#f8fafc'
-      : (stage === 'baby' || stage === 'egg'
-          ? (isRooster ? pal.babyRoosterBody[1] : pal.babyHenBody[1])
-          : (isRooster ? pal.roosterBodyGrad[1] : pal.henBodyGrad[1]));
-    const plumeShade = isClassicSkin
-      ? '#e2e8f0'
-      : (stage === 'baby' || stage === 'egg'
-          ? (isRooster ? pal.babyRoosterBody[2] : pal.babyHenBody[2])
-          : (isRooster ? pal.roosterBodyGrad[2] : pal.henBodyGrad[2]));
-    const tailAccent = isClassicSkin
-      ? '#cbd5e1'
-      : (isRooster ? pal.sickles[1] : pal.tailHen[1]);
-    const crestAccent = isClassicSkin ? '#ffffff' : plumeLight;
-    const combDark = isClassicSkin ? '#4a044e' : pal.comb[0];
-    const combMid = isClassicSkin ? '#701a75' : pal.comb[1];
-    const combHi = isClassicSkin ? '#a21caf' : pal.comb[2];
-    const wattleColor = isClassicSkin ? '#581c87' : pal.wattles;
-    const faceSlate = '#1e293b';
-    const beakDark = '#0f172a';
-    const beakHi = '#475569';
-    const footDark = '#0f172a';
-    const footHi = '#334155';
-
-    // Stage sizing factors so Baby -> Juvenile -> Teen -> Adult feel dramatically distinct
     const stageKey: 'baby' | 'juvenile' | 'teen' | 'adult' =
       (stage === 'baby' || stage === 'egg') ? 'baby' : stage;
+
+    const bodyLight = stageKey === 'baby'
+      ? (isRooster ? pal.babyRoosterBody[0] : pal.babyHenBody[0])
+      : (isRooster ? pal.roosterBodyGrad[0] : pal.henBodyGrad[0]);
+    const bodyMid = stageKey === 'baby'
+      ? (isRooster ? pal.babyRoosterBody[1] : pal.babyHenBody[1])
+      : (isRooster ? pal.roosterBodyGrad[1] : pal.henBodyGrad[1]);
+    const bodyShade = stageKey === 'baby'
+      ? (isRooster ? pal.babyRoosterBody[2] : pal.babyHenBody[2])
+      : (isRooster ? pal.roosterBodyGrad[2] : pal.henBodyGrad[2]);
+
+    const bellyTint = stageKey === 'baby' ? pal.babyBelly : pal.bars[1];
+    const hackleDark = pal.hackles[0];
+    const hackleMid = pal.hackles[1];
+    const hackleHi = pal.hackles[2];
+    const combDark = pal.comb[0];
+    const combMid = pal.comb[1];
+    const combHi = pal.comb[2];
+    const wattleColor = pal.wattles;
+    const sickleDark = pal.sickles[1];
+    const sickleMid = pal.sickles[0];
+    const sickleHi = pal.sickles[2];
+    const wingBarDark = pal.bars[0];
+    const wingBarHi = pal.bars[1];
+    const henTailDark = pal.tailHen[1];
+    const henTailMid = pal.tailHen[0];
+
+    const beakBase = '#f59e0b';
+    const beakShade = '#b45309';
+    const beakHi = '#fef08a';
+    const legBase = '#f59e0b';
+    const legShade = '#b45309';
+    const legHi = '#fde047';
 
     const wb = walkBounce;
     const js = jumpStretch;
     const attackMouthOpen = (isAttacking && sword === 'none') ? 2.8 : 0;
     const crestMotion = isMoving
-      ? Math.sin(walkAnimTimer * 16) * 0.9
-      : Math.sin(time * 3.8) * 0.45;
+      ? Math.sin(walkAnimTimer * 16) * 0.85
+      : Math.sin(time * 3.8) * 0.35;
 
     // Wing flap animation responsive to jump, fall, movement, and idle breathing
-    let wingAngle = isRooster ? -0.18 : -0.12;
+    let wingAngle = isRooster ? -0.14 : -0.1;
     if (isJumping) wingAngle = -0.78;
     else if (isFalling) wingAngle = 0.48 + Math.sin(time * 18) * 0.22;
-    else if (isMoving) wingAngle = (isRooster ? -0.18 : -0.12) + Math.sin(walkAnimTimer * 16) * 0.36;
-    else wingAngle = (isRooster ? -0.16 : -0.1) + Math.sin(time * 3.5) * 0.05;
+    else if (isMoving) wingAngle = (isRooster ? -0.14 : -0.1) + Math.sin(walkAnimTimer * 16) * 0.34;
+    else wingAngle = (isRooster ? -0.12 : -0.08) + Math.sin(time * 3.5) * 0.05;
 
-    // Helper: draw a shaded Silkie cloud-puff circle (Sam's signature silhouette!)
-    const drawCloudPuff = (px: number, py: number, r: number, shadeColor = plumeShade, topColor = plumeLight) => {
-      ctx.fillStyle = shadeColor;
-      ctx.beginPath();
-      ctx.arc(px, py + r * 0.08, r + 0.7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = topColor;
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fill();
-    };
-
-    // Helper: draw Silkie Sam's sparkling anime eye (with graceful lashes for Hen!)
-    const drawSilkieEye = (ex: number, ey: number, rx: number, ry: number, pr: number) => {
+    // Helper: expressive cel-shaded glossy eye (matching Silkie Sam's crisp eye craft!)
+    const drawFarmEye = (ex: number, ey: number, rx: number, ry: number, pr: number) => {
       if (isBlinking) {
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(1.5, rx * 0.46);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = Math.max(1.5, rx * 0.44);
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.arc(ex, ey, rx * 0.72, Math.PI * 0.15, Math.PI * 0.85);
         ctx.stroke();
         if (!isRooster) {
-          ctx.strokeStyle = '#0f172a';
           ctx.lineWidth = 1.1;
           ctx.beginPath();
           ctx.moveTo(ex - rx * 0.7, ey + 0.3);
@@ -12067,138 +12054,284 @@ export class GameRenderer {
         }
         return;
       }
-      // Crisp bright sclera
+      // Subtle warm eyelid ring
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, rx + 0.55, ry + 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Crisp white sclera
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Deep glossy iris/pupil
+      // Glossy deep iris/pupil
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.arc(ex + rx * 0.12, ey, pr, 0, Math.PI * 2);
+      ctx.arc(ex + rx * 0.14, ey, pr, 0, Math.PI * 2);
       ctx.fill();
-      // Subtle sapphire/amber rim glint inside pupil
-      ctx.fillStyle = isRooster ? '#1e3a8a' : '#312e81';
+      // Warm amber/gold iris glint
+      ctx.fillStyle = isRooster ? '#b45309' : '#92400e';
       ctx.beginPath();
-      ctx.arc(ex + rx * 0.16, ey + pr * 0.25, pr * 0.45, 0, Math.PI * 2);
+      ctx.arc(ex + rx * 0.18, ey + pr * 0.28, pr * 0.48, 0, Math.PI * 2);
       ctx.fill();
-      // Dual anime catchlights (Sam's exact eye sparkle!)
+      // Dual anime catchlights
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(ex - rx * 0.08, ey - ry * 0.28, Math.max(0.85, pr * 0.44), 0, Math.PI * 2);
-      ctx.arc(ex + rx * 0.3, ey + ry * 0.24, Math.max(0.5, pr * 0.24), 0, Math.PI * 2);
+      ctx.arc(ex - rx * 0.06, ey - ry * 0.28, Math.max(0.85, pr * 0.44), 0, Math.PI * 2);
+      ctx.arc(ex + rx * 0.34, ey + ry * 0.24, Math.max(0.5, pr * 0.24), 0, Math.PI * 2);
       ctx.fill();
 
       if (!isRooster) {
-        // Charming curved Silkie Hen eyelashes!
+        // Graceful curved hen eyelashes
         ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = Math.max(1.1, rx * 0.34);
+        ctx.lineWidth = Math.max(1.1, rx * 0.32);
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(ex - rx * 0.55, ey - ry * 0.72);
-        ctx.lineTo(ex - rx * 1.08, ey - ry * 1.18);
+        ctx.lineTo(ex - rx * 1.1, ey - ry * 1.18);
         ctx.moveTo(ex - rx * 0.1, ey - ry * 0.92);
-        ctx.lineTo(ex - rx * 0.42, ey - ry * 1.45);
+        ctx.lineTo(ex - rx * 0.4, ey - ry * 1.45);
         ctx.stroke();
       } else if (stageKey === 'teen' || stageKey === 'adult') {
-        // Confident heroic brow ridge for Teen & Adult Rooster
+        // Determined heroic rooster brow ridge
         ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = 1.45;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(ex - rx * 0.85, ey - ry * 0.95);
-        ctx.lineTo(ex + rx * 0.85, ey - ry * 0.65);
+        ctx.moveTo(ex - rx * 0.9, ey - ry * 1.0);
+        ctx.lineTo(ex + rx * 0.92, ey - ry * 0.62);
         ctx.stroke();
       }
     };
 
-    // Helper: draw Silkie Sam's authentic glossy turquoise earlobe!
-    const drawTurquoiseEarlobe = (lx: number, ly: number, rx: number, ry: number) => {
-      ctx.fillStyle = '#0891b2';
+    // Helper: sleek golden-amber curved farm chicken beak (opens when pecking/biting!)
+    const drawFarmBeak = (bx: number, by: number, len: number, h: number) => {
+      // Dark beak outline & upper mandible
+      ctx.fillStyle = beakBase;
       ctx.beginPath();
-      ctx.ellipse(lx, ly, rx, ry, -0.15, 0, Math.PI * 2);
+      ctx.moveTo(bx - 0.6, by - h * 0.65);
+      ctx.quadraticCurveTo(bx + len * 0.62, by - h * 0.55 - attackMouthOpen * 0.22, bx + len, by + h * 0.05 - attackMouthOpen * 0.35);
+      ctx.lineTo(bx - 0.4, by + h * 0.16);
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#22d3ee';
-      ctx.beginPath();
-      ctx.ellipse(lx - rx * 0.06, ly - ry * 0.08, rx * 0.72, ry * 0.72, -0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#cffafe';
-      ctx.beginPath();
-      ctx.arc(lx - rx * 0.2, ly - ry * 0.25, Math.max(0.7, rx * 0.35), 0, Math.PI * 2);
-      ctx.fill();
-    };
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
 
-    // Helper: draw Silkie Sam's dark slate blue-black curved beak (opens when pecking/biting!)
-    const drawSilkieBeak = (bx: number, by: number, len: number, h: number) => {
-      ctx.fillStyle = beakDark;
-      // Upper mandible
-      ctx.beginPath();
-      ctx.moveTo(bx, by - h * 0.65);
-      ctx.quadraticCurveTo(bx + len * 0.68, by - h * 0.45 - attackMouthOpen * 0.25, bx + len, by - attackMouthOpen * 0.35);
-      ctx.lineTo(bx, by + h * 0.15);
-      ctx.closePath();
-      ctx.fill();
-      // Lower mandible
-      ctx.beginPath();
-      ctx.moveTo(bx, by + h * 0.1 + attackMouthOpen * 0.35);
-      ctx.lineTo(bx + len * 0.8, by + h * 0.35 + attackMouthOpen * 0.65);
-      ctx.lineTo(bx, by + h * 0.75 + attackMouthOpen * 0.75);
-      ctx.closePath();
-      ctx.fill();
-      // Slate ridge highlight
+      // Specular golden ridge on top mandible
       ctx.fillStyle = beakHi;
-      ctx.fillRect(bx + 0.5, by - h * 0.35, len * 0.5, Math.max(0.9, h * 0.22));
+      ctx.beginPath();
+      ctx.moveTo(bx + 0.4, by - h * 0.44);
+      ctx.quadraticCurveTo(bx + len * 0.46, by - h * 0.36 - attackMouthOpen * 0.14, bx + len * 0.68, by - h * 0.12 - attackMouthOpen * 0.2);
+      ctx.lineTo(bx + 0.4, by - h * 0.12);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lower mandible
+      ctx.fillStyle = beakShade;
+      ctx.beginPath();
+      ctx.moveTo(bx - 0.4, by + h * 0.12 + attackMouthOpen * 0.35);
+      ctx.lineTo(bx + len * 0.78, by + h * 0.28 + attackMouthOpen * 0.62);
+      ctx.lineTo(bx - 0.4, by + h * 0.68 + attackMouthOpen * 0.7);
+      ctx.closePath();
+      ctx.fill();
+
+      // Tiny nostril dot
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.arc(bx + len * 0.22, by - h * 0.2, Math.max(0.55, h * 0.12), 0, Math.PI * 2);
+      ctx.fill();
     };
 
-    // Helper: draw Silkie Sam's feathered shanks + five-toed slate claws!
-    const drawFeatheredSilkieFeet = (
+    // Helper: clean golden-yellow scaly farm chicken shanks + 3-toed claws (+ rooster spur!)
+    const drawFarmLegs = (
+      hipY: number,
       footY: number,
       backX: number,
       frontX: number,
-      puffRx: number,
-      puffRy: number,
-      clawW: number,
-      clawH: number,
+      shankW: number,
+      toeLen: number,
       hasSpurs: boolean
     ) => {
       const bx = backX + footCycle;
       const fx = frontX - footCycle;
-      const drawOneFoot = (lx: number, tilt: number, withSpur: boolean) => {
-        // Feathered Silkie ankle pantaloons
-        ctx.fillStyle = plumeShade;
+
+      const drawOneLeg = (lx: number, isBack: boolean, withSpur: boolean) => {
+        const legCol = isBack ? legShade : legBase;
+        const kneeX = lx - shankW * 0.45;
+        const kneeY = hipY + (footY - hipY) * 0.42;
+
+        // Feathered upper drumstick tuft
+        ctx.fillStyle = isBack ? bodyShade : bodyMid;
         ctx.beginPath();
-        ctx.ellipse(lx, footY - puffRy * 0.55, puffRx, puffRy, tilt, 0, Math.PI * 2);
+        ctx.ellipse(lx, hipY + 1.2, shankW * 1.45, Math.max(2.4, shankW * 1.15), 0.12, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = plumeLight;
+
+        // Crisp angled farm chicken shank
+        ctx.strokeStyle = legCol;
+        ctx.lineWidth = shankW;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.ellipse(lx, footY - puffRy * 0.7, puffRx * 0.8, puffRy * 0.82, tilt, 0, Math.PI * 2);
-        ctx.fill();
-        // Fine silky ankle filaments (matching Sam!)
-        ctx.strokeStyle = isClassicSkin ? '#cbd5e1' : plumeShade;
-        ctx.lineWidth = 0.85;
-        ctx.beginPath();
-        ctx.moveTo(lx - puffRx * 0.55, footY - 1.5);
-        ctx.lineTo(lx - puffRx * 1.15, footY + 0.6);
-        ctx.moveTo(lx + puffRx * 0.55, footY - 1.5);
-        ctx.lineTo(lx + puffRx * 1.1, footY + 0.5);
+        ctx.moveTo(lx, hipY + 1.5);
+        ctx.lineTo(kneeX, kneeY);
+        ctx.lineTo(lx + 0.6, footY);
         ctx.stroke();
-        // Fighting spur for Rooster Teen/Adult
-        if (withSpur) {
-          ctx.fillStyle = '#e2e8f0';
+
+        // Front leg highlight strip
+        if (!isBack) {
+          ctx.strokeStyle = legHi;
+          ctx.lineWidth = Math.max(0.8, shankW * 0.34);
           ctx.beginPath();
-          ctx.moveTo(lx - puffRx * 0.45, footY - 1.2);
-          ctx.lineTo(lx - puffRx * 1.55, footY - 2.6);
-          ctx.lineTo(lx - puffRx * 0.35, footY + 0.8);
+          ctx.moveTo(lx + 0.3, hipY + 2);
+          ctx.lineTo(kneeX + 0.4, kneeY);
+          ctx.lineTo(lx + 0.9, footY - 0.5);
+          ctx.stroke();
+        }
+
+        // Fighting rooster spur on rear of shank
+        if (withSpur) {
+          ctx.fillStyle = '#fef3c7';
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(kneeX - 0.2, kneeY + 1.4);
+          ctx.lineTo(kneeX - toeLen * 0.78, kneeY - 0.6);
+          ctx.lineTo(kneeX + 0.6, kneeY + 3.4);
           ctx.closePath();
           ctx.fill();
+          ctx.stroke();
         }
-        // Dark slate five-toed Silkie foot
-        ctx.fillStyle = footDark;
-        ctx.fillRect(lx - clawW * 0.42, footY - 0.5, clawW, clawH);
-        ctx.fillStyle = footHi;
-        ctx.fillRect(lx - clawW * 0.3, footY, clawW * 0.65, clawH * 0.5);
+
+        // Classic 3-toed farm chicken foot (2 forward toes + 1 back hallux)
+        ctx.strokeStyle = legCol;
+        ctx.lineWidth = Math.max(1.4, shankW * 0.78);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        // Back toe
+        ctx.moveTo(lx + 0.6, footY);
+        ctx.lineTo(lx - toeLen * 0.58, footY + 0.8);
+        // Middle long toe
+        ctx.moveTo(lx + 0.6, footY);
+        ctx.lineTo(lx + toeLen * 1.05, footY + 0.6);
+        // Outer toe
+        ctx.moveTo(lx + 0.6, footY);
+        ctx.lineTo(lx + toeLen * 0.72, footY + 2.1);
+        ctx.stroke();
       };
-      drawOneFoot(bx, 0.14, hasSpurs);
-      drawOneFoot(fx, -0.12, false);
+
+      drawOneLeg(bx, true, hasSpurs);
+      drawOneLeg(fx, false, hasSpurs);
+    };
+
+    // Helper: sculpted cel-shaded serrated red farm comb (distinct rooster peaks vs petite hen scallops)
+    const drawSerratedComb = (
+      baseX: number,
+      baseY: number,
+      peaks: Array<{ dx: number; dy: number; r: number }>
+    ) => {
+      // Back shadow pass
+      ctx.fillStyle = combDark;
+      ctx.beginPath();
+      for (const p of peaks) {
+        ctx.moveTo(baseX + p.dx + p.r + 0.5, baseY + p.dy + crestMotion);
+        ctx.arc(baseX + p.dx, baseY + p.dy + crestMotion, p.r + 0.55, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
+      // Main vibrant scarlet comb fill
+      ctx.fillStyle = combMid;
+      ctx.beginPath();
+      for (const p of peaks) {
+        ctx.moveTo(baseX + p.dx + p.r, baseY + p.dy - 0.4 + crestMotion);
+        ctx.arc(baseX + p.dx, baseY + p.dy - 0.4 + crestMotion, p.r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
+      // Glossy top-edge specular highlights on each peak
+      ctx.fillStyle = combHi;
+      for (const p of peaks) {
+        ctx.beginPath();
+        ctx.arc(baseX + p.dx - p.r * 0.12, baseY + p.dy - p.r * 0.36 + crestMotion, Math.max(0.7, p.r * 0.42), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    // Helper: layered sleek cel-shaded farm wing with covert bar & flight feather tips
+    const drawFarmWing = (
+      pivX: number,
+      pivY: number,
+      rx: number,
+      ry: number,
+      detailed: boolean
+    ) => {
+      ctx.save();
+      ctx.translate(pivX, pivY);
+      ctx.rotate(wingAngle);
+
+      // Wing drop shade
+      ctx.fillStyle = bodyShade;
+      ctx.beginPath();
+      ctx.ellipse(-rx * 0.26, ry * 0.18, rx, ry, -0.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Main wing body
+      ctx.fillStyle = detailed ? wingBarDark : bodyMid;
+      ctx.beginPath();
+      ctx.ellipse(-rx * 0.22, 0, rx * 0.92, ry * 0.88, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Upper shoulder covert highlight
+      ctx.fillStyle = detailed ? bodyLight : bodyLight;
+      ctx.beginPath();
+      ctx.ellipse(-rx * 0.08, -ry * 0.25, rx * 0.72, ry * 0.54, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Classic farm wing bar stripe & notched flight feather tips
+      if (detailed) {
+        ctx.fillStyle = wingBarHi;
+        ctx.beginPath();
+        ctx.ellipse(-rx * 0.22, ry * 0.05, rx * 0.65, ry * 0.26, -0.22, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp scalloped flight feathers along trailing edge
+        ctx.fillStyle = isRooster ? sickleDark : bodyShade;
+        for (let f = 0; f < 3; f++) {
+          ctx.beginPath();
+          ctx.ellipse(-rx * (0.68 + f * 0.16), ry * (0.18 - f * 0.18), rx * 0.34, ry * 0.22, -0.35 + f * 0.12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    };
+
+    // Helper: sweeping curved rooster sickle tail plume
+    const drawSickleFeather = (
+      sx: number,
+      sy: number,
+      cpx: number,
+      cpy: number,
+      ex: number,
+      ey: number,
+      width: number,
+      baseCol: string,
+      hiCol: string
+    ) => {
+      const sway = Math.sin(time * 4.2 + width) * 1.1;
+      ctx.strokeStyle = baseCol;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(cpx, cpy + sway, ex, ey + sway);
+      ctx.stroke();
+
+      ctx.strokeStyle = hiCol;
+      ctx.lineWidth = Math.max(1.0, width * 0.36);
+      ctx.beginPath();
+      ctx.moveTo(sx - 0.5, sy - width * 0.22);
+      ctx.quadraticCurveTo(cpx - 0.5, cpy - width * 0.22 + sway, ex + 0.5, ey - width * 0.18 + sway);
+      ctx.stroke();
     };
 
     // Special skin aura behind the character
@@ -12224,501 +12357,501 @@ export class GameRenderer {
     ctx.fill();
 
     // =========================================================================
-    // 1. BABY SILKIE CHICK (Rooster & Hen)
+    // 1. BABY FARM CHICK (Rooster & Hen)
     // =========================================================================
     if (stageKey === 'baby') {
-      const footY = isJumping ? halfH - 3.5 : halfH - 1.5;
-      // Little fluffy rump tail puff
-      drawCloudPuff(-halfW + 0.5, 1.5 + wb, isRooster ? 4.4 : 4.8);
-      if (!isRooster) {
-        drawCloudPuff(-halfW - 1.5, -1 + wb, 3.6);
-      }
+      const footY = isJumping ? halfH - 3.2 : halfH - 1.2;
 
-      // Feathered tiny Silkie feet
-      drawFeatheredSilkieFeet(footY, -3.5, 3.2, 2.8, 3.3, 4.6, 2.2, false);
-
-      // Chubby cotton-ball Silkie body
-      ctx.fillStyle = plumeShade;
+      // Little upbeat downy tail tuft
+      ctx.fillStyle = pal.babyRump;
       ctx.beginPath();
-      ctx.ellipse(0, 1 + wb, halfW - 0.5, halfH - 1.2 + js, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = plumeMid;
-      ctx.beginPath();
-      ctx.ellipse(-0.8, 0 + wb, halfW - 1.2, halfH - 2 + js, 0, 0, Math.PI * 2);
+      ctx.moveTo(-halfW + 3, 0 + wb);
+      ctx.lineTo(-halfW - 3.8, -3.5 + wb);
+      ctx.lineTo(-halfW - 1.8, 3.2 + wb);
+      ctx.closePath();
       ctx.fill();
 
-      // Fluffy baby down puffs around torso
-      const babyPuffs: [number, number, number][] = isRooster
-        ? [[-6, -3, 4.8], [0, -5, 5.2], [5, -3, 4.6], [-6, 4, 4.6], [4, 4.5, 4.5], [0, 6, 4.6]]
-        : [[-6.5, -2.5, 5.2], [0, -4.5, 5.4], [5.5, -2.5, 5], [-7, 4, 5], [5, 4.5, 5], [-1, 6.2, 5]];
-      babyPuffs.forEach(([px, py, pr]) => {
-        ctx.fillStyle = plumeLight;
+      // Cute golden chick legs & 3-toed feet
+      drawFarmLegs(halfH - 5.5 + wb, footY, -3.2, 3.0, 2.0, 4.2, false);
+
+      // Plump shaded golden-yellow chick body
+      ctx.fillStyle = bodyShade;
+      ctx.beginPath();
+      ctx.ellipse(-0.4, 1.8 + wb, halfW - 0.6, halfH - 2.4 + js, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = bodyMid;
+      ctx.beginPath();
+      ctx.ellipse(-0.8, 0.6 + wb, halfW - 1.2, halfH - 3.0 + js, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Soft sunlit chest & belly glow
+      ctx.fillStyle = bellyTint;
+      ctx.beginPath();
+      ctx.ellipse(2.6, 2.0 + wb, halfW * 0.52, halfH * 0.52, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Round chick head
+      ctx.fillStyle = bodyMid;
+      ctx.beginPath();
+      ctx.arc(3.8, -4.0 + wb, 7.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = bodyLight;
+      ctx.beginPath();
+      ctx.arc(3.0, -5.0 + wb, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cute fluttering chick wing
+      drawFarmWing(-2.4, 1.6 + wb, 6.2, 4.0, false);
+
+      // Top head tuft & budding comb (spunky tuft + tiny red nub for Rooster; sweet downy curl + rosy cheek for Hen!)
+      if (isRooster) {
+        ctx.fillStyle = pal.babyCrest[0];
         ctx.beginPath();
-        ctx.arc(px, py + wb, pr, 0, Math.PI * 2);
+        ctx.moveTo(1.2, -10.6 + wb + crestMotion);
+        ctx.quadraticCurveTo(2.4, -15.2 + wb + crestMotion, 5.2, -11.4 + wb + crestMotion);
+        ctx.quadraticCurveTo(6.8, -14.2 + wb + crestMotion, 8.0, -10.2 + wb + crestMotion);
+        ctx.closePath();
         ctx.fill();
-      });
-
-      // Cute fluttering downy wing
-      ctx.save();
-      ctx.translate(-3, 1.5 + wb);
-      ctx.rotate(wingAngle);
-      ctx.fillStyle = plumeShade;
-      ctx.beginPath();
-      ctx.ellipse(-1, 0.6, 6.2, 4.2, -0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = plumeLight;
-      ctx.beginPath();
-      ctx.ellipse(-0.6, -0.2, 5.1, 3.2, -0.15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // Dark slate Silkie baby face patch
-      ctx.fillStyle = faceSlate;
-      ctx.beginPath();
-      ctx.ellipse(5.2, -2.2 + wb, 5.5, 4.8, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Rosy baby hen cheek blush
-      if (!isRooster) {
+        drawSerratedComb(5.6, -10.8 + wb, [
+          { dx: -1.4, dy: -0.5, r: 1.45 },
+          { dx: 1.0, dy: -0.8, r: 1.55 },
+        ]);
+      } else {
+        // Soft round downy curl & delicate rosy blush
+        ctx.fillStyle = bodyLight;
+        ctx.beginPath();
+        ctx.arc(3.0, -11.4 + wb + crestMotion, 2.2, 0, Math.PI * 2);
+        ctx.arc(5.4, -10.9 + wb + crestMotion, 1.8, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = 'rgba(251, 113, 133, 0.42)';
         ctx.beginPath();
-        ctx.ellipse(4.8, 0.5 + wb, 2.3, 1.4, 0, 0, Math.PI * 2);
+        ctx.ellipse(5.4, -1.2 + wb, 2.2, 1.3, 0, 0, Math.PI * 2);
         ctx.fill();
+        drawSerratedComb(5.8, -10.4 + wb, [
+          { dx: 0, dy: -0.4, r: 1.15 },
+        ]);
       }
 
-      // Baby Silkie head pom-pom tuft (spunky tuft for Rooster, round bonnet for Hen!)
-      if (isRooster) {
-        drawCloudPuff(2.5, -10.5 + wb + crestMotion, 4.4, plumeShade, crestAccent);
-        drawCloudPuff(6.2, -9.8 + wb + crestMotion, 3.8, plumeShade, crestAccent);
-        drawCloudPuff(-1.2, -9.2 + wb + crestMotion, 3.6, plumeShade, crestAccent);
-        // Tiny budding walnut comb nub
-        ctx.fillStyle = combMid;
-        ctx.beginPath();
-        ctx.ellipse(7.2, -7.2 + wb, 2.2, 1.4, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        drawCloudPuff(3.5, -10.2 + wb + crestMotion, 4.8, plumeShade, crestAccent);
-        drawCloudPuff(0.2, -9.4 + wb + crestMotion, 4.1, plumeShade, crestAccent);
-        drawCloudPuff(6.8, -9.2 + wb + crestMotion, 3.9, plumeShade, crestAccent);
-        drawCloudPuff(3.5, -12.6 + wb + crestMotion, 3.4, plumeShade, crestAccent);
-        // Dainty baby comb dot
-        ctx.fillStyle = combHi;
-        ctx.beginPath();
-        ctx.arc(7.4, -7.2 + wb, 1.3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Mini signature turquoise Silkie earlobe
-      drawTurquoiseEarlobe(1.8, -1.2 + wb, 1.9, 2.3);
-
-      // Big adorable anime Silkie chick eye
-      drawSilkieEye(6.0, -3.2 + wb, 2.8, 2.6, 1.75);
-
-      // Cute little dark slate chick beak
-      drawSilkieBeak(9.5, -2.0 + wb, 5.6, 3.2);
+      // Expressive glossy chick eye & golden beak
+      drawFarmEye(6.4, -4.4 + wb, 2.8, 2.6, 1.75);
+      drawFarmBeak(10.0, -3.2 + wb, 5.4, 3.0);
 
       if (sword !== 'none') {
         this.drawSword(ctx, wb, isAttacking, sword, false);
       }
 
     // =========================================================================
-    // 2. JUVENILE SILKIE (Rooster & Hen)
+    // 2. JUVENILE FARM COCKEREL / PULLET (Rooster & Hen)
     // =========================================================================
     } else if (stageKey === 'juvenile') {
-      const footY = isJumping ? halfH - 3.5 : halfH - 1.5;
+      const footY = isJumping ? halfH - 3.2 : halfH - 1.2;
 
-      // Growing Silkie cloud-puff tail
+      // Growing farm chicken tail fan
       if (isRooster) {
-        drawCloudPuff(-13, -1 + wb, 6.2);
-        drawCloudPuff(-16.5, -5.5 + wb, 5.5, tailAccent, plumeLight);
-        drawCloudPuff(-15, 3 + wb, 5.2);
+        drawSickleFeather(-11, -1 + wb, -20, -11 + wb, -21, -4 + wb, 3.4, sickleDark, sickleHi);
+        drawSickleFeather(-10, 1 + wb, -18, -6 + wb, -19, 1 + wb, 3.0, sickleMid, sickleHi);
       } else {
-        drawCloudPuff(-13.5, -1 + wb, 6.8);
-        drawCloudPuff(-16.5, -4 + wb, 5.8);
-        drawCloudPuff(-15.5, 3.5 + wb, 6.0);
+        ctx.fillStyle = henTailDark;
+        ctx.beginPath();
+        ctx.moveTo(-10, -2 + wb);
+        ctx.lineTo(-19.5, -8.5 + wb);
+        ctx.lineTo(-20.5, 0.5 + wb);
+        ctx.lineTo(-17.5, 5.0 + wb);
+        ctx.lineTo(-9, 4 + wb);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = henTailMid;
+        ctx.beginPath();
+        ctx.moveTo(-10, -1 + wb);
+        ctx.lineTo(-18, -5.5 + wb);
+        ctx.lineTo(-18, 2.5 + wb);
+        ctx.lineTo(-10, 3 + wb);
+        ctx.closePath();
+        ctx.fill();
       }
 
-      // Feathered Silkie shanks & feet
-      drawFeatheredSilkieFeet(footY, -4.5, 4.5, 3.5, 4.2, 5.4, 2.6, false);
+      // Clean golden farm chicken legs
+      drawFarmLegs(halfH - 7.5 + wb, footY, -4.2, 4.2, 2.4, 5.2, false);
 
-      // Fluffy cloud torso
-      const bodyRx = isRooster ? 13.8 : 14.8;
-      const bodyRy = isRooster ? 11.2 : 11.8;
-      ctx.fillStyle = plumeShade;
+      // Sleek farm chicken torso (upright tapered chest + soft underside)
+      const bodyRx = isRooster ? 13.4 : 14.2;
+      const bodyRy = isRooster ? 10.2 : 10.8;
+      ctx.fillStyle = bodyShade;
       ctx.beginPath();
-      ctx.ellipse(0, 2.2 + wb, bodyRx, bodyRy + js, 0, 0, Math.PI * 2);
+      ctx.ellipse(-0.6, 2.6 + wb, bodyRx, bodyRy + js, -0.1, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = plumeMid;
+      ctx.fillStyle = bodyMid;
       ctx.beginPath();
-      ctx.ellipse(-1.2, 0.8 + wb, bodyRx - 1, bodyRy - 1 + js, 0, 0, Math.PI * 2);
+      ctx.ellipse(-0.4, 1.2 + wb, bodyRx - 1.0, bodyRy - 1.0 + js, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = bodyLight;
+      ctx.beginPath();
+      ctx.ellipse(2.8, -0.6 + wb, bodyRx * 0.62, bodyRy * 0.62, -0.15, 0, Math.PI * 2);
       ctx.fill();
 
-      const juvPuffs: [number, number, number][] = [
-        [-8.5, -4.5, 6.2], [0, -6, 6.6], [8.5, -4, 6.0],
-        [-9, 4.5, 6.0], [8.5, 4.5, 5.8], [0, 7.2, 6.2],
-      ];
-      juvPuffs.forEach(([px, py, pr]) => {
-        ctx.fillStyle = plumeLight;
+      // Neck & emerging hackle ruff
+      ctx.fillStyle = isRooster ? hackleMid : bodyLight;
+      ctx.beginPath();
+      ctx.ellipse(6.5, -3.5 + wb, 6.2, 7.2, 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      // Scalloped hackle tips
+      ctx.fillStyle = isRooster ? hackleHi : bodyMid;
+      for (let h = 0; h < 3; h++) {
         ctx.beginPath();
-        ctx.arc(px, py + wb, pr, 0, Math.PI * 2);
+        ctx.moveTo(2.5 + h * 3.0, -1.5 + wb);
+        ctx.lineTo(4.0 + h * 3.0, 2.8 + wb);
+        ctx.lineTo(5.6 + h * 3.0, -1.2 + wb);
+        ctx.closePath();
         ctx.fill();
-      });
+      }
 
-      // Layered fluffy Silkie wing
-      ctx.save();
-      ctx.translate(-3.5, 0.5 + wb);
-      ctx.rotate(wingAngle);
-      ctx.fillStyle = plumeShade;
-      ctx.beginPath();
-      ctx.ellipse(-3.5, 1.5, 9.5, 5.8, -0.25, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = plumeLight;
-      ctx.beginPath();
-      ctx.ellipse(-2.8, 0.2, 8.0, 4.4, -0.22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // Layered farm wing
+      drawFarmWing(-3.0, 1.2 + wb, 9.6, 5.5, true);
 
-      // Fluffy Silkie head & dark slate melanistic face
-      ctx.fillStyle = plumeMid;
+      // Sleek farm chicken head
+      ctx.fillStyle = isRooster ? hackleMid : bodyMid;
       ctx.beginPath();
-      ctx.arc(7, -6.5 + wb, 8.2, 0, Math.PI * 2);
+      ctx.arc(8.2, -8.0 + wb, 7.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = faceSlate;
+      ctx.fillStyle = isRooster ? hackleHi : bodyLight;
       ctx.beginPath();
-      ctx.ellipse(9.2, -5.2 + wb, 6.5, 5.8, 0, 0, Math.PI * 2);
+      ctx.arc(7.8, -8.8 + wb, 5.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cream/white farm cheek earlobe
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.ellipse(5.8, -6.2 + wb, 1.9, 2.2, -0.1, 0, Math.PI * 2);
       ctx.fill();
 
       if (!isRooster) {
         ctx.fillStyle = 'rgba(251, 113, 133, 0.36)';
         ctx.beginPath();
-        ctx.ellipse(9.2, -1.8 + wb, 2.5, 1.4, 0, 0, Math.PI * 2);
+        ctx.ellipse(9.6, -4.8 + wb, 2.3, 1.3, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Emerging Silkie pom-pom crest (swept heroic tuft for Rooster, lush round bonnet for Hen!)
+      // Classic serrated red farm comb & wattle
       if (isRooster) {
-        const rCrest: [number, number, number][] = [
-          [5.5, -14.5, 5.6], [10.5, -13.5, 4.8], [1.5, -12.2, 5.0],
-          [7.2, -17.8, 4.6], [3.5, -16.2, 4.8],
-        ];
-        rCrest.forEach(([px, py, pr]) => drawCloudPuff(px, py + wb + crestMotion, pr, plumeShade, crestAccent));
-        // Budding walnut comb + tiny wattle
-        ctx.fillStyle = combDark;
-        ctx.beginPath();
-        ctx.ellipse(10.5, -10.6 + wb, 3.2, 2.1, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = combHi;
-        ctx.fillRect(9.5, -11.4 + wb, 2.2, 1.2);
+        drawSerratedComb(8.2, -14.2 + wb, [
+          { dx: -3.4, dy: 0.6, r: 2.1 },
+          { dx: -0.6, dy: -1.1, r: 2.5 },
+          { dx: 2.4, dy: -0.5, r: 2.2 },
+        ]);
         ctx.fillStyle = wattleColor;
         ctx.beginPath();
-        ctx.ellipse(12.2, -0.4 + wb, 1.8, 2.4, 0.15, 0, Math.PI * 2);
+        ctx.ellipse(12.2, -3.0 + wb, 1.9, 2.7, 0.14, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        const hCrest: [number, number, number][] = [
-          [6.2, -14.2, 6.0], [11.0, -12.8, 5.0], [1.5, -12.2, 5.4],
-          [6.5, -17.6, 5.0], [2.8, -15.6, 4.8], [9.8, -15.6, 4.6],
-        ];
-        hCrest.forEach(([px, py, pr]) => drawCloudPuff(px, py + wb + crestMotion, pr, plumeShade, crestAccent));
-        // Delicate scalloped hen comb
-        ctx.fillStyle = combMid;
+        drawSerratedComb(8.4, -14.0 + wb, [
+          { dx: -1.8, dy: 0.2, r: 1.7 },
+          { dx: 0.8, dy: -0.3, r: 1.85 },
+          { dx: 3.0, dy: 0.4, r: 1.4 },
+        ]);
+        ctx.fillStyle = wattleColor;
         ctx.beginPath();
-        ctx.arc(9.8, -10.5 + wb, 1.8, 0, Math.PI * 2);
-        ctx.arc(11.6, -10.0 + wb, 1.6, 0, Math.PI * 2);
+        ctx.ellipse(12.0, -3.4 + wb, 1.3, 1.8, 0.12, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Signature turquoise earlobe
-      drawTurquoiseEarlobe(5.5, -4.4 + wb, 2.6, 3.2);
-
-      // Sparkling anime Silkie eye
-      drawSilkieEye(10.2, -6.5 + wb, 3.2, 2.9, 1.95);
-
-      // Slate curved beak
-      drawSilkieBeak(14.0, -5.0 + wb, 6.8, 3.8);
+      // Glossy eye & golden farm beak
+      drawFarmEye(10.6, -8.6 + wb, 3.1, 2.8, 1.9);
+      drawFarmBeak(14.4, -7.2 + wb, 6.6, 3.6);
 
       if (sword !== 'none') {
         this.drawSword(ctx, wb, isAttacking, sword, false);
       }
 
     // =========================================================================
-    // 3. TEEN SILKIE (Rooster & Hen)
+    // 3. TEEN FARM ROOSTER & HEN
     // =========================================================================
     } else if (stageKey === 'teen') {
-      const footY = isJumping ? halfH - 3.5 : halfH - 1.5;
+      const footY = isJumping ? halfH - 3.2 : halfH - 1.2;
 
-      // Full multi-cloud Silkie tail (sweeping streamer puffs for Rooster; plush tiered bustle for Hen!)
+      // Sweeping iridescent sickle tail for Rooster; full layered fan tail for Hen
       if (isRooster) {
-        drawCloudPuff(-15.5, -2.5 + wb, 8.2);
-        drawCloudPuff(-20.5, -7.5 + wb, 7.2, tailAccent, plumeLight);
-        drawCloudPuff(-19.0, 3.5 + wb, 6.8);
-        // Sweeping iridescent Silkie tail feather wisps
-        ctx.strokeStyle = isClassicSkin ? '#cbd5e1' : pal.sickles[1];
-        ctx.lineWidth = 2.0;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-18, -8 + wb);
-        ctx.quadraticCurveTo(-28, -16 + wb, -24, -22 + wb);
-        ctx.moveTo(-20, -4 + wb);
-        ctx.quadraticCurveTo(-29, -9 + wb, -27, -15 + wb);
-        ctx.stroke();
+        drawSickleFeather(-13, -3 + wb, -28, -20 + wb, -27, -6 + wb, 4.4, sickleDark, sickleHi);
+        drawSickleFeather(-14, -1 + wb, -26, -13 + wb, -29, 0 + wb, 4.0, sickleMid, sickleHi);
+        drawSickleFeather(-13, 2 + wb, -23, -4 + wb, -25, 5 + wb, 3.4, sickleDark, sickleMid);
       } else {
-        drawCloudPuff(-16, -2 + wb, 8.8);
-        drawCloudPuff(-20.5, -5.5 + wb, 7.6);
-        drawCloudPuff(-19.5, 4 + wb, 7.8);
-        drawCloudPuff(-23, -1 + wb, 6.4);
+        ctx.fillStyle = henTailDark;
+        ctx.beginPath();
+        ctx.moveTo(-12, -3 + wb);
+        ctx.quadraticCurveTo(-22, -13 + wb, -24.5, -8.5 + wb);
+        ctx.lineTo(-26, -1.5 + wb);
+        ctx.lineTo(-22.5, 5.5 + wb);
+        ctx.lineTo(-11, 5 + wb);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = henTailMid;
+        ctx.beginPath();
+        ctx.moveTo(-12, -2 + wb);
+        ctx.lineTo(-22.5, -7.5 + wb);
+        ctx.lineTo(-23, 0.5 + wb);
+        ctx.lineTo(-20, 4.5 + wb);
+        ctx.lineTo(-11, 3.5 + wb);
+        ctx.closePath();
+        ctx.fill();
       }
 
-      // Feathered Silkie shanks + slate feet (small spur for Teen Rooster)
-      drawFeatheredSilkieFeet(footY, -5.5, 5.5, 4.0, 5.0, 6.0, 2.8, isRooster);
+      // Golden scaly farm chicken legs (with emerging rooster spur!)
+      drawFarmLegs(halfH - 9.0 + wb, footY, -5.0, 5.0, 2.8, 6.0, isRooster);
 
-      // Fluffy cloud torso
-      const bodyRx = isRooster ? 16.5 : 17.6;
-      const bodyRy = isRooster ? 13.0 : 13.6;
-      ctx.fillStyle = plumeShade;
+      // Athletic farm torso
+      const bodyRx = isRooster ? 16.0 : 17.2;
+      const bodyRy = isRooster ? 11.8 : 12.6;
+      ctx.fillStyle = bodyShade;
       ctx.beginPath();
-      ctx.ellipse(0, 2.6 + wb, bodyRx, bodyRy + js, 0, 0, Math.PI * 2);
+      ctx.ellipse(-0.8, 3.2 + wb, bodyRx, bodyRy + js, -0.12, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = plumeMid;
+      ctx.fillStyle = bodyMid;
       ctx.beginPath();
-      ctx.ellipse(-1.5, 1.0 + wb, bodyRx - 1.2, bodyRy - 1.2 + js, 0, 0, Math.PI * 2);
+      ctx.ellipse(-0.5, 1.5 + wb, bodyRx - 1.2, bodyRy - 1.2 + js, -0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = bodyLight;
+      ctx.beginPath();
+      ctx.ellipse(3.8, -0.8 + wb, bodyRx * 0.6, bodyRy * 0.58, -0.16, 0, Math.PI * 2);
       ctx.fill();
 
-      const teenPuffs: [number, number, number][] = [
-        [-10.5, -5, 7.5], [0, -7, 8.0], [10.5, -5, 7.4],
-        [-11, 5.5, 7.2], [10.5, 5.5, 7.0], [0, 8.2, 7.6],
-      ];
-      teenPuffs.forEach(([px, py, pr]) => {
-        ctx.fillStyle = plumeLight;
+      // Flowing feathered neck hackles (proud cape for Rooster, soft scalloped collar for Hen)
+      ctx.fillStyle = isRooster ? hackleDark : bodyMid;
+      ctx.beginPath();
+      ctx.ellipse(7.8, -4.5 + wb, 7.6, 8.8, 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isRooster ? hackleMid : bodyLight;
+      ctx.beginPath();
+      ctx.ellipse(8.2, -5.5 + wb, 6.8, 7.8, 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isRooster ? hackleHi : bellyTint;
+      for (let h = 0; h < 4; h++) {
+        const hx = 2.4 + h * 3.2;
         ctx.beginPath();
-        ctx.arc(px, py + wb, pr, 0, Math.PI * 2);
+        ctx.moveTo(hx, -2.0 + wb);
+        ctx.lineTo(hx + 1.5, 3.4 + wb + (h % 2));
+        ctx.lineTo(hx + 3.2, -1.6 + wb);
+        ctx.closePath();
         ctx.fill();
-      });
+      }
 
-      // Fluffy dynamic Silkie wing
-      ctx.save();
-      ctx.translate(-4, -0.5 + wb);
-      ctx.rotate(wingAngle);
-      ctx.fillStyle = plumeShade;
-      ctx.beginPath();
-      ctx.ellipse(-4.8, 1.8, 12.2, 7.2, -0.28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = plumeLight;
-      ctx.beginPath();
-      ctx.ellipse(-4.0, 0.2, 10.4, 5.4, -0.24, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // Detailed cel-shaded farm wing
+      drawFarmWing(-3.8, 0.8 + wb, 12.2, 6.8, true);
 
-      // Snowy Silkie head & dark slate face
-      ctx.fillStyle = plumeMid;
+      // Expressive farm chicken head
+      ctx.fillStyle = isRooster ? hackleMid : bodyMid;
       ctx.beginPath();
-      ctx.arc(8.5, -8.0 + wb, 9.6, 0, Math.PI * 2);
+      ctx.arc(9.8, -10.2 + wb, 8.4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = faceSlate;
+      ctx.fillStyle = isRooster ? hackleHi : bodyLight;
       ctx.beginPath();
-      ctx.ellipse(11.2, -6.4 + wb, 7.6, 6.6, 0, 0, Math.PI * 2);
+      ctx.arc(9.2, -11.2 + wb, 6.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle farm earlobe patch
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.ellipse(6.8, -8.2 + wb, 2.3, 2.7, -0.1, 0, Math.PI * 2);
       ctx.fill();
 
       if (!isRooster) {
         ctx.fillStyle = 'rgba(251, 113, 133, 0.34)';
         ctx.beginPath();
-        ctx.ellipse(11.2, -2.5 + wb, 2.8, 1.6, 0, 0, Math.PI * 2);
+        ctx.ellipse(11.4, -6.2 + wb, 2.8, 1.6, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Glorious Silkie pom-pom crest
+      // Tall 4-peak serrated scarlet comb for Rooster; neat 3-scallop coral comb for Hen
       if (isRooster) {
-        const rCrest: [number, number, number][] = [
-          [7, -17, 7.0], [13, -16, 6.0], [2.2, -14.2, 6.2],
-          [8.8, -21.2, 5.8], [4.8, -19.2, 6.2], [12.5, -19.5, 5.2], [0.2, -11, 5.0],
-        ];
-        rCrest.forEach(([px, py, pr]) => drawCloudPuff(px, py + wb + crestMotion, pr, plumeShade, crestAccent));
-        // Textured walnut comb & wattles
+        drawSerratedComb(9.8, -17.6 + wb, [
+          { dx: -5.2, dy: 1.4, r: 2.5 },
+          { dx: -1.8, dy: -1.2, r: 3.1 },
+          { dx: 1.8, dy: -1.6, r: 3.2 },
+          { dx: 5.0, dy: 0.4, r: 2.5 },
+        ]);
         ctx.fillStyle = combDark;
         ctx.beginPath();
-        ctx.ellipse(12.5, -12.6 + wb, 3.8, 2.4, 0, 0, Math.PI * 2);
+        ctx.ellipse(14.5, -3.2 + wb, 2.4, 3.8, 0.16, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = combHi;
-        ctx.fillRect(11, -13.6 + wb, 3, 1.4);
         ctx.fillStyle = wattleColor;
         ctx.beginPath();
-        ctx.ellipse(14.5, -0.4 + wb, 2.2, 3.2, 0.18, 0, Math.PI * 2);
+        ctx.ellipse(14.2, -3.5 + wb, 2.0, 3.3, 0.16, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Voluminous spherical Silkie Hen bonnet!
-        const hCrest: [number, number, number][] = [
-          [7.8, -16.8, 7.4], [13.2, -15.4, 6.4], [2.4, -14.4, 6.6],
-          [8.0, -21.2, 6.4], [3.8, -19.0, 6.2], [12.0, -19.2, 6.0],
-          [0.2, -10.8, 5.4], [15.5, -12.2, 5.0],
-        ];
-        hCrest.forEach(([px, py, pr]) => drawCloudPuff(px, py + wb + crestMotion, pr, plumeShade, crestAccent));
-        // Dainty sculpted hen rose/walnut comb
-        ctx.fillStyle = combMid;
+        drawSerratedComb(10.0, -17.2 + wb, [
+          { dx: -2.4, dy: 0.4, r: 2.1 },
+          { dx: 0.6, dy: -0.6, r: 2.3 },
+          { dx: 3.4, dy: 0.4, r: 1.9 },
+        ]);
+        ctx.fillStyle = wattleColor;
         ctx.beginPath();
-        ctx.arc(11.6, -12.2 + wb, 2.1, 0, Math.PI * 2);
-        ctx.arc(13.8, -11.6 + wb, 1.8, 0, Math.PI * 2);
+        ctx.ellipse(14.0, -4.0 + wb, 1.7, 2.3, 0.15, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Signature turquoise earlobe
-      drawTurquoiseEarlobe(7.0, -5.4 + wb, 3.3, 4.0);
-
-      // Sparkling anime eye
-      drawSilkieEye(12.2, -7.8 + wb, 3.6, 3.2, 2.2);
-
-      // Slate curved beak
-      drawSilkieBeak(16.8, -6.2 + wb, 8.0, 4.4);
+      // Sparkling eye & sharp golden beak
+      drawFarmEye(12.6, -10.8 + wb, 3.5, 3.1, 2.15);
+      drawFarmBeak(17.0, -9.0 + wb, 7.8, 4.2);
 
       if (sword !== 'none') {
         this.drawSword(ctx, wb, isAttacking, sword, false);
       }
 
     // =========================================================================
-    // 4. ADULT SILKIE (Matches Silkie Sam! Both Majestic Rooster & Queen Hen)
+    // 4. ADULT FARM ROOSTER & REGAL FARM HEN (Heroic Normal Farm Chicken!)
     // =========================================================================
     } else {
-      const footY = isJumping ? halfH - 3.5 : halfH - 1.5;
+      const footY = isJumping ? halfH - 3.2 : halfH - 1.2;
 
-      // Silkie Sam's iconic ultra-fluffy cloud tail!
+      // Iconic arched iridescent rooster sickle tail / plush tiered farm hen tail
       if (isRooster) {
-        drawCloudPuff(-18, -4 + wb, 10);
-        drawCloudPuff(-24, -9 + wb, 9, tailAccent, plumeLight);
-        drawCloudPuff(-22, 3 + wb, 8.5);
-        // Heroic silky tail wisps arching behind the cloud tail
-        ctx.strokeStyle = isClassicSkin ? '#cbd5e1' : pal.sickles[1];
-        ctx.lineWidth = 2.4;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-21, -11 + wb);
-        ctx.quadraticCurveTo(-34, -22 + wb, -28, -28 + wb);
-        ctx.moveTo(-24, -6 + wb);
-        ctx.quadraticCurveTo(-36, -12 + wb, -33, -20 + wb);
-        ctx.stroke();
+        drawSickleFeather(-15, -5 + wb, -34, -27 + wb, -31, -8 + wb, 5.4, sickleDark, sickleHi);
+        drawSickleFeather(-16, -2 + wb, -33, -18 + wb, -35, -1 + wb, 4.8, sickleMid, sickleHi);
+        drawSickleFeather(-15, 1 + wb, -29, -8 + wb, -32, 6 + wb, 4.2, sickleDark, sickleMid);
+        drawSickleFeather(-14, 4 + wb, -25, -1 + wb, -27, 9 + wb, 3.4, bodyShade, bodyLight);
       } else {
-        // Opulent full round Queen Hen Silkie cloud bustle!
-        drawCloudPuff(-18, -3.5 + wb, 10.6);
-        drawCloudPuff(-24, -7.5 + wb, 9.4);
-        drawCloudPuff(-22.5, 4 + wb, 9.4);
-        drawCloudPuff(-26.5, -1.5 + wb, 8.0);
+        // Layered rounded farm hen fan tail
+        ctx.fillStyle = henTailDark;
+        ctx.beginPath();
+        ctx.moveTo(-14, -4 + wb);
+        ctx.quadraticCurveTo(-26, -16 + wb, -29.5, -10 + wb);
+        ctx.lineTo(-31, -1.5 + wb);
+        ctx.lineTo(-27, 6.8 + wb);
+        ctx.lineTo(-13, 6 + wb);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = henTailMid;
+        ctx.beginPath();
+        ctx.moveTo(-14, -2.5 + wb);
+        ctx.lineTo(-27, -9 + wb);
+        ctx.lineTo(-27.8, 0.5 + wb);
+        ctx.lineTo(-24, 5.5 + wb);
+        ctx.lineTo(-13, 4.5 + wb);
+        ctx.closePath();
+        ctx.fill();
+        // Tail highlight feather ribs
+        ctx.strokeStyle = bodyLight;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-15, -1 + wb);
+        ctx.lineTo(-25.5, -6.5 + wb);
+        ctx.moveTo(-15, 1 + wb);
+        ctx.lineTo(-26, -0.5 + wb);
+        ctx.stroke();
       }
 
-      // Feathered Silkie Shanks & Five-Toed Slate Claws (identical craftsmanship to Sam!)
-      drawFeatheredSilkieFeet(footY, -5.5, 6.2, 4.6, 5.8, 6.8, 3.2, isRooster);
+      // Strong golden scaly farm legs + 3-toed claws (+ fighting spur for Rooster!)
+      drawFarmLegs(halfH - 10.5 + wb, footY, -5.5, 5.8, 3.2, 6.8, isRooster);
 
-      // Pure Fluffy Cloud Body (Sam's exact silhouette, slightly plumper for Queen Hen!)
-      const bodyRx = isRooster ? 19.2 : 20.6;
-      const bodyRy = isRooster ? 15.0 : 15.8;
-      ctx.fillStyle = plumeShade;
+      // Proud sculpted farm chicken body
+      const bodyRx = isRooster ? 18.8 : 20.2;
+      const bodyRy = isRooster ? 13.8 : 14.8;
+      ctx.fillStyle = bodyShade;
       ctx.beginPath();
-      ctx.ellipse(0, 3 + wb, bodyRx, bodyRy + js, 0, 0, Math.PI * 2);
+      ctx.ellipse(-1.0, 3.6 + wb, bodyRx, bodyRy + js, -0.12, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = plumeMid;
+      ctx.fillStyle = bodyMid;
       ctx.beginPath();
-      ctx.ellipse(-2, 1 + wb, bodyRx - 1.2, bodyRy - 1.2 + js, 0, 0, Math.PI * 2);
+      ctx.ellipse(-0.6, 1.8 + wb, bodyRx - 1.4, bodyRy - 1.4 + js, -0.12, 0, Math.PI * 2);
+      ctx.fill();
+      // Broad heroic breast highlight
+      ctx.fillStyle = bodyLight;
+      ctx.beginPath();
+      ctx.ellipse(4.8, -0.8 + wb, bodyRx * 0.58, bodyRy * 0.58, -0.18, 0, Math.PI * 2);
       ctx.fill();
 
-      // Soft feathery cloud puffs around torso (matching Sam's bodyPuffs!)
-      const adultPuffs: [number, number, number][] = [
-        [-12, -6, 8.6], [0, -8, 9.2], [12, -6, 8.6],
-        [-13, 6, 8.2], [12, 6, 8.2], [0, 9.2, 8.6],
-      ];
-      adultPuffs.forEach(([px, py, pr]) => {
-        ctx.fillStyle = plumeLight;
+      // Rich cascading farm neck hackles
+      ctx.fillStyle = isRooster ? hackleDark : bodyMid;
+      ctx.beginPath();
+      ctx.ellipse(9.2, -5.5 + wb, 8.8, 10.4, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isRooster ? hackleMid : bodyLight;
+      ctx.beginPath();
+      ctx.ellipse(9.6, -6.6 + wb, 7.8, 9.2, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      // Layered pointed hackle feather tips draping over chest
+      ctx.fillStyle = isRooster ? hackleHi : bellyTint;
+      for (let h = 0; h < 5; h++) {
+        const hx = 2.2 + h * 3.1;
         ctx.beginPath();
-        ctx.arc(px, py + wb, pr, 0, Math.PI * 2);
+        ctx.moveTo(hx, -2.5 + wb);
+        ctx.lineTo(hx + 1.5, 4.4 + wb + (h % 2) * 1.4);
+        ctx.lineTo(hx + 3.2, -2.0 + wb);
+        ctx.closePath();
         ctx.fill();
-      });
+      }
 
-      // Fluffy Layered Wing (Animated Flapping — matches Sam's wing!)
-      ctx.save();
-      ctx.translate(-4, -1 + wb);
-      ctx.rotate(wingAngle);
-      ctx.fillStyle = plumeShade;
-      ctx.beginPath();
-      ctx.ellipse(-6, 2, 14.2, 8.2, -0.3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = plumeLight;
-      ctx.beginPath();
-      ctx.ellipse(-5, 0, 12.2, 6.2, -0.25, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // Detailed cel-shaded farm wing with wing-bar & flight feathers
+      drawFarmWing(-4.2, 0.6 + wb, 14.4, 8.0, true);
 
-      // Silkie Head — snowy plumage & Dark Slate Melanistic Face (exact match to Sam!)
-      ctx.fillStyle = plumeMid;
+      // Proud farm chicken head
+      ctx.fillStyle = isRooster ? hackleMid : bodyMid;
       ctx.beginPath();
-      ctx.arc(10, -9 + wb, 11.2, 0, Math.PI * 2);
+      ctx.arc(11.4, -12.0 + wb, 9.6, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = faceSlate;
+      ctx.fillStyle = isRooster ? hackleHi : bodyLight;
       ctx.beginPath();
-      ctx.ellipse(13, -7 + wb, 8.6, 7.6, 0, 0, Math.PI * 2);
+      ctx.arc(10.8, -13.0 + wb, 7.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cream/white classic farm cheek earlobe
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.ellipse(7.8, -9.6 + wb, 2.7, 3.2, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(7.3, -10.5 + wb, 1.0, 0, Math.PI * 2);
       ctx.fill();
 
       if (!isRooster) {
         ctx.fillStyle = 'rgba(251, 113, 133, 0.34)';
         ctx.beginPath();
-        ctx.ellipse(12.8, -2.8 + wb, 3.2, 1.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(13.2, -7.2 + wb, 3.2, 1.8, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Glorious Fluffy Silkie Pom-Pom Crest (Crown of Clouds!)
+      // Grand 5-peak serrated scarlet Rooster comb + twin wattles / Regal 3-scallop Hen comb + petite wattle
       if (isRooster) {
-        const samCrest: [number, number, number][] = [
-          [8, -19, 8.2], [15, -18, 7.2], [3, -16, 7.2],
-          [10, -24.5, 6.8], [6, -21.5, 7.2], [14, -22.2, 6.2],
-          [0, -12, 6.2], [18, -13, 6.0],
-        ];
-        samCrest.forEach(([px, py, pr]) => drawCloudPuff(px, py + wb + crestMotion, pr, plumeShade, crestAccent));
-
-        // Authentic Textured Walnut / Mulberry Comb & Twin Wattles
+        drawSerratedComb(11.2, -20.6 + wb, [
+          { dx: -6.8, dy: 2.0, r: 2.7 },
+          { dx: -3.2, dy: -1.0, r: 3.4 },
+          { dx: 0.6, dy: -2.2, r: 3.8 },
+          { dx: 4.4, dy: -1.0, r: 3.3 },
+          { dx: 7.4, dy: 1.4, r: 2.5 },
+        ]);
+        // Twin glossy red wattles beneath chin
         ctx.fillStyle = combDark;
         ctx.beginPath();
-        ctx.ellipse(14.2, -14.2 + wb, 4.4, 2.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(16.6, -3.2 + wb, 2.8, 4.6, 0.16, 0, Math.PI * 2);
+        ctx.ellipse(18.6, -2.5 + wb, 2.2, 3.6, 0.22, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = combMid;
-        ctx.beginPath();
-        ctx.ellipse(14.0, -14.8 + wb, 3.2, 1.8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = combHi;
-        ctx.fillRect(13, -15.6 + wb, 2.5, 1.3);
-
         ctx.fillStyle = wattleColor;
         ctx.beginPath();
-        ctx.ellipse(16.2, -0.5 + wb, 2.6, 3.8, 0.16, 0, Math.PI * 2);
-        ctx.ellipse(18.0, 0.2 + wb, 2.1, 3.0, 0.22, 0, Math.PI * 2);
+        ctx.ellipse(16.3, -3.6 + wb, 2.2, 3.9, 0.16, 0, Math.PI * 2);
+        ctx.ellipse(18.3, -2.8 + wb, 1.8, 3.0, 0.22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = combHi;
+        ctx.beginPath();
+        ctx.arc(15.8, -5.0 + wb, 0.95, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Magnificent Full Spherical Queen Hen Silkie Bonnet!
-        const henCrest: [number, number, number][] = [
-          [8.5, -19, 8.6], [15.2, -17.6, 7.6], [2.8, -16.2, 7.6],
-          [9.5, -24.8, 7.4], [4.8, -22.0, 7.4], [14.2, -22.2, 7.0],
-          [0, -12, 6.6], [18.5, -13.5, 6.2], [9.5, -27.2, 5.4],
-        ];
-        henCrest.forEach(([px, py, pr]) => drawCloudPuff(px, py + wb + crestMotion, pr, plumeShade, crestAccent));
-
-        // Regal Dainty Hen Comb & Petite Wattle
-        ctx.fillStyle = combDark;
+        drawSerratedComb(11.6, -20.0 + wb, [
+          { dx: -3.0, dy: 0.6, r: 2.4 },
+          { dx: 0.4, dy: -0.8, r: 2.7 },
+          { dx: 3.8, dy: 0.5, r: 2.2 },
+        ]);
+        // Petite graceful hen wattle
+        ctx.fillStyle = wattleColor;
         ctx.beginPath();
-        ctx.arc(13.2, -13.8 + wb, 2.4, 0, Math.PI * 2);
-        ctx.arc(15.6, -13.2 + wb, 2.1, 0, Math.PI * 2);
+        ctx.ellipse(16.4, -4.4 + wb, 2.0, 2.8, 0.14, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = combHi;
         ctx.beginPath();
-        ctx.arc(13.6, -14.2 + wb, 1.1, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = wattleColor;
-        ctx.beginPath();
-        ctx.ellipse(16.4, -0.6 + wb, 2.0, 2.8, 0.15, 0, Math.PI * 2);
+        ctx.arc(16.0, -5.4 + wb, 0.75, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // SIGNATURE TURQUOISE / SKY-BLUE SILKIE EARLOBE (exact match to Sam!)
-      drawTurquoiseEarlobe(8.0, -6.0 + wb, 3.9, 4.6);
-
-      // Sparkling Anime Eye with Dual Catchlights (exact match to Sam + graceful lashes for Hen!)
-      drawSilkieEye(14.0, -9.0 + wb, 4.1, 3.6, 2.45);
-
-      // Slate Blue-Black Curved Silkie Beak
-      drawSilkieBeak(19.0, -6.8 + wb, 9.2, 5.0);
+      // Sparkling expressive farm eye & curved golden beak
+      drawFarmEye(14.4, -12.6 + wb, 3.9, 3.5, 2.35);
+      drawFarmBeak(19.2, -10.6 + wb, 9.0, 4.8);
 
       // Mighty Iron Sword if equipped
       if (sword !== 'none') {

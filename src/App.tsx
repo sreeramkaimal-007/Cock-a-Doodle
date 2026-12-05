@@ -89,6 +89,16 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const syncedUidRef = useRef<string | null>(null);
   const hasGameAccess = Boolean(currentUser && (isEmailVerified || allowUnverifiedLocalPlay));
+  const [hasPlayedMenuIntro, setHasPlayedMenuIntro] = useState<boolean>(false);
+  const [isMenuIntroPlaying, setIsMenuIntroPlaying] = useState<boolean>(false);
+
+  // Trigger the cinematic opening intro + epic fanfare once upon entering Main Menu after login
+  useEffect(() => {
+    if (hasGameAccess && screen === 'MENU' && !hasPlayedMenuIntro) {
+      setHasPlayedMenuIntro(true);
+      setIsMenuIntroPlaying(true);
+    }
+  }, [hasGameAccess, screen, hasPlayedMenuIntro]);
 
   const syncUserProfile = useCallback(async (user: User) => {
     if (!user.emailVerified) return;
@@ -235,6 +245,9 @@ export default function App() {
       setCurrentUser(null);
       setIsEmailVerified(false);
       setAllowUnverifiedLocalPlay(false);
+      setHasPlayedMenuIntro(false);
+      setIsMenuIntroPlaying(false);
+      audio.stopEpicIntroFanfare(0.15);
       setScreen('MENU');
     } catch (err) {
       console.error('Logout error:', err);
@@ -1200,8 +1213,18 @@ export default function App() {
   // Smoothly crossfades between biome-specific ambient tracks (menus, pause, shop, world transitions)
   // and full level/boss/victory scores based on the player's current biome and progression.
   useEffect(() => {
+    if (screen === 'MENU') {
+      if (!hasGameAccess || isMenuIntroPlaying) {
+        // Keep background loop silent before login or while the epic intro fanfare plays
+        audio.stopMusic(0.25);
+        return;
+      }
+      // After the epic intro opens the main menu, swell into the heroic main menu overture!
+      audio.playMusic('menu_epic', 1.05);
+      return;
+    }
+
     if (
-      screen === 'MENU' ||
       screen === 'PAUSED' ||
       screen === 'SETTINGS' ||
       screen === 'HOW_TO_PLAY' ||
@@ -1214,10 +1237,7 @@ export default function App() {
       screen === 'WORLD_LOADING' ||
       screen === 'RESTART_LOADING'
     ) {
-      const contextLevelId =
-        screen === 'MENU'
-          ? (activeLevelId > 1 ? activeLevelId : Math.min(40, saveData.unlockedLevel || 1))
-          : activeLevelId;
+      const contextLevelId = activeLevelId;
       const contextLevel = LEVELS.find(l => l.id === contextLevelId) || LEVELS[0];
       const isBossDefeatedInSession = Boolean(
         contextLevel.id === 30 && engineRef.current?.level.cockatrice?.state === 'defeated'
@@ -1232,7 +1252,7 @@ export default function App() {
     } else if (screen === 'INTRO_CINEMATIC' || screen === 'DEATH_LOADING') {
       audio.stopMusic(0.35);
     }
-  }, [screen, activeLevelId, saveData.unlockedLevel, saveData.hasCompletedGame, updateMusicForLevel]);
+  }, [screen, activeLevelId, saveData.unlockedLevel, saveData.hasCompletedGame, updateMusicForLevel, hasGameAccess, isMenuIntroPlaying]);
 
   const triggerAdInterstitial = useCallback((
     reason: AdInterstitialRequest['reason'],
@@ -1918,10 +1938,16 @@ export default function App() {
         onChangeDifficulty={handleChangeDifficulty}
         currentUser={currentUser}
         onLogOut={handleLogOut}
+        isMenuIntroPlaying={isMenuIntroPlaying}
+        onFinishMenuIntro={() => setIsMenuIntroPlaying(false)}
+        onReplayMenuIntro={() => {
+          audio.unlock();
+          setIsMenuIntroPlaying(true);
+        }}
       />
 
       {/* Persistent Top-Right Corner Fullscreen, Back to Menu & Log Out Bar on all non-gameplay screens */}
-      {hasGameAccess && screen !== 'PLAYING' && (
+      {hasGameAccess && screen !== 'PLAYING' && !isMenuIntroPlaying && (
         <div className="fixed top-2.5 right-3 sm:top-4 sm:right-5 z-[55] flex items-center gap-2 pointer-events-auto">
           <button
             type="button"
