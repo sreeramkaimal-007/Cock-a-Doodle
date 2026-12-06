@@ -247,7 +247,7 @@ export interface DesertFalcon {
   homeY: number;
   patrolRange: number;
   facing: 'left' | 'right';
-  state: 'soaring' | 'telegraph' | 'swooping' | 'recovering' | 'defeated';
+  state: 'soaring' | 'telegraph' | 'swooping' | 'recovering' | 'defeated' | 'perched' | 'hunting_snake';
   timer: number;
   targetX: number;
   targetY: number;
@@ -260,6 +260,9 @@ export interface DesertFalcon {
   hurtTimer: number;
   variantIndex: number;
   dodgedThisSwoop?: boolean;
+  targetSnakeId?: string;
+  perchX?: number;
+  perchY?: number;
 }
 
 export interface DesertBonePile {
@@ -413,6 +416,7 @@ export interface SeaShark {
   maxHealth: number;
   hurtTimer: number;
   variantIndex: number;
+  targetGullId?: string;
 }
 
 export type SeaFishSpecies =
@@ -446,7 +450,7 @@ export interface CoastalSeagull {
   homeX: number;
   homeY: number;
   facing: 'left' | 'right';
-  state: 'flying' | 'diving_fish' | 'carrying_fish' | 'approaching_raft' | 'resting_on_raft' | 'taking_off';
+  state: 'flying' | 'diving_fish' | 'carrying_fish' | 'approaching_raft' | 'resting_on_raft' | 'resting_on_rock' | 'taking_off' | 'eaten';
   stateTimer: number;
   animTimer: number;
   hasFish: boolean;
@@ -454,6 +458,8 @@ export interface CoastalSeagull {
   caughtFishSpecies?: SeaFishSpecies;
   raftOffsetX: number;
   variantIndex: number;
+  targetRockId?: string;
+  respawnTimer?: number;
 }
 
 export interface Enemy {
@@ -589,6 +595,9 @@ export interface CockatriceBoss {
   displayHealth?: number;
   burnIntensity?: number;
   burntMarksCount?: number;
+  crownBroken?: boolean;
+  crownHits?: number;
+  crownHitFlash?: number;
   isShakingOff?: boolean;
   shakeOffTimer?: number;
   regrowGlowTimer?: number;

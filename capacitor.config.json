@@ -1,5 +1,5 @@
 {
-  "appId": "com.yigro.cockadoodle",
+  "appId": "net.coakadoodle.cockadoodle",
   "appName": "Cock a Doodle",
   "webDir": "dist",
   "server": {

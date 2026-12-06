@@ -1992,7 +1992,7 @@ export const MenuFullBackground: React.FC<MenuFullBackgroundProps> = ({
       }
       ctx.restore();
 
-      // OUR EXACT IN-GAME ARMORED NORMAL FARM CHICKEN (Gold Armor + Sword & Shield, ZERO COMB HELMET!)
+      // OUR EXACT IN-GAME NORMAL FARM CHICKEN (No Armor, No Comb Helmet!)
       drawMenuHeroChicken(
         renderer,
         ctx,
@@ -2003,7 +2003,7 @@ export const MenuFullBackground: React.FC<MenuFullBackgroundProps> = ({
         skin,
         time,
         1.14,
-        true,
+        false,
         true,
         hero.facing,
         {

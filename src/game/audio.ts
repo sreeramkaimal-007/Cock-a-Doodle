@@ -1822,6 +1822,81 @@ class AudioManager {
     this.playNoiseBurst(0.46, 3600, 'bandpass', 0.28, this.sfxGain, 0.03);
   }
 
+  public playCockatriceDeathCaw() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+
+    const now = this.ctx.currentTime;
+    const dur = 1.45;
+
+    // Piercing loud giant-rooster/dragon death CAW!!
+    const cawMain = this.ctx.createOscillator();
+    const cawHarmonic = this.ctx.createOscillator();
+    const cawSub = this.ctx.createOscillator();
+    const formant = this.ctx.createBiquadFilter();
+    const masterGain = this.ctx.createGain();
+
+    cawMain.type = 'sawtooth';
+    cawMain.frequency.setValueAtTime(1180, now);
+    cawMain.frequency.exponentialRampToValueAtTime(1780, now + 0.16);
+    cawMain.frequency.exponentialRampToValueAtTime(1420, now + 0.52);
+    cawMain.frequency.exponentialRampToValueAtTime(340, now + dur);
+
+    cawHarmonic.type = 'square';
+    cawHarmonic.frequency.setValueAtTime(1760, now);
+    cawHarmonic.frequency.exponentialRampToValueAtTime(2420, now + 0.16);
+    cawHarmonic.frequency.exponentialRampToValueAtTime(510, now + dur);
+
+    cawSub.type = 'sawtooth';
+    cawSub.frequency.setValueAtTime(240, now);
+    cawSub.frequency.exponentialRampToValueAtTime(320, now + 0.18);
+    cawSub.frequency.exponentialRampToValueAtTime(72, now + dur);
+
+    // Harsh avian-crow vocal rattle LFO
+    const rattle = this.ctx.createOscillator();
+    const rattleGain = this.ctx.createGain();
+    rattle.frequency.setValueAtTime(42, now);
+    rattle.frequency.linearRampToValueAtTime(24, now + dur);
+    rattleGain.gain.setValueAtTime(95, now);
+    rattle.connect(rattleGain);
+    rattleGain.connect(cawMain.frequency);
+    rattle.start(now);
+    rattle.stop(now + dur + 0.05);
+
+    formant.type = 'bandpass';
+    formant.frequency.setValueAtTime(2200, now);
+    formant.frequency.exponentialRampToValueAtTime(2900, now + 0.2);
+    formant.frequency.exponentialRampToValueAtTime(860, now + dur);
+    formant.Q.value = 1.9;
+
+    masterGain.gain.setValueAtTime(0.001, now);
+    masterGain.gain.linearRampToValueAtTime(0.88, now + 0.055);
+    masterGain.gain.setValueAtTime(0.82, now + 0.45);
+    masterGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    const harmGain = this.ctx.createGain();
+    harmGain.gain.value = 0.42;
+
+    cawMain.connect(formant);
+    cawHarmonic.connect(harmGain);
+    harmGain.connect(formant);
+    cawSub.connect(formant);
+    formant.connect(masterGain);
+    masterGain.connect(this.sfxGain);
+
+    cawMain.start(now);
+    cawHarmonic.start(now);
+    cawSub.start(now);
+    cawMain.stop(now + dur + 0.04);
+    cawHarmonic.stop(now + dur + 0.04);
+    cawSub.stop(now + dur + 0.04);
+
+    // Loud echoing screech-shatter noise blast
+    this.playNoiseBurst(0.85, 2800, 'bandpass', 0.42, this.sfxGain, 0.04);
+    this.playNoiseBurst(0.55, 1100, 'lowpass', 0.36, this.sfxGain, 0.18);
+  }
+
   public playBossFireWindup() {
     if (!this.soundEnabled) return;
     this.initContext();

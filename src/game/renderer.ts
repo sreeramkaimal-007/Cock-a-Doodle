@@ -639,7 +639,7 @@ export class GameRenderer {
 
     const isBaby = !!options?.isBaby;
     const activity = options?.activity ?? 'eat';
-    const morph = ((variantIndex ?? treeIndex) % 4 + 4) % 4;
+    const morph = ((variantIndex ?? treeIndex) % 6 + 6) % 6;
     const palettes = [
       // 0: White-Headed Capuchin
       { fur: '#5c2d16', furDark: '#3b1b0c', furLight: '#854d27', belly: '#fde6c4', face: '#fbd3a8', earInner: '#f4b6c2' },
@@ -649,6 +649,10 @@ export class GameRenderer {
       { fur: '#7c3f1d', furDark: '#4a210d', furLight: '#a16236', belly: '#e7d5c0', face: '#f5c2a8', earInner: '#f4acb7' },
       // 3: Dusky Spider Monkey
       { fur: '#292524', furDark: '#171412', furLight: '#57534e', belly: '#d6ccc2', face: '#a89f96', earInner: '#d4a5a5' },
+      // 4: Silver-Mist Langur
+      { fur: '#64748b', furDark: '#334155', furLight: '#94a3b8', belly: '#f1f5f9', face: '#cbd5e1', earInner: '#fbcfe8' },
+      // 5: Cinnamon Squirrel Monkey
+      { fur: '#b45309', furDark: '#78350f', furLight: '#f59e0b', belly: '#fef3c7', face: '#fde68a', earInner: '#fda4af' },
     ];
     const p = palettes[morph];
 
@@ -1127,9 +1131,68 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  // Level 19: Foxes Chasing the Monkeys in Background Jungle Ridge
+  // Level 19: Foxes Chasing Multi-Color Monkeys in Background Jungle Ridge
   private renderJungleFoxChase(w: number, h: number, camera: Camera, time: number) {
     const ctx = this.ctx;
+    const cyclePeriod = 8.0;
+    const cycleTime = time % cyclePeriod;
+    const cycleNum = Math.floor(time / cyclePeriod);
+    const isPouncing = cycleTime >= 5.2 && cycleTime <= 7.0;
+
+    // Distinct color variations for the chased monkeys!
+    const monkeyCoats = [
+      { fur: '#d97706', light: '#fbbf24', face: '#fef08a', variant: 1 }, // Golden Lion Tamarin
+      { fur: '#5c2d16', light: '#854d27', face: '#fbd3a8', variant: 0 }, // White-Headed Capuchin
+      { fur: '#64748b', light: '#cbd5e1', face: '#f1f5f9', variant: 4 }, // Silver-Mist Langur
+      { fur: '#b45309', light: '#f59e0b', face: '#fde68a', variant: 5 }, // Cinnamon Squirrel Monkey
+      { fur: '#7c3f1d', light: '#a16236', face: '#f5c2a8', variant: 2 }, // Chestnut Macaque
+      { fur: '#292524', light: '#57534e', face: '#d6ccc2', variant: 3 }, // Dusky Spider Monkey
+    ];
+
+    // 1. Panicked Multi-Color Monkeys Fleeing Ahead of the Foxes!
+    for (let m = 0; m < 3; m++) {
+      if (m === 0 && isPouncing) continue;
+      const coat = monkeyCoats[(m * 2 + cycleNum) % monkeyCoats.length];
+      const cycleSpeed = time * 130 + m * 240 + 78;
+      const mx = (((cycleSpeed) - (camera.x * 0.25)) % (w + 200)) - 80;
+      if (mx < -70 || mx > w + 70) continue;
+      const worldX = mx + camera.x * 0.25;
+      const baseY = h - 145 + Math.sin(worldX * 0.004 + 1.5) * 35;
+      const boundY = Math.abs(Math.sin(time * 13 + m * 2.1)) * 18;
+      const my = baseY - 12 - boundY;
+
+      this.renderJungleMonkey(mx, my, time * 1.4, true, m, false, coat.variant, {
+        isBaby: m === 2,
+        activity: 'walk',
+        facingDir: 1,
+        skipBranchOffset: true,
+        hideChirpText: true,
+      });
+
+      // Flying panic sweat drops & "EEK!" tag
+      ctx.save();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(mx - 8, my - 14, 1.8, 0, Math.PI * 2);
+      ctx.arc(mx - 12, my - 11, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      if (m === 1) {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(mx - 12, my - 30, 26, 11, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#dc2626';
+        ctx.font = '700 7px "Silkscreen", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('EEK!', mx + 1, my - 22);
+      }
+      ctx.restore();
+    }
+
+    // 2. Sprinting Foxes in Pursuit
     for (let f = 0; f < 3; f++) {
       const cycleSpeed = time * 130 + f * 240;
       const fx = (((cycleSpeed) - (camera.x * 0.25)) % (w + 200)) - 80;
@@ -1151,6 +1214,34 @@ export class GameRenderer {
       ctx.fill();
 
       ctx.restore();
+    }
+
+    // 3. Comic Chase Scuffle Cloud with Multi-Color Monkey Fur Tufts!
+    if (isPouncing) {
+      const caughtCoat = monkeyCoats[(cycleNum) % monkeyCoats.length];
+      const scuffleX = (((time * 130 + 62) - (camera.x * 0.25)) % (w + 200)) - 80;
+      if (scuffleX >= -70 && scuffleX <= w + 70) {
+        const worldX = scuffleX + camera.x * 0.25;
+        const baseY = h - 145 + Math.sin(worldX * 0.004 + 1.5) * 35;
+        ctx.save();
+        ctx.translate(scuffleX, baseY - 12);
+        const pulse = 1 + Math.sin(time * 14) * 0.14;
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 16 * pulse, 0, Math.PI * 2);
+        ctx.arc(-11, -6, 12 * pulse, 0, Math.PI * 2);
+        ctx.arc(11, -6, 12 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        for (let t = 0; t < 6; t++) {
+          const ang = t * (Math.PI / 3) + time * 6;
+          const dist = 20 + (t % 2) * 6;
+          ctx.fillStyle = t % 2 === 0 ? caughtCoat.fur : caughtCoat.light;
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist * 0.75, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
     }
   }
 
@@ -1448,18 +1539,29 @@ export class GameRenderer {
     }
   }
 
-  // Level 29: Fierce Bears Chasing Snowshoe Hares & Catching Them
+  // Level 29: Fierce Bears Chasing Multi-Color Snowshoe Hares & Catching Them
   private renderSnowyBearHareChase(w: number, h: number, camera: Camera, time: number) {
     const ctx = this.ctx;
     const cyclePeriod = 8.0;
     const cycleTime = time % cyclePeriod;
+    const cycleNum = Math.floor(time / cyclePeriod);
     const isCatching = cycleTime >= 5.2 && cycleTime <= 7.2;
 
-    // 1. Chased Panicked Snowshoe Hares
+    // Distinct natural seasonal & coat color variations for chased snowshoe hares!
+    const hareCoats = [
+      { body: '#ffffff', patch: '#e2e8f0', ear: '#f8fafc', earTip: '#0f172a', tuft: '#ffffff' }, // Arctic Winter White
+      { body: '#b48a64', patch: '#f8fafc', ear: '#a67b5b', earTip: '#292524', tuft: '#d6a87c' }, // Spring Molt Tawny-Spotted
+      { body: '#cbd5e1', patch: '#94a3b8', ear: '#e2e8f0', earTip: '#1e293b', tuft: '#cbd5e1' }, // Frost Silver-Grey
+      { body: '#c28b5a', patch: '#fef3c7', ear: '#9a6439', earTip: '#1c1917', tuft: '#f5c28b' }, // Cinnamon-Fawn
+      { body: '#f5efe6', patch: '#d6c3a5', ear: '#ede2d0', earTip: '#334155', tuft: '#f5efe6' }, // Cream Ivory
+    ];
+
+    // 1. Chased Panicked Snowshoe Hares with Rich Coat Color Variations
     for (let i = 0; i < 3; i++) {
       // If caught hare during catch phase, hide it as it's in the dust cloud
       if (i === 0 && isCatching) continue;
 
+      const coat = hareCoats[(i + cycleNum) % hareCoats.length];
       const speed = 160 + i * 20;
       const hx = (((cycleTime * speed + i * 110 + 200) - (camera.x * 0.45)) % (w + 280)) - 80;
       if (hx < -80 || hx > w + 80) continue;
@@ -1471,18 +1573,30 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(hx, hy);
 
-      // Fluffy white body
-      ctx.fillStyle = '#ffffff';
+      // Fluffy colored snowshoe hare body
+      ctx.fillStyle = coat.body;
       ctx.beginPath();
       ctx.ellipse(0, 0, 9.5, 7.5, -0.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Ears pinned flat backwards in sheer terror!
+      // Natural seasonal molt coat patch on back & flank
+      ctx.fillStyle = coat.patch;
+      ctx.beginPath();
+      ctx.ellipse(-2.5, -1.5, 5.2, 3.6, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cotton-puff tail
       ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-9.5, 2, 3.0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ears pinned flat backwards in sheer terror!
+      ctx.fillStyle = coat.ear;
       ctx.beginPath();
       ctx.ellipse(-7, -4, 8, 2.2, -0.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#0f172a'; // black tips
+      ctx.fillStyle = coat.earTip; // dark tips
       ctx.fillRect(-15, -6, 4, 2.5);
 
       // Wide terrified eyes with pinhead pupils!
@@ -1542,6 +1656,7 @@ export class GameRenderer {
 
     // 3. Comic Catching & Eating Animation!
     if (isCatching) {
+      const caughtCoat = hareCoats[cycleNum % hareCoats.length];
       const catchBaseX = (((cycleTime * 170 + 200) - (camera.x * 0.45)) % (w + 280)) - 80;
       const worldX = catchBaseX + camera.x * 0.45;
       const groundY = h - 85 + Math.sin(worldX * 0.0055 + 2.5) * 22;
@@ -1562,13 +1677,13 @@ export class GameRenderer {
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      // Flying snow particles & white bunny fur tufts
+      // Flying snow particles & matching colored bunny fur tufts!
       for (let p = 0; p < 8; p++) {
         const pAngle = p * (Math.PI / 4) + cycleTime * 5;
         const pDist = 26 + (p % 3) * 8;
         const px = Math.cos(pAngle) * pDist;
         const py = Math.sin(pAngle) * pDist * 0.8;
-        ctx.fillStyle = p % 2 === 0 ? '#ffffff' : '#fbcfe8';
+        ctx.fillStyle = p % 3 === 0 ? caughtCoat.tuft : p % 3 === 1 ? caughtCoat.patch : '#fbcfe8';
         ctx.beginPath();
         ctx.arc(px, py, 3, 0, Math.PI * 2);
         ctx.fill();
@@ -2703,18 +2818,29 @@ export class GameRenderer {
     }
   }
 
-  // Level 10: Scared Sheep Running from Wolves in the Background & Getting Eaten
+  // Level 10: Scared Multi-Color Sheep Running from Wolves in the Background & Getting Eaten
   private renderLevel10SheepWolfChase(w: number, h: number, camera: Camera, time: number) {
     const ctx = this.ctx;
     const cyclePeriod = 8.0;
     const cycleTime = time % cyclePeriod;
+    const cycleNum = Math.floor(time / cyclePeriod);
     const isCatching = cycleTime >= 4.8 && cycleTime <= 7.0;
 
-    // --- 1. Panicked Sheep Running for their Lives! ---
+    // Distinct heritage sheep breed color variations when chased/attacked!
+    const sheepCoats = [
+      { fleece: '#f8fafc', shadow: '#cbd5e1', face: '#334155', ear: '#1e293b', leg: '#1e293b', spot: null as string | null }, // Suffolk Snow-White & Blackface
+      { fleece: '#fef3c7', shadow: '#e7d5a8', face: '#92400e', ear: '#78350f', leg: '#78350f', spot: null as string | null }, // Warm Merino Cream & Tan
+      { fleece: '#faf5ef', shadow: '#d6ccc2', face: '#451a03', ear: '#292524', leg: '#292524', spot: '#5c2d16' },               // Jacob Spotted Ivory & Espresso
+      { fleece: '#cbd5e1', shadow: '#94a3b8', face: '#1e293b', ear: '#0f172a', leg: '#0f172a', spot: null as string | null }, // Herdwick Silver-Grey
+      { fleece: '#d6a472', shadow: '#a67346', face: '#4a210d', ear: '#3b1b0c', leg: '#3b1b0c', spot: '#f8fafc' },               // Caramel-Cinnamon Fleece
+    ];
+
+    // --- 1. Panicked Multi-Color Sheep Running for their Lives! ---
     for (let i = 0; i < 3; i++) {
       // Sheep 2 is the straggler caught and eaten during catch phase
       if (i === 2 && isCatching) continue;
 
+      const coat = sheepCoats[(i + cycleNum) % sheepCoats.length];
       const speed = 175 + i * 15;
       const sx = (((cycleTime * speed + (2 - i) * 130 + 160) - (camera.x * 0.4)) % (w + 320)) - 80;
       if (sx < -90 || sx > w + 90) continue;
@@ -2728,8 +2854,8 @@ export class GameRenderer {
       // Running rightwards away from the wolves
       ctx.scale(-1, 1); // Face right
 
-      // Fluffy woolly body bouncing
-      ctx.fillStyle = '#f8fafc';
+      // Fluffy woolly body bouncing (with distinct breed fleece color!)
+      ctx.fillStyle = coat.fleece;
       ctx.beginPath();
       ctx.arc(0, 0, 14, 0, Math.PI * 2);
       ctx.arc(-8, -4, 11, 0, Math.PI * 2);
@@ -2738,8 +2864,17 @@ export class GameRenderer {
       ctx.arc(6, 6, 10, 0, Math.PI * 2);
       ctx.fill();
 
+      // Spotted patches for spotted heritage breeds
+      if (coat.spot) {
+        ctx.fillStyle = coat.spot;
+        ctx.beginPath();
+        ctx.arc(-5, -3, 5.5, 0, Math.PI * 2);
+        ctx.arc(6, 2, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Shadow under fleece
-      ctx.fillStyle = '#e2e8f0';
+      ctx.fillStyle = coat.shadow;
       ctx.beginPath();
       ctx.arc(-4, 7, 7, 0, Math.PI * 2);
       ctx.arc(6, 7, 7, 0, Math.PI * 2);
@@ -2747,7 +2882,7 @@ export class GameRenderer {
 
       // Frantically galloping legs kicking up dirt
       const legStride = Math.sin(time * 26 + i) * 12;
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = coat.leg;
       ctx.fillRect(-12 - legStride, 10, 3.2, 10);
       ctx.fillRect(-7 + legStride, 10, 3.2, 10);
       ctx.fillRect(5 + legStride, 10, 3.2, 10);
@@ -2759,19 +2894,19 @@ export class GameRenderer {
       ctx.fillRect(20 + Math.cos(time * 25) * 5, 16, 2.5, 2.5);
 
       // Sheep Head (stretched forward in terror)
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = coat.face;
       ctx.beginPath();
       ctx.ellipse(-16, -6, 8, 6, -0.2, 0, Math.PI * 2);
       ctx.fill();
 
       // Woolly cap on head
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = coat.fleece;
       ctx.beginPath();
       ctx.arc(-14, -12, 5.5, 0, Math.PI * 2);
       ctx.fill();
 
       // Floppy ear pinned flat back in sheer terror
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = coat.ear;
       ctx.beginPath();
       ctx.ellipse(-8, -9, 6, 2.5, 0.4, 0, Math.PI * 2);
       ctx.fill();
@@ -2799,7 +2934,7 @@ export class GameRenderer {
       ctx.arc(-5, -16, 1.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Little floating "BAAA!" speech bubble
+      // Little floating "BAA!" speech bubble
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1;
@@ -2840,6 +2975,7 @@ export class GameRenderer {
 
     // --- 3. Comic Catch & Eat Scene! (A sheep gets caught and eaten!) ---
     if (isCatching) {
+      const caughtCoat = sheepCoats[(2 + cycleNum) % sheepCoats.length];
       const catchBaseX = (((cycleTime * 175 + 160) - (camera.x * 0.4)) % (w + 320)) - 80;
       const worldX = catchBaseX + camera.x * 0.4;
       const groundY = h - 90 + Math.sin(worldX * 0.005 + 2.0) * 22;
@@ -2867,11 +3003,11 @@ export class GameRenderer {
         ctx.stroke();
       });
 
-      // Flying tufts of wool around the cloud
-      for (let t = 0; t < 5; t++) {
+      // Flying tufts of matching colored wool around the cloud!
+      for (let t = 0; t < 6; t++) {
         const woolX = Math.sin(cycleTime * 7 + t * 2) * 32;
         const woolY = -24 - Math.abs(Math.cos(cycleTime * 6 + t)) * 26;
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = t % 2 === 0 ? caughtCoat.fleece : (caughtCoat.spot || caughtCoat.shadow);
         ctx.beginPath();
         ctx.arc(woolX, woolY, 4, 0, Math.PI * 2);
         ctx.arc(woolX + 3, woolY + 1, 3, 0, Math.PI * 2);
@@ -9818,34 +9954,95 @@ export class GameRenderer {
     ctx.ellipse(headX - 5, headY + 4, 8, 4.5, -0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Blazing 5-Spire Royal Crimson Flame Crown Comb
-    for (let cIdx = 0; cIdx < 5; cIdx++) {
-      const combH = isSlumpedLookingDown ? 15 : (cIdx === 2 ? 38 : (cIdx === 1 || cIdx === 3 ? 32 : 25));
-      const baseX = headX - 14 + cIdx * 7;
-      ctx.fillStyle = '#b91c1c';
+    // GLEAMING ROYAL GOLD CROWN (Weak-Point Crown — hit this to shatter & disintegrate him!)
+    if (!boss.crownBroken) {
+      const crownFlash = (boss.crownHitFlash ?? 0) > 0;
+      const crownPulse = 0.55 + Math.sin(time * 7) * 0.35;
+      const crownHits = boss.crownHits ?? 0;
+
+      // Subtle radiant golden aura highlighting the Gold Crown target
+      ctx.save();
+      const crownGlow = ctx.createRadialGradient(headX, headY - 26, 3, headX, headY - 26, 26);
+      crownGlow.addColorStop(0, `rgba(254, 240, 138, ${(0.55 * crownPulse).toFixed(2)})`);
+      crownGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = crownGlow;
       ctx.beginPath();
-      ctx.moveTo(baseX, headY - 10);
-      ctx.quadraticCurveTo(baseX + 2, headY - combH * 0.72, baseX + 4, headY - combH);
-      ctx.quadraticCurveTo(baseX + 7, headY - combH * 0.6, baseX + 8.5, headY - 10);
+      ctx.arc(headX, headY - 26, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Royal 5-Point Solid Gold Crown Spires
+      const goldGrad = ctx.createLinearGradient(headX - 18, headY - 46, headX + 18, headY - 12);
+      goldGrad.addColorStop(0, crownFlash ? '#ffffff' : '#fef08a');
+      goldGrad.addColorStop(0.45, crownFlash ? '#fef08a' : '#facc15');
+      goldGrad.addColorStop(1, crownFlash ? '#fde047' : '#d97706');
+      ctx.fillStyle = goldGrad;
+      ctx.beginPath();
+      ctx.moveTo(headX - 17, headY - 13);
+      ctx.lineTo(headX - 19, headY - 31);
+      ctx.lineTo(headX - 10, headY - 22);
+      ctx.lineTo(headX - 7, headY - 39);
+      ctx.lineTo(headX - 2, headY - 24);
+      ctx.lineTo(headX + 1, headY - 44); // Tallest regal center spire
+      ctx.lineTo(headX + 5, headY - 24);
+      ctx.lineTo(headX + 10, headY - 38);
+      ctx.lineTo(headX + 13, headY - 22);
+      ctx.lineTo(headX + 19, headY - 30);
+      ctx.lineTo(headX + 17, headY - 13);
       ctx.closePath();
       ctx.fill();
-      // Fiery orange-gold comb tip glow
-      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Golden Crown Rim Band with Inset Ruby & Emerald Royal Jewels
+      ctx.fillStyle = crownFlash ? '#ffffff' : '#f59e0b';
       ctx.beginPath();
-      ctx.moveTo(baseX + 2, headY - combH * 0.62);
-      ctx.lineTo(baseX + 4, headY - combH);
-      ctx.lineTo(baseX + 6.2, headY - combH * 0.62);
-      ctx.closePath();
+      ctx.roundRect(headX - 17, headY - 19, 34, 7.5, 3);
       ctx.fill();
       ctx.fillStyle = '#fef08a';
+      ctx.fillRect(headX - 15, headY - 18, 30, 2);
+
+      // Glowing crown gems (Ruby center, Emerald flanks)
+      ctx.fillStyle = '#ef4444';
       ctx.beginPath();
-      ctx.arc(baseX + 4, headY - combH + 3.2, 1.8, 0, Math.PI * 2);
+      ctx.arc(headX + 1, headY - 15.2, 2.8, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(headX - 9, headY - 15.2, 2.1, 0, Math.PI * 2);
+      ctx.arc(headX + 10, headY - 15.2, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Golden orb tips on the 3 main spires + specular twinkle
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(headX + 1, headY - 44, 2.4, 0, Math.PI * 2);
+      ctx.arc(headX - 7, headY - 39, 1.9, 0, Math.PI * 2);
+      ctx.arc(headX + 10, headY - 38, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Visible dark cracks appearing across the Gold Crown as the player strikes it!
+      if (crownHits > 0) {
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(headX - 4, headY - 14);
+        ctx.lineTo(headX - 1, headY - 22);
+        ctx.lineTo(headX + 3, headY - 29);
+        if (crownHits >= 2) {
+          ctx.moveTo(headX + 8, headY - 14);
+          ctx.lineTo(headX + 6, headY - 23);
+          ctx.lineTo(headX + 10, headY - 31);
+        }
+        if (crownHits >= 3) {
+          ctx.moveTo(headX - 12, headY - 14);
+          ctx.lineTo(headX - 9, headY - 24);
+          ctx.lineTo(headX - 14, headY - 29);
+        }
+        ctx.stroke();
+      }
     }
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.roundRect(headX - 14, headY - 15, 29, 6, 3);
-    ctx.fill();
 
     // Glossy Hanging Crimson Wattles
     ctx.fillStyle = '#b91c1c';
@@ -10092,16 +10289,16 @@ export class GameRenderer {
       });
     }
 
-    // 6. Exploding into Bright Ashes Blast Aura & Pixel Ash Shards
+    // 6. Disintegrating into Golden Crown Dust & Pixel Ash Shards!
     if (isExplodingAshes) {
       const t = boss.defeatTimer || 0;
-      const burstAlpha = Math.max(0, 1 - t / 1.4);
+      const burstAlpha = Math.max(0, 1 - t / 1.65);
       if (burstAlpha > 0) {
         ctx.save();
-        const blastR = 60 + t * 290;
+        const blastR = 65 + t * 295;
         const ashGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, blastR);
         ashGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(1, burstAlpha * 1.25)})`);
-        ashGrad.addColorStop(0.35, `rgba(254, 240, 138, ${burstAlpha * 0.85})`);
+        ashGrad.addColorStop(0.32, `rgba(253, 224, 71, ${burstAlpha * 0.9})`);
         ashGrad.addColorStop(0.65, `rgba(203, 213, 225, ${burstAlpha * 0.55})`);
         ashGrad.addColorStop(1, 'rgba(148, 163, 184, 0)');
         ctx.fillStyle = ashGrad;
@@ -10110,22 +10307,26 @@ export class GameRenderer {
         ctx.fill();
 
         // Crisp 8-bit expanding shockwave rings
-        ctx.strokeStyle = `rgba(255, 255, 255, ${burstAlpha})`;
+        ctx.strokeStyle = `rgba(254, 240, 138, ${burstAlpha})`;
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(cx, cy, 24 + t * 240, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 24 + t * 245, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Pixelated ash & luminous ember chunks bursting outward
-        for (let i = 0; i < 18; i++) {
-          const angle = (i / 18) * Math.PI * 2 + t * 0.7;
-          const dist = 20 + t * (120 + (i % 4) * 45);
-          const ax = cx + Math.cos(angle) * dist;
-          const ay = cy + Math.sin(angle) * dist - t * 28;
-          const sz = Math.max(2, (6 - t * 2.5));
-          ctx.fillStyle = i % 3 === 0 ? '#ffffff' : (i % 3 === 1 ? '#cbd5e1' : '#334155');
+        // Rising pixelated disintegration cubes peeling off his dissolving silhouette!
+        for (let i = 0; i < 34; i++) {
+          const seedX = Math.sin(i * 12.9898) * 78;
+          const seedY = Math.cos(i * 78.233) * 62;
+          const driftX = seedX + Math.sin(i * 3.1 + t * 5) * (22 + t * 95);
+          const driftY = seedY - t * (95 + (i % 5) * 34);
+          const sz = Math.max(2, 7.5 - t * 3.6);
+          ctx.fillStyle =
+            i % 4 === 0 ? '#fde047' :
+            i % 4 === 1 ? '#ffffff' :
+            i % 4 === 2 ? '#cbd5e1' :
+            '#475569';
           ctx.globalAlpha = burstAlpha;
-          ctx.fillRect(ax - sz / 2, ay - sz / 2, sz, sz);
+          ctx.fillRect(cx + driftX - sz / 2, cy + driftY - sz / 2, sz, sz);
         }
         ctx.restore();
       }
@@ -10602,7 +10803,7 @@ export class GameRenderer {
       ];
       fullText = introDialogues[boss.dialogueIndex] || '';
     } else {
-      fullText = "no No NOOOOOOO!";
+      fullText = "NOOOOOOOOOOO!!!";
     }
     const displayText = fullText.slice(0, boss.dialogueCharIndex);
 
@@ -10788,33 +10989,45 @@ export class GameRenderer {
     ctx.ellipse(-5, 4, 8, 4.5, -0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Blazing 5-Spire Royal Crimson Flame Crown Comb
-    for (let cIdx = 0; cIdx < 5; cIdx++) {
-      const combH = isDefeatTalk ? 22 : (cIdx === 2 ? 36 : (cIdx === 1 || cIdx === 3 ? 30 : 24));
-      const baseX = -14 + cIdx * 7;
-      ctx.fillStyle = '#b91c1c';
+    // Matching Royal Gold Crown in portrait (shattered/gone when defeated!)
+    if (!isDefeatTalk && !boss.crownBroken) {
+      const pGold = ctx.createLinearGradient(-16, -42, 16, -12);
+      pGold.addColorStop(0, '#fef08a');
+      pGold.addColorStop(0.5, '#facc15');
+      pGold.addColorStop(1, '#d97706');
+      ctx.fillStyle = pGold;
       ctx.beginPath();
-      ctx.moveTo(baseX, -10);
-      ctx.quadraticCurveTo(baseX + 2, -combH * 0.72, baseX + 4, -combH);
-      ctx.quadraticCurveTo(baseX + 7, -combH * 0.6, baseX + 8.5, -10);
+      ctx.moveTo(-16, -12);
+      ctx.lineTo(-18, -29);
+      ctx.lineTo(-9, -20);
+      ctx.lineTo(-6, -36);
+      ctx.lineTo(-1, -22);
+      ctx.lineTo(2, -41);
+      ctx.lineTo(6, -22);
+      ctx.lineTo(10, -35);
+      ctx.lineTo(13, -20);
+      ctx.lineTo(18, -28);
+      ctx.lineTo(16, -12);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f59e0b';
       ctx.beginPath();
-      ctx.moveTo(baseX + 2, -combH * 0.62);
-      ctx.lineTo(baseX + 4, -combH);
-      ctx.lineTo(baseX + 6.2, -combH * 0.62);
-      ctx.closePath();
+      ctx.roundRect(-16, -18, 32, 7, 3);
       ctx.fill();
-      ctx.fillStyle = '#fef08a';
+      ctx.fillStyle = '#ef4444';
       ctx.beginPath();
-      ctx.arc(baseX + 4, -combH + 3.2, 1.8, 0, Math.PI * 2);
+      ctx.arc(1, -14.5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(-8, -14.5, 1.8, 0, Math.PI * 2);
+      ctx.arc(9.5, -14.5, 1.8, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.roundRect(-14, -15, 29, 6, 3);
-    ctx.fill();
 
     // Glossy Hanging Crimson Wattles
     ctx.fillStyle = '#b91c1c';
@@ -16110,9 +16323,10 @@ export class GameRenderer {
         ctx.globalAlpha = 0.55;
       }
       ctx.translate(sx + f.width / 2, sy + f.height / 2);
-      if (f.state === 'swooping') {
+      if (f.state === 'swooping' || f.state === 'hunting_snake') {
         ctx.rotate(f.facing === 'right' ? 0.24 : -0.24);
       }
+      const isPerchedSitting = f.state === 'perched' && Math.hypot((f.perchX ?? f.x) - f.x, (f.perchY ?? f.y) - f.y) < 12;
       this.drawFalconSprite(
         ctx,
         f.width,
@@ -16122,7 +16336,8 @@ export class GameRenderer {
         1.15,
         f.variantIndex,
         false,
-        false
+        false,
+        isPerchedSitting
       );
       ctx.restore();
     });
@@ -18042,6 +18257,7 @@ export class GameRenderer {
   public renderCoastalSeagulls(seagulls: CoastalSeagull[], camera: Camera, time: number) {
     const ctx = this.ctx;
     seagulls.forEach(g => {
+      if (g.state === 'eaten') return;
       const sx = Math.round(g.x - camera.x);
       const sy = Math.round(g.y - camera.y);
       if (sx < -80 || sx > this.canvas.width + 80) return;
@@ -18051,13 +18267,14 @@ export class GameRenderer {
       if (g.state === 'diving_fish') {
         ctx.rotate(g.facing === 'right' ? 0.45 : -0.45);
       }
+      const spriteState = g.state === 'resting_on_rock' ? 'resting_on_raft' : g.state;
       this.drawSeagullSprite(
         ctx,
         g.animTimer + time * 0.2,
         1.05,
         g.facing === 'left',
         g.variantIndex,
-        g.state,
+        spriteState,
         g.hasFish,
         g.caughtFishSpecies || 'silver_mackerel'
       );
