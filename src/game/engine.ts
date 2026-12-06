@@ -2403,17 +2403,18 @@ export class GameEngine {
       });
     }
 
-    // Prickly Desert Cactuses (World 7): needle prick damage, bounce knockback & cactus spine burst!
-    if (this.level.cacti) {
+    // Prickly Desert Cactuses (World 7): needle prick damage, bounce knockback & cactus spine burst when getting close!
+    if (this.level.cacti && !this.shieldSnatchCutscene?.active) {
       this.level.cacti.forEach(c => {
         if (c.hitCooldown && c.hitCooldown > 0) {
           c.hitCooldown = Math.max(0, c.hitCooldown - dt);
         }
-        const insetX = 5;
-        const insetTop = 5;
-        const cLeft = c.x + insetX;
-        const cRight = c.x + c.width - insetX;
-        const cTop = c.y - c.height + insetTop;
+        // Slightly expanded horizontal prick zone so getting close to the outer spines pricks you
+        const padX = 6;
+        const padTop = 2;
+        const cLeft = c.x - padX;
+        const cRight = c.x + c.width + padX;
+        const cTop = c.y - c.height - padTop;
         const cBottom = c.y;
 
         if (
@@ -2422,25 +2423,32 @@ export class GameEngine {
           this.player.y + this.player.height > cTop &&
           this.player.y < cBottom
         ) {
-          // Walk-through desert cactuses: brush past safely with a gentle petal & sand rustle
-          if (!c.hitCooldown || c.hitCooldown <= 0) {
-            c.hitCooldown = 0.85;
-            const cactusCenterX = c.x + c.width / 2;
-            this.reportEncounter('desert_cactus');
+          const cactusCenterX = c.x + c.width / 2;
+          const playerCenterX = this.player.x + this.player.width / 2;
+          this.reportEncounter('desert_cactus');
 
-            for (let i = 0; i < 6; i++) {
-              const angle = -Math.PI * 0.2 - Math.random() * Math.PI * 0.6;
-              const speed = 35 + Math.random() * 55;
+          if ((!c.hitCooldown || c.hitCooldown <= 0) && this.player.invulnerableTimer <= 0) {
+            c.hitCooldown = 0.85;
+            const knockDir = playerCenterX < cactusCenterX ? -1 : 1;
+
+            audio.playCactusPrick();
+            this.takeDamage(1, knockDir);
+            this.addFloatingText('OUCH! PRICK!', playerCenterX, this.player.y - 16, '#bef264');
+
+            // Sharp needle & cactus spine burst radiating outward
+            for (let i = 0; i < 12; i++) {
+              const angle = -Math.PI * 0.1 - Math.random() * Math.PI * 0.8;
+              const speed = 65 + Math.random() * 95;
               this.particles.push({
-                x: cactusCenterX + (Math.random() - 0.5) * (c.width * 0.6),
-                y: cTop + Math.random() * (c.height * 0.65),
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed - 12,
-                size: 2.2 + Math.random() * 1.2,
-                color: i % 3 === 0 ? '#fde68a' : i % 3 === 1 ? '#4ade80' : '#fb7185',
-                life: 0.35 + Math.random() * 0.16,
-                maxLife: 0.52,
-                gravity: 120,
+                x: cactusCenterX + (Math.random() - 0.5) * (c.width * 0.7),
+                y: cTop + Math.random() * (c.height * 0.75),
+                vx: Math.cos(angle) * speed + knockDir * 40,
+                vy: Math.sin(angle) * speed - 25,
+                size: i % 2 === 0 ? 2.6 : 1.9,
+                color: i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#ffffff' : '#4ade80',
+                life: 0.38 + Math.random() * 0.18,
+                maxLife: 0.56,
+                gravity: 160,
               });
             }
           }

@@ -2,6 +2,7 @@ import { SaveData, ArmorType, CombArmorType, SwordType, ChickenGender } from './
 import { CHICKEN_SKINS } from './skins';
 import { normalizeDailyChallengesSave } from './dailyChallenges';
 import { isValidCombArmor, UNLOCKABLE_COMB_ARMORS } from './combArmor';
+import { DEFAULT_PROFILE_CUSTOMIZATION, sanitizeProfileCustomization } from './profile';
 
 const SAVE_KEY = 'chick_jumpers_save_v1';
 
@@ -38,6 +39,7 @@ const DEFAULT_SAVE: SaveData = {
   unlockedArmors: [],
   unlockedCombArmors: ['copper_crest'],
   unlockedSwords: [],
+  ...DEFAULT_PROFILE_CUSTOMIZATION,
 };
 
 export function loadSaveData(): SaveData {
@@ -139,6 +141,15 @@ export function loadSaveData(): SaveData {
         fluffyGlider: false,
         goldenPlumage: false
       },
+      ...sanitizeProfileCustomization({
+        displayName: parsed.displayName,
+        profileAvatarPixels: parsed.profileAvatarPixels,
+        profileNameStyle: parsed.profileNameStyle,
+        profileFrameStyle: parsed.profileFrameStyle,
+        profileTitle: parsed.profileTitle,
+        profileBio: parsed.profileBio,
+        profileBannerTheme: parsed.profileBannerTheme,
+      }),
     };
   } catch (err) {
     console.error('Failed to load save data:', err);

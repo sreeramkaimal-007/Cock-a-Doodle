@@ -597,7 +597,8 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(116 * s);
     const bh = Math.ceil(116 * s);
-    const outlineThickness = Math.max(1.4, Math.min(2.3, 1.6 * Math.sqrt(s)));
+    const baseOutline = Math.max(1.4, Math.min(2.3, 1.6 * Math.sqrt(s)));
+    const outlineThickness = isScared ? Math.max(2.1, baseOutline + 0.5) : baseOutline;
     ctx.save();
     ctx.translate(tx, ty);
     this.drawCartoonOutlined(
@@ -1172,14 +1173,20 @@ export class GameRenderer {
       // Flying panic sweat drops & "EEK!" tag
       ctx.save();
       ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.arc(mx - 8, my - 14, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
       ctx.arc(mx - 12, my - 11, 1.4, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
       if (m === 1) {
         ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.roundRect(mx - 12, my - 30, 26, 11, 3);
         ctx.fill();
@@ -1226,20 +1233,30 @@ export class GameRenderer {
         ctx.save();
         ctx.translate(scuffleX, baseY - 12);
         const pulse = 1 + Math.sin(time * 14) * 0.14;
-        ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
-        ctx.beginPath();
-        ctx.arc(0, 0, 16 * pulse, 0, Math.PI * 2);
-        ctx.arc(-11, -6, 12 * pulse, 0, Math.PI * 2);
-        ctx.arc(11, -6, 12 * pulse, 0, Math.PI * 2);
-        ctx.fill();
-        for (let t = 0; t < 6; t++) {
-          const ang = t * (Math.PI / 3) + time * 6;
-          const dist = 20 + (t % 2) * 6;
-          ctx.fillStyle = t % 2 === 0 ? caughtCoat.fur : caughtCoat.light;
-          ctx.beginPath();
-          ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist * 0.75, 2.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        this.drawCartoonOutlined(
+          ctx,
+          96,
+          84,
+          48,
+          44,
+          (octx) => {
+            octx.fillStyle = 'rgba(241, 245, 249, 0.96)';
+            octx.beginPath();
+            octx.arc(0, 0, 16 * pulse, 0, Math.PI * 2);
+            octx.arc(-11, -6, 12 * pulse, 0, Math.PI * 2);
+            octx.arc(11, -6, 12 * pulse, 0, Math.PI * 2);
+            octx.fill();
+            for (let t = 0; t < 6; t++) {
+              const ang = t * (Math.PI / 3) + time * 6;
+              const dist = 20 + (t % 2) * 6;
+              octx.fillStyle = t % 2 === 0 ? caughtCoat.fur : caughtCoat.light;
+              octx.beginPath();
+              octx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist * 0.75, 2.8, 0, Math.PI * 2);
+              octx.fill();
+            }
+          },
+          2.0
+        );
         ctx.restore();
       }
     }
@@ -1573,50 +1590,67 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(hx, hy);
 
-      // Fluffy colored snowshoe hare body
-      ctx.fillStyle = coat.body;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 9.5, 7.5, -0.2, 0, Math.PI * 2);
-      ctx.fill();
+      this.drawCartoonOutlined(
+        ctx,
+        64,
+        52,
+        34,
+        28,
+        (octx) => {
+          // Fluffy colored snowshoe hare body
+          octx.fillStyle = coat.body;
+          octx.beginPath();
+          octx.ellipse(0, 0, 9.5, 7.5, -0.2, 0, Math.PI * 2);
+          octx.fill();
 
-      // Natural seasonal molt coat patch on back & flank
-      ctx.fillStyle = coat.patch;
-      ctx.beginPath();
-      ctx.ellipse(-2.5, -1.5, 5.2, 3.6, -0.25, 0, Math.PI * 2);
-      ctx.fill();
+          // Natural seasonal molt coat patch on back & flank
+          octx.fillStyle = coat.patch;
+          octx.beginPath();
+          octx.ellipse(-2.5, -1.5, 5.2, 3.6, -0.25, 0, Math.PI * 2);
+          octx.fill();
 
-      // Cotton-puff tail
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(-9.5, 2, 3.0, 0, Math.PI * 2);
-      ctx.fill();
+          // Cotton-puff tail
+          octx.fillStyle = '#ffffff';
+          octx.beginPath();
+          octx.arc(-9.5, 2, 3.0, 0, Math.PI * 2);
+          octx.fill();
 
-      // Ears pinned flat backwards in sheer terror!
-      ctx.fillStyle = coat.ear;
-      ctx.beginPath();
-      ctx.ellipse(-7, -4, 8, 2.2, -0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = coat.earTip; // dark tips
-      ctx.fillRect(-15, -6, 4, 2.5);
+          // Ears pinned flat backwards in sheer terror!
+          octx.fillStyle = coat.ear;
+          octx.beginPath();
+          octx.ellipse(-7, -4, 8, 2.2, -0.2, 0, Math.PI * 2);
+          octx.fill();
+          octx.fillStyle = coat.earTip; // dark tips
+          octx.fillRect(-15, -6, 4, 2.5);
 
-      // Wide terrified eyes with pinhead pupils!
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(6, -4, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(6.5, -4, 0.8, 0, Math.PI * 2);
-      ctx.fill();
+          // Wide terrified eyes with pinhead pupils!
+          octx.fillStyle = '#ffffff';
+          octx.beginPath();
+          octx.arc(6, -4, 2.5, 0, Math.PI * 2);
+          octx.fill();
+          octx.strokeStyle = '#09090b';
+          octx.lineWidth = 0.8;
+          octx.stroke();
+          octx.fillStyle = '#0f172a';
+          octx.beginPath();
+          octx.arc(6.5, -4, 0.8, 0, Math.PI * 2);
+          octx.fill();
 
-      // Screaming mouth
-      ctx.fillStyle = '#1c1917';
-      ctx.fillRect(8, -1.5, 2, 2.5);
+          // Screaming mouth
+          octx.fillStyle = '#1c1917';
+          octx.fillRect(8, -1.5, 2, 2.5);
+        },
+        2.0
+      );
 
       // Sweat droplets flying off
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(-4, -8, 1.5, 2);
-      ctx.fillRect(-7, -10, 1.5, 2);
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 0.8;
+      ctx.fillRect(-4, -8, 1.8, 2.2);
+      ctx.strokeRect(-4, -8, 1.8, 2.2);
+      ctx.fillRect(-7, -10, 1.8, 2.2);
+      ctx.strokeRect(-7, -10, 1.8, 2.2);
 
       ctx.restore();
     }
@@ -1664,33 +1698,42 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(catchBaseX, groundY - 14);
 
-      // Big cartoon snow explosion cloud!
       const puffScale = 1 + Math.sin((cycleTime - 5.2) * 10) * 0.2;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(0, 0, 22 * puffScale, 0, Math.PI * 2);
-      ctx.arc(-14, -8, 16 * puffScale, 0, Math.PI * 2);
-      ctx.arc(14, -8, 16 * puffScale, 0, Math.PI * 2);
-      ctx.arc(0, -18, 18 * puffScale, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      this.drawCartoonOutlined(
+        ctx,
+        124,
+        116,
+        62,
+        62,
+        (octx) => {
+          // Big cartoon snow explosion cloud!
+          octx.fillStyle = '#ffffff';
+          octx.beginPath();
+          octx.arc(0, 0, 22 * puffScale, 0, Math.PI * 2);
+          octx.arc(-14, -8, 16 * puffScale, 0, Math.PI * 2);
+          octx.arc(14, -8, 16 * puffScale, 0, Math.PI * 2);
+          octx.arc(0, -18, 18 * puffScale, 0, Math.PI * 2);
+          octx.fill();
 
-      // Flying snow particles & matching colored bunny fur tufts!
-      for (let p = 0; p < 8; p++) {
-        const pAngle = p * (Math.PI / 4) + cycleTime * 5;
-        const pDist = 26 + (p % 3) * 8;
-        const px = Math.cos(pAngle) * pDist;
-        const py = Math.sin(pAngle) * pDist * 0.8;
-        ctx.fillStyle = p % 3 === 0 ? caughtCoat.tuft : p % 3 === 1 ? caughtCoat.patch : '#fbcfe8';
-        ctx.beginPath();
-        ctx.arc(px, py, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
+          // Flying snow particles & matching colored bunny fur tufts!
+          for (let p = 0; p < 8; p++) {
+            const pAngle = p * (Math.PI / 4) + cycleTime * 5;
+            const pDist = 26 + (p % 3) * 8;
+            const px = Math.cos(pAngle) * pDist;
+            const py = Math.sin(pAngle) * pDist * 0.8;
+            octx.fillStyle = p % 3 === 0 ? caughtCoat.tuft : p % 3 === 1 ? caughtCoat.patch : '#fbcfe8';
+            octx.beginPath();
+            octx.arc(px, py, 3, 0, Math.PI * 2);
+            octx.fill();
+          }
+        },
+        2.0
+      );
 
-      // Comic "CHOMP!" starburst badge
+      // Comic "CHOMP!" starburst badge with bold black outline
       ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       for (let s = 0; s < 10; s++) {
         const sAngle = (s / 10) * Math.PI * 2;
@@ -1702,6 +1745,7 @@ export class GameRenderer {
       }
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
 
       // "CHOMP!" text
       ctx.fillStyle = '#b91c1c';
@@ -2851,101 +2895,124 @@ export class GameRenderer {
 
       ctx.save();
       ctx.translate(sx, sy);
-      // Running rightwards away from the wolves
-      ctx.scale(-1, 1); // Face right
 
-      // Fluffy woolly body bouncing (with distinct breed fleece color!)
-      ctx.fillStyle = coat.fleece;
-      ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
-      ctx.arc(-8, -4, 11, 0, Math.PI * 2);
-      ctx.arc(8, -3, 11, 0, Math.PI * 2);
-      ctx.arc(-4, 6, 10, 0, Math.PI * 2);
-      ctx.arc(6, 6, 10, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Spotted patches for spotted heritage breeds
-      if (coat.spot) {
-        ctx.fillStyle = coat.spot;
-        ctx.beginPath();
-        ctx.arc(-5, -3, 5.5, 0, Math.PI * 2);
-        ctx.arc(6, 2, 4.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Shadow under fleece
-      ctx.fillStyle = coat.shadow;
-      ctx.beginPath();
-      ctx.arc(-4, 7, 7, 0, Math.PI * 2);
-      ctx.arc(6, 7, 7, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Frantically galloping legs kicking up dirt
       const legStride = Math.sin(time * 26 + i) * 12;
-      ctx.fillStyle = coat.leg;
-      ctx.fillRect(-12 - legStride, 10, 3.2, 10);
-      ctx.fillRect(-7 + legStride, 10, 3.2, 10);
-      ctx.fillRect(5 + legStride, 10, 3.2, 10);
-      ctx.fillRect(10 - legStride, 10, 3.2, 10);
+      this.drawCartoonOutlined(
+        ctx,
+        92,
+        76,
+        46,
+        40,
+        (octx) => {
+          octx.save();
+          // Running rightwards away from the wolves
+          octx.scale(-1, 1); // Face right
 
-      // Kicked up turf and grass clods
-      ctx.fillStyle = '#15803d';
-      ctx.fillRect(16 + Math.sin(time * 30) * 4, 18, 3, 2.5);
-      ctx.fillRect(20 + Math.cos(time * 25) * 5, 16, 2.5, 2.5);
+          // Fluffy woolly body bouncing (with distinct breed fleece color!)
+          octx.fillStyle = coat.fleece;
+          octx.beginPath();
+          octx.arc(0, 0, 14, 0, Math.PI * 2);
+          octx.arc(-8, -4, 11, 0, Math.PI * 2);
+          octx.arc(8, -3, 11, 0, Math.PI * 2);
+          octx.arc(-4, 6, 10, 0, Math.PI * 2);
+          octx.arc(6, 6, 10, 0, Math.PI * 2);
+          octx.fill();
 
-      // Sheep Head (stretched forward in terror)
-      ctx.fillStyle = coat.face;
-      ctx.beginPath();
-      ctx.ellipse(-16, -6, 8, 6, -0.2, 0, Math.PI * 2);
-      ctx.fill();
+          // Spotted patches for spotted heritage breeds
+          if (coat.spot) {
+            octx.fillStyle = coat.spot;
+            octx.beginPath();
+            octx.arc(-5, -3, 5.5, 0, Math.PI * 2);
+            octx.arc(6, 2, 4.8, 0, Math.PI * 2);
+            octx.fill();
+          }
 
-      // Woolly cap on head
-      ctx.fillStyle = coat.fleece;
-      ctx.beginPath();
-      ctx.arc(-14, -12, 5.5, 0, Math.PI * 2);
-      ctx.fill();
+          // Shadow under fleece
+          octx.fillStyle = coat.shadow;
+          octx.beginPath();
+          octx.arc(-4, 7, 7, 0, Math.PI * 2);
+          octx.arc(6, 7, 7, 0, Math.PI * 2);
+          octx.fill();
 
-      // Floppy ear pinned flat back in sheer terror
-      ctx.fillStyle = coat.ear;
-      ctx.beginPath();
-      ctx.ellipse(-8, -9, 6, 2.5, 0.4, 0, Math.PI * 2);
-      ctx.fill();
+          // Frantically galloping legs kicking up dirt
+          octx.fillStyle = coat.leg;
+          octx.fillRect(-12 - legStride, 10, 3.2, 10);
+          octx.fillRect(-7 + legStride, 10, 3.2, 10);
+          octx.fillRect(5 + legStride, 10, 3.2, 10);
+          octx.fillRect(10 - legStride, 10, 3.2, 10);
 
-      // HUGE terrified eye looking backwards with pinpoint pupil!
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(-14, -7, 3.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#000000';
-      ctx.beginPath();
-      ctx.arc(-12.8, -7, 1.3, 0, Math.PI * 2); // Looking back at wolf!
-      ctx.fill();
+          // Kicked up turf and grass clods
+          octx.fillStyle = '#15803d';
+          octx.fillRect(16 + Math.sin(time * 30) * 4, 18, 3, 2.5);
+          octx.fillRect(20 + Math.cos(time * 25) * 5, 16, 2.5, 2.5);
 
-      // Wide screaming open mouth bleating!
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-22, -4, 4, 4);
-      ctx.fillStyle = '#f43f5e';
-      ctx.fillRect(-21, -2, 2.5, 2); // pink tongue
+          // Sheep Head (stretched forward in terror)
+          octx.fillStyle = coat.face;
+          octx.beginPath();
+          octx.ellipse(-16, -6, 8, 6, -0.2, 0, Math.PI * 2);
+          octx.fill();
+
+          // Woolly cap on head
+          octx.fillStyle = coat.fleece;
+          octx.beginPath();
+          octx.arc(-14, -12, 5.5, 0, Math.PI * 2);
+          octx.fill();
+
+          // Floppy ear pinned flat back in sheer terror
+          octx.fillStyle = coat.ear;
+          octx.beginPath();
+          octx.ellipse(-8, -9, 6, 2.5, 0.4, 0, Math.PI * 2);
+          octx.fill();
+
+          // HUGE terrified eye looking backwards with pinpoint pupil!
+          octx.fillStyle = '#ffffff';
+          octx.beginPath();
+          octx.arc(-14, -7, 3.8, 0, Math.PI * 2);
+          octx.fill();
+          octx.strokeStyle = '#09090b';
+          octx.lineWidth = 0.9;
+          octx.stroke();
+          octx.fillStyle = '#000000';
+          octx.beginPath();
+          octx.arc(-12.8, -7, 1.3, 0, Math.PI * 2); // Looking back at wolf!
+          octx.fill();
+
+          // Wide screaming open mouth bleating!
+          octx.fillStyle = '#0f172a';
+          octx.fillRect(-22, -4, 4, 4);
+          octx.fillStyle = '#f43f5e';
+          octx.fillRect(-21, -2, 2.5, 2); // pink tongue
+
+          octx.restore();
+        },
+        2.0
+      );
 
       // Blue sweat droplets flying off forehead!
       ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 0.9;
       ctx.beginPath();
-      ctx.arc(-10, -18, 2, 0, Math.PI * 2);
-      ctx.arc(-5, -16, 1.5, 0, Math.PI * 2);
+      ctx.arc(10, -18, 2, 0, Math.PI * 2);
       ctx.fill();
-
-      // Little floating "BAA!" speech bubble
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1;
+      ctx.stroke();
       ctx.beginPath();
-      ctx.roundRect(-24, -30, 28, 12, 4);
+      ctx.arc(5, -16, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Little floating "BAA!" speech bubble (right-side-up with bold black outline)
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-4, -30, 28, 12, 4);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#dc2626';
       ctx.font = '700 8px "Silkscreen", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('BAA!', -10, -21);
+      ctx.fillText('BAA!', 10, -21);
 
       ctx.restore();
     }
@@ -2983,51 +3050,61 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(catchBaseX, groundY - 10);
 
-      // Billowing Comic Dust & Wool Cloud
+      // Billowing Comic Dust & Wool Cloud + Flying Wool Tufts + Wolf Tail with bold black outline
       const puffPulse = Math.sin((cycleTime - 4.8) * 8) * 4;
       const cloudPuffs = [
-        { x: -16, y: -8, r: 18 + puffPulse, c: 'rgba(255, 255, 255, 0.95)' },
-        { x: 12, y: -12, r: 20 + puffPulse, c: 'rgba(241, 245, 249, 0.95)' },
-        { x: 0, y: -20, r: 22 + puffPulse, c: 'rgba(226, 232, 240, 0.95)' },
-        { x: -10, y: 4, r: 16, c: 'rgba(203, 213, 225, 0.9)' },
-        { x: 14, y: 2, r: 15, c: 'rgba(255, 255, 255, 0.9)' }
+        { x: -16, y: -8, r: 18 + puffPulse, c: 'rgba(255, 255, 255, 0.96)' },
+        { x: 12, y: -12, r: 20 + puffPulse, c: 'rgba(241, 245, 249, 0.96)' },
+        { x: 0, y: -20, r: 22 + puffPulse, c: 'rgba(226, 232, 240, 0.96)' },
+        { x: -10, y: 4, r: 16, c: 'rgba(203, 213, 225, 0.94)' },
+        { x: 14, y: 2, r: 15, c: 'rgba(255, 255, 255, 0.94)' }
       ];
 
-      cloudPuffs.forEach(p => {
-        ctx.fillStyle = p.c;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      });
+      this.drawCartoonOutlined(
+        ctx,
+        132,
+        128,
+        66,
+        80,
+        (octx) => {
+          cloudPuffs.forEach(p => {
+            octx.fillStyle = p.c;
+            octx.beginPath();
+            octx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            octx.fill();
+            octx.strokeStyle = '#94a3b8';
+            octx.lineWidth = 1;
+            octx.stroke();
+          });
 
-      // Flying tufts of matching colored wool around the cloud!
-      for (let t = 0; t < 6; t++) {
-        const woolX = Math.sin(cycleTime * 7 + t * 2) * 32;
-        const woolY = -24 - Math.abs(Math.cos(cycleTime * 6 + t)) * 26;
-        ctx.fillStyle = t % 2 === 0 ? caughtCoat.fleece : (caughtCoat.spot || caughtCoat.shadow);
-        ctx.beginPath();
-        ctx.arc(woolX, woolY, 4, 0, Math.PI * 2);
-        ctx.arc(woolX + 3, woolY + 1, 3, 0, Math.PI * 2);
-        ctx.arc(woolX - 3, woolY + 1, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
+          // Flying tufts of matching colored wool around the cloud!
+          for (let t = 0; t < 6; t++) {
+            const woolX = Math.sin(cycleTime * 7 + t * 2) * 32;
+            const woolY = -24 - Math.abs(Math.cos(cycleTime * 6 + t)) * 26;
+            octx.fillStyle = t % 2 === 0 ? caughtCoat.fleece : (caughtCoat.spot || caughtCoat.shadow);
+            octx.beginPath();
+            octx.arc(woolX, woolY, 4, 0, Math.PI * 2);
+            octx.arc(woolX + 3, woolY + 1, 3, 0, Math.PI * 2);
+            octx.arc(woolX - 3, woolY + 1, 3, 0, Math.PI * 2);
+            octx.fill();
+          }
 
-      // Wolf bushy tail with dark charcoal tip sticking out of the scuffle
-      ctx.save();
-      ctx.translate(-18, -4);
-      ctx.rotate(-0.5 + Math.sin(time * 25) * 0.2);
-      ctx.fillStyle = '#334155';
-      ctx.beginPath();
-      ctx.ellipse(-10, 0, 11, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.ellipse(-16, 0, 6, 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+          // Wolf bushy tail with dark charcoal tip sticking out of the scuffle
+          octx.save();
+          octx.translate(-18, -4);
+          octx.rotate(-0.5 + Math.sin(time * 25) * 0.2);
+          octx.fillStyle = '#334155';
+          octx.beginPath();
+          octx.ellipse(-10, 0, 11, 5, 0, 0, Math.PI * 2);
+          octx.fill();
+          octx.fillStyle = '#1e293b';
+          octx.beginPath();
+          octx.ellipse(-16, 0, 6, 3, 0, 0, Math.PI * 2);
+          octx.fill();
+          octx.restore();
+        },
+        2.0
+      );
 
       // Comic action stars
       for (let s = 0; s < 3; s++) {
@@ -19121,11 +19198,44 @@ export class GameRenderer {
 
       ctx.save();
       ctx.translate(cx, cy);
-      if (c.hitCooldown && c.hitCooldown > 0.55) {
-        const shake = Math.sin(time * 55) * 2.5;
+      const isPricking = !!(c.hitCooldown && c.hitCooldown > 0.52);
+      if (isPricking) {
+        const shake = Math.sin(time * 55) * 2.8;
         ctx.translate(shake, 0);
       }
       this.drawCactusSprite(ctx, time + c.x * 0.01, 1.04, c.variant, c.hasFlower ?? true);
+
+      // Sharp comic prick-needles flaring out when the cactus stings the player!
+      if (isPricking) {
+        const progress = 1 - ((c.hitCooldown! - 0.52) / 0.33);
+        const burstY = -c.height * 0.52;
+        const innerR = 12 + progress * 6;
+        const outerR = 22 + progress * 12;
+        ctx.save();
+        ctx.translate(0, burstY);
+        ctx.globalAlpha = Math.max(0, 1 - progress * 0.85);
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2 + 0.2;
+          const x1 = Math.cos(ang) * innerR;
+          const y1 = Math.sin(ang) * innerR;
+          const x2 = Math.cos(ang) * outerR;
+          const y2 = Math.sin(ang) * outerR;
+          ctx.strokeStyle = '#09090b';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.strokeStyle = i % 2 === 0 ? '#fef08a' : '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       ctx.restore();
     });
   }

@@ -824,4 +824,11 @@ export interface SaveData {
   unlockedArmors?: ArmorType[];
   unlockedCombArmors?: CombArmorType[];
   unlockedSwords?: SwordType[];
+  displayName?: string;
+  profileAvatarPixels?: string;
+  profileNameStyle?: 'classic' | 'fire' | 'ocean' | 'royal' | 'emerald' | 'rainbow';
+  profileFrameStyle?: 'gold' | 'wood' | 'flame' | 'frost' | 'jungle' | 'starlight';
+  profileTitle?: string;
+  profileBio?: string;
+  profileBannerTheme?: 'meadow' | 'forest' | 'jungle' | 'arctic' | 'volcano' | 'desert' | 'coast';
 }

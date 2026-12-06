@@ -15,7 +15,39 @@
         },
         "displayName": {
           "type": "string",
-          "description": "Player display nickname or username."
+          "maxLength": 140,
+          "description": "Player customizable adventurer username (at least 10 letters and 3-7 numbers)."
+        },
+        "profileAvatarPixels": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^([0-9]{512})?$",
+          "description": "Compact 16x16 custom pixel-art avatar encoded as 256 two-digit palette indices (00-90)."
+        },
+        "profileNameStyle": {
+          "type": "string",
+          "enum": ["classic", "fire", "ocean", "royal", "emerald", "rainbow"],
+          "description": "Visual text style applied to the adventurer username."
+        },
+        "profileFrameStyle": {
+          "type": "string",
+          "enum": ["gold", "wood", "flame", "frost", "jungle", "starlight"],
+          "description": "Border frame style around the custom pixel avatar."
+        },
+        "profileTitle": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Selected adventurer title shown on the profile card."
+        },
+        "profileBio": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional short adventurer motto or profile detail."
+        },
+        "profileBannerTheme": {
+          "type": "string",
+          "enum": ["meadow", "forest", "jungle", "arctic", "volcano", "desert", "coast"],
+          "description": "Selected biome theme for the adventurer profile banner."
         },
         "unlockedLevel": {
           "type": "number",

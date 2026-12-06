@@ -19,11 +19,17 @@ import { GameModals } from './components/GameModals';
 import { TouchControls } from './components/TouchControls';
 import { AdInterstitialModal, AdInterstitialRequest } from './components/AdInterstitialModal';
 
-import { onAuthStateChanged, signOut, applyActionCode, User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, applyActionCode, updateProfile, User } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { ArrowLeft, LogOut, Maximize2, Minimize2, X } from 'lucide-react';
-import { auth, db } from './game/firebase';
+import { auth, db, OperationType, handleFirestoreError } from './game/firebase';
 import { AuthModal } from './components/AuthModal';
+import { ProfileCustomizerModal } from './components/ProfileCustomizerModal';
+import {
+  UserProfileCustomization,
+  DEFAULT_PROFILE_CUSTOMIZATION,
+  sanitizeProfileCustomization,
+} from './game/profile';
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -91,6 +97,7 @@ export default function App() {
   const hasGameAccess = Boolean(currentUser && (isEmailVerified || allowUnverifiedLocalPlay));
   const [hasPlayedMenuIntro, setHasPlayedMenuIntro] = useState<boolean>(false);
   const [isMenuIntroPlaying, setIsMenuIntroPlaying] = useState<boolean>(false);
+  const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
 
   // Trigger the cinematic opening intro + epic fanfare once upon entering Main Menu after login
   useEffect(() => {
@@ -109,36 +116,56 @@ export default function App() {
       const snap = await getDoc(userDocRef);
       if (snap.exists()) {
         const remote = snap.data();
-        setSaveData(prev => ({
-          ...prev,
-          unlockedLevel: typeof remote.unlockedLevel === 'number' ? remote.unlockedLevel : prev.unlockedLevel,
-          totalCoins: typeof remote.totalCoins === 'number' ? remote.totalCoins : prev.totalCoins,
-          gender: remote.gender === 'hen' ? 'hen' : (remote.gender === 'rooster' ? 'rooster' : prev.gender),
-          armor: 'none',
-          comb_armor: isValidCombArmor(remote.comb_armor) ? remote.comb_armor : prev.comb_armor,
-          sword: remote.sword === 'iron' || remote.sword === 'netherite' ? 'iron' : (prev.sword === 'iron' ? 'iron' : 'none'),
-          selectedSkin: remote.selectedSkin || prev.selectedSkin,
-          unlockedArmors: [],
-          unlockedCombArmors: Array.isArray(remote.unlockedCombArmors)
-            ? Array.from(new Set(['copper_crest', ...remote.unlockedCombArmors.filter((c: unknown) => typeof c === 'string' && UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>))])) as CombArmorType[]
-            : prev.unlockedCombArmors,
-          unlockedSwords: Array.isArray(remote.unlockedSwords) && (remote.unlockedSwords.includes('iron') || remote.unlockedSwords.includes('netherite'))
-            ? ['iron']
-            : prev.unlockedSwords,
-          unlockedBadges: Array.isArray(remote.unlockedBadges)
-            ? Array.from(new Set([...(prev.unlockedBadges || []), ...remote.unlockedBadges.filter((b: unknown) => typeof b === 'string')]))
-            : prev.unlockedBadges,
-          hasShield: remote.hasShield !== undefined ? Boolean(remote.hasShield) : prev.hasShield,
-          hasAxe: remote.hasAxe !== undefined ? Boolean(remote.hasAxe) : prev.hasAxe,
-          hasBrush: remote.hasBrush !== undefined ? Boolean(remote.hasBrush) : prev.hasBrush,
-          hasCompletedGame: remote.hasCompletedGame !== undefined ? Boolean(remote.hasCompletedGame) : prev.hasCompletedGame,
-        }));
+        setSaveData(prev => {
+          const mergedProfile = sanitizeProfileCustomization({
+            displayName: typeof remote.displayName === 'string' && remote.displayName.trim().length > 0
+              ? remote.displayName
+              : (prev.displayName || user.displayName || ''),
+            profileAvatarPixels: remote.profileAvatarPixels !== undefined ? remote.profileAvatarPixels : prev.profileAvatarPixels,
+            profileNameStyle: remote.profileNameStyle !== undefined ? remote.profileNameStyle : prev.profileNameStyle,
+            profileFrameStyle: remote.profileFrameStyle !== undefined ? remote.profileFrameStyle : prev.profileFrameStyle,
+            profileTitle: remote.profileTitle !== undefined ? remote.profileTitle : prev.profileTitle,
+            profileBio: remote.profileBio !== undefined ? remote.profileBio : prev.profileBio,
+            profileBannerTheme: remote.profileBannerTheme !== undefined ? remote.profileBannerTheme : prev.profileBannerTheme,
+          });
+          return {
+            ...prev,
+            ...mergedProfile,
+            unlockedLevel: typeof remote.unlockedLevel === 'number' ? remote.unlockedLevel : prev.unlockedLevel,
+            totalCoins: typeof remote.totalCoins === 'number' ? remote.totalCoins : prev.totalCoins,
+            gender: remote.gender === 'hen' ? 'hen' : (remote.gender === 'rooster' ? 'rooster' : prev.gender),
+            armor: 'none',
+            comb_armor: isValidCombArmor(remote.comb_armor) ? remote.comb_armor : prev.comb_armor,
+            sword: remote.sword === 'iron' || remote.sword === 'netherite' ? 'iron' : (prev.sword === 'iron' ? 'iron' : 'none'),
+            selectedSkin: remote.selectedSkin || prev.selectedSkin,
+            unlockedArmors: [],
+            unlockedCombArmors: Array.isArray(remote.unlockedCombArmors)
+              ? Array.from(new Set(['copper_crest', ...remote.unlockedCombArmors.filter((c: unknown) => typeof c === 'string' && UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>))])) as CombArmorType[]
+              : prev.unlockedCombArmors,
+            unlockedSwords: Array.isArray(remote.unlockedSwords) && (remote.unlockedSwords.includes('iron') || remote.unlockedSwords.includes('netherite'))
+              ? ['iron']
+              : prev.unlockedSwords,
+            unlockedBadges: Array.isArray(remote.unlockedBadges)
+              ? Array.from(new Set([...(prev.unlockedBadges || []), ...remote.unlockedBadges.filter((b: unknown) => typeof b === 'string')]))
+              : prev.unlockedBadges,
+            hasShield: remote.hasShield !== undefined ? Boolean(remote.hasShield) : prev.hasShield,
+            hasAxe: remote.hasAxe !== undefined ? Boolean(remote.hasAxe) : prev.hasAxe,
+            hasBrush: remote.hasBrush !== undefined ? Boolean(remote.hasBrush) : prev.hasBrush,
+            hasCompletedGame: remote.hasCompletedGame !== undefined ? Boolean(remote.hasCompletedGame) : prev.hasCompletedGame,
+          };
+        });
       } else {
         // Write initial cloud profile
         await setDoc(userDocRef, {
           userId: user.uid,
           email: user.email || '',
-          displayName: user.displayName || '',
+          displayName: (user.displayName || '').slice(0, 140),
+          profileAvatarPixels: DEFAULT_PROFILE_CUSTOMIZATION.profileAvatarPixels,
+          profileNameStyle: DEFAULT_PROFILE_CUSTOMIZATION.profileNameStyle,
+          profileFrameStyle: DEFAULT_PROFILE_CUSTOMIZATION.profileFrameStyle,
+          profileTitle: DEFAULT_PROFILE_CUSTOMIZATION.profileTitle,
+          profileBio: DEFAULT_PROFILE_CUSTOMIZATION.profileBio,
+          profileBannerTheme: DEFAULT_PROFILE_CUSTOMIZATION.profileBannerTheme,
           unlockedLevel: 1,
           totalCoins: 0,
           gender: 'rooster',
@@ -247,6 +274,7 @@ export default function App() {
       setAllowUnverifiedLocalPlay(false);
       setHasPlayedMenuIntro(false);
       setIsMenuIntroPlaying(false);
+      setShowProfileModal(false);
       audio.stopEpicIntroFanfare(0.15);
       setScreen('MENU');
     } catch (err) {
@@ -446,10 +474,25 @@ export default function App() {
         ).slice(0, 10);
         const safeUnlockedSwords = (next.unlockedSwords || []).includes('iron') || safeSword === 'iron' ? ['iron'] : [];
         const safeUnlockedBadges = Array.from(new Set((next.unlockedBadges || []).filter(b => typeof b === 'string' && b.length > 0 && b.length <= 64))).slice(0, 50);
+        const safeProfile = sanitizeProfileCustomization({
+          displayName: next.displayName || auth.currentUser.displayName || '',
+          profileAvatarPixels: next.profileAvatarPixels,
+          profileNameStyle: next.profileNameStyle,
+          profileFrameStyle: next.profileFrameStyle,
+          profileTitle: next.profileTitle,
+          profileBio: next.profileBio,
+          profileBannerTheme: next.profileBannerTheme,
+        });
         setDoc(doc(db, 'users', uid), {
           userId: uid,
           email: (auth.currentUser.email || '').slice(0, 256),
-          displayName: (auth.currentUser.displayName || '').slice(0, 64),
+          displayName: safeProfile.displayName,
+          profileAvatarPixels: safeProfile.profileAvatarPixels,
+          profileNameStyle: safeProfile.profileNameStyle,
+          profileFrameStyle: safeProfile.profileFrameStyle,
+          profileTitle: safeProfile.profileTitle,
+          profileBio: safeProfile.profileBio,
+          profileBannerTheme: safeProfile.profileBannerTheme,
           unlockedLevel: safeLevel,
           totalCoins: safeCoins,
           gender: safeGender,
@@ -471,6 +514,54 @@ export default function App() {
 
       return next;
     });
+  }, []);
+
+  // Save custom Adventurer profile (pixel avatar, username, extra details & styles)
+  const handleSaveProfile = useCallback(async (profile: UserProfileCustomization) => {
+    if (!auth.currentUser) return;
+    const sanitized = sanitizeProfileCustomization(profile);
+
+    // Update local save state & localStorage immediately (single Firestore write below avoids double billing)
+    setSaveData(prev => {
+      const next: SaveData = {
+        ...prev,
+        ...sanitized,
+      };
+      saveSaveData(next);
+      return next;
+    });
+
+    // Keep Firebase Auth displayName synchronized when user provides a username
+    if (sanitized.displayName) {
+      try {
+        await updateProfile(auth.currentUser, { displayName: sanitized.displayName });
+        setCurrentUser(auth.currentUser);
+      } catch (err) {
+        console.warn('Could not update Auth displayName:', err);
+      }
+    }
+
+    // Explicitly persist to Firestore for email-verified accounts with structured error handling
+    if (auth.currentUser.emailVerified) {
+      const uid = auth.currentUser.uid;
+      const path = `users/${uid}`;
+      try {
+        await setDoc(doc(db, 'users', uid), {
+          userId: uid,
+          email: (auth.currentUser.email || '').slice(0, 256),
+          displayName: sanitized.displayName,
+          profileAvatarPixels: sanitized.profileAvatarPixels,
+          profileNameStyle: sanitized.profileNameStyle,
+          profileFrameStyle: sanitized.profileFrameStyle,
+          profileTitle: sanitized.profileTitle,
+          profileBio: sanitized.profileBio,
+          profileBannerTheme: sanitized.profileBannerTheme,
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, path);
+      }
+    }
   }, []);
 
   // Super Secret & Hero Badges Discovery Watcher
@@ -1938,6 +2029,9 @@ export default function App() {
         onChangeDifficulty={handleChangeDifficulty}
         currentUser={currentUser}
         onLogOut={handleLogOut}
+        onOpenProfileCustomizer={() => {
+          if (currentUser) setShowProfileModal(true);
+        }}
         isMenuIntroPlaying={isMenuIntroPlaying}
         onFinishMenuIntro={() => setIsMenuIntroPlaying(false)}
         onReplayMenuIntro={() => {
@@ -1945,6 +2039,17 @@ export default function App() {
           setIsMenuIntroPlaying(true);
         }}
       />
+
+      {/* Adventurer Profile & 90-Color Pixel Art Customizer (only accessible when signed in via the Adventurer button) */}
+      {currentUser && (
+        <ProfileCustomizerModal
+          isOpen={showProfileModal}
+          onClose={() => setShowProfileModal(false)}
+          saveData={saveData}
+          currentUser={currentUser}
+          onSaveProfile={handleSaveProfile}
+        />
+      )}
 
       {/* Persistent Top-Right Corner Fullscreen, Back to Menu & Log Out Bar on all non-gameplay screens */}
       {hasGameAccess && screen !== 'PLAYING' && !isMenuIntroPlaying && (

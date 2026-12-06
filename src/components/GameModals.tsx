@@ -4,7 +4,7 @@ import {
   Play, RotateCcw, Menu as MenuIcon, Volume2, VolumeX, Music,
   Lock, Check, Trophy, Shield, Sword, X, ChevronRight, ChevronUp, ChevronDown,
   Flame, Zap, AlertTriangle, HelpCircle, Settings,
-  Star, Heart, Sparkles, Map, Scroll, Award, Store, ShoppingBag, Palette, BookOpen, Smile
+  Star, Heart, Sparkles, Map, Scroll, Award, Store, ShoppingBag, Palette, BookOpen, Smile, Pencil
 } from 'lucide-react';
 import { GameScreen, SaveData, GrowthStage, ChickenGender, ArmorType, CombArmorType, SwordType } from '../game/types';
 import { LEVELS } from '../game/levels';
@@ -28,6 +28,8 @@ import { DailyQuestPanel } from './DailyQuestPanel';
 import { MenuFullBackground, useIsDesktopPC } from './MenuSideArt';
 import { CockADoodleSignLogo } from './CockADoodleSignLogo';
 import { MenuIntroOverlay } from './MenuIntroOverlay';
+import { PixelAvatarDisplay } from './ProfileCustomizerModal';
+import { getNameStyleMeta, getBannerThemeMeta } from '../game/profile';
 
 interface ModalProps {
   currentScreen: GameScreen;
@@ -67,6 +69,7 @@ interface ModalProps {
   onChangeDifficulty?: (diff: 'easy' | 'normal' | 'hard') => void;
   currentUser?: { email?: string | null; displayName?: string | null; uid?: string; emailVerified?: boolean } | null;
   onLogOut?: () => void;
+  onOpenProfileCustomizer?: () => void;
   isMenuIntroPlaying?: boolean;
   onFinishMenuIntro?: () => void;
   onReplayMenuIntro?: () => void;
@@ -1002,6 +1005,7 @@ export const GameModals: React.FC<ModalProps> = ({
   onChangeDifficulty,
   currentUser,
   onLogOut,
+  onOpenProfileCustomizer,
   isMenuIntroPlaying = false,
   onFinishMenuIntro,
   onReplayMenuIntro,
@@ -1661,45 +1665,59 @@ export const GameModals: React.FC<ModalProps> = ({
             className="mb-3.5"
           />
 
-          {/* Authenticated Adventurer Passport Badge */}
-          {currentUser && (
-            <div className="w-full mb-3 p-2.5 bg-slate-950 border-[2px] border-amber-500 shadow-[3px_3px_0_#000000] flex items-center justify-between">
-              <div className="flex items-center gap-2 text-left min-w-0">
-                <div className="w-7 h-7 bg-amber-500/20 border border-amber-400 flex items-center justify-center shrink-0">
-                  <PixelChick className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-pixel-arcade text-[7.5px] text-yellow-400 font-bold">
-                      ADVENTURER:
-                    </span>
-                    {currentUser.emailVerified ? (
-                      <span className="font-pixel text-[7.5px] text-emerald-400 border border-emerald-600 px-1 py-0.2 bg-emerald-950">
-                        VERIFIED ✓
-                      </span>
-                    ) : (
-                      <span className="font-pixel text-[7.5px] text-amber-300 border border-amber-500 px-1 py-0.2 bg-amber-950">
-                        LOCAL SAVE
-                      </span>
-                    )}
-                  </div>
-                  <div className="font-pixel text-[8.5px] text-slate-200 truncate max-w-[170px] sm:max-w-[220px]">
-                    {currentUser.email || 'Registered Hero'}
-                  </div>
-                </div>
-              </div>
-              {onLogOut && (
+          {/* Authenticated Adventurer Passport Badge — Click Adventurer button to customize profile; Logout stays separate */}
+          {currentUser && (() => {
+            const customName = saveData.displayName || currentUser.displayName || '';
+            const nameStyleMeta = getNameStyleMeta(saveData.profileNameStyle);
+            const bannerMeta = getBannerThemeMeta(saveData.profileBannerTheme);
+            return (
+              <div className={`w-full mb-3 p-1.5 border-[2px] border-amber-500 shadow-[3px_3px_0_#000000] flex items-center justify-between gap-2 ${bannerMeta.bgClass}`}>
                 <button
                   type="button"
-                  onClick={onLogOut}
-                  className="px-2 py-1 bg-red-950 hover:bg-red-900 border border-red-500 text-red-200 font-pixel text-[7.5px] shadow-[1px_1px_0_#000] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer shrink-0 ml-2"
-                  title="Log out of account"
+                  onClick={onOpenProfileCustomizer}
+                  className="flex-1 min-w-0 flex items-center gap-2.5 text-left p-1 rounded hover:bg-white/10 active:translate-y-[1px] transition-colors cursor-pointer group"
+                  title="Customize your Adventurer profile, pixel avatar & username"
                 >
-                  LOGOUT
+                  <PixelAvatarDisplay
+                    encodedPixels={saveData.profileAvatarPixels}
+                    frameStyle={saveData.profileFrameStyle || 'gold'}
+                    size={36}
+                    fallbackClassName="w-5 h-5"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-pixel-arcade text-[7.5px] text-yellow-400 font-bold group-hover:text-yellow-200 transition-colors">
+                        ADVENTURER:
+                      </span>
+                      <span className="text-[10px] text-amber-200/90 font-semibold truncate max-w-[95px]">
+                        {saveData.profileTitle || 'Farmhouse Scout'}
+                      </span>
+                      <span className={`font-pixel text-[7px] ${currentUser.emailVerified ? 'text-emerald-400' : 'text-amber-300'}`}>
+                        {currentUser.emailVerified ? 'VERIFIED ✓' : 'LOCAL'}
+                      </span>
+                    </div>
+                    <div className={`font-pixel text-[8.5px] font-bold truncate max-w-[175px] sm:max-w-[215px] ${customName ? nameStyleMeta.badgeClass : 'text-slate-200'}`}>
+                      {customName || currentUser.email || 'Registered Hero'}
+                    </div>
+                    <div className="flex items-center gap-1 text-[9.5px] text-amber-300/80 group-hover:text-amber-200 mt-0.5">
+                      <Pencil className="w-2.5 h-2.5 shrink-0" />
+                      <span className="truncate">Customize profile &amp; pixel art</span>
+                    </div>
+                  </div>
                 </button>
-              )}
-            </div>
-          )}
+                {onLogOut && (
+                  <button
+                    type="button"
+                    onClick={onLogOut}
+                    className="px-2 py-1.5 bg-red-950 hover:bg-red-900 border border-red-500 text-red-200 font-pixel text-[7.5px] shadow-[1px_1px_0_#000] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer shrink-0 mr-1"
+                    title="Log out of account"
+                  >
+                    LOGOUT
+                  </button>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Detailed Action Buttons matching Cock a Doodle font & vibrant arcade yellow color */}
           <div className="w-full flex flex-col gap-2.5">
@@ -2209,31 +2227,52 @@ export const GameModals: React.FC<ModalProps> = ({
           </div>
 
           <div className="space-y-4">
-            {/* Authenticated Adventurer Account Card */}
-            {currentUser && (
-              <div className="p-3 bg-slate-950 border-[2px] border-amber-500 shadow-[2px_2px_0_#000000] flex items-center justify-between">
-                <div className="text-left min-w-0">
-                  <div className="font-pixel-arcade text-[8px] text-yellow-400 font-bold">
-                    ADVENTURER ACCOUNT
-                  </div>
-                  <div className="font-pixel text-[8.5px] text-slate-200 truncate max-w-[200px]">
-                    {currentUser.email}
-                  </div>
-                  <div className={`font-pixel text-[7.5px] mt-0.5 ${currentUser.emailVerified ? 'text-emerald-400' : 'text-amber-300'}`}>
-                    Email Status: {currentUser.emailVerified ? 'Verified ✓ (Cloud Sync)' : 'Unverified (Local Save)'}
-                  </div>
-                </div>
-                {onLogOut && (
+            {/* Authenticated Adventurer Account Card — Press Adventurer side to customize profile; Logout stays separate */}
+            {currentUser && (() => {
+              const customName = saveData.displayName || currentUser.displayName || '';
+              const nameStyleMeta = getNameStyleMeta(saveData.profileNameStyle);
+              const bannerMeta = getBannerThemeMeta(saveData.profileBannerTheme);
+              return (
+                <div className={`p-2 border-[2px] border-amber-500 shadow-[2px_2px_0_#000000] flex items-center justify-between gap-2 ${bannerMeta.bgClass}`}>
                   <button
                     type="button"
-                    onClick={onLogOut}
-                    className="px-2.5 py-1.5 bg-red-950 hover:bg-red-900 border border-red-500 text-red-200 font-pixel text-[8px] shadow-[1px_1px_0_#000] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer shrink-0 ml-2"
+                    onClick={onOpenProfileCustomizer}
+                    className="flex-1 min-w-0 flex items-center gap-2.5 text-left p-1 rounded hover:bg-white/10 active:translate-y-[1px] transition-colors cursor-pointer group"
+                    title="Customize your Adventurer profile, pixel avatar & username"
                   >
-                    LOGOUT
+                    <PixelAvatarDisplay
+                      encodedPixels={saveData.profileAvatarPixels}
+                      frameStyle={saveData.profileFrameStyle || 'gold'}
+                      size={40}
+                      fallbackClassName="w-5 h-5"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-pixel-arcade text-[8px] text-yellow-400 font-bold group-hover:text-yellow-200">
+                          ADVENTURER ACCOUNT
+                        </span>
+                        <Pencil className="w-3 h-3 text-amber-300 shrink-0" />
+                      </div>
+                      <div className={`font-pixel text-[8.5px] font-bold truncate max-w-[190px] ${customName ? nameStyleMeta.badgeClass : 'text-slate-200'}`}>
+                        {customName || currentUser.email}
+                      </div>
+                      <div className={`font-pixel text-[7.5px] mt-0.5 ${currentUser.emailVerified ? 'text-emerald-400' : 'text-amber-300'}`}>
+                        {saveData.profileTitle || 'Farmhouse Scout'} · {currentUser.emailVerified ? 'Cloud Sync ✓' : 'Local Save'}
+                      </div>
+                    </div>
                   </button>
-                )}
-              </div>
-            )}
+                  {onLogOut && (
+                    <button
+                      type="button"
+                      onClick={onLogOut}
+                      className="px-2.5 py-1.5 bg-red-950 hover:bg-red-900 border border-red-500 text-red-200 font-pixel text-[8px] shadow-[1px_1px_0_#000] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer shrink-0"
+                    >
+                      LOGOUT
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* ═══════════════════════════════════════════════════════════════
                 GAME DIFFICULTY MODES (EASY, NORMAL, HARD) WITH LIVE DESCRIPTION

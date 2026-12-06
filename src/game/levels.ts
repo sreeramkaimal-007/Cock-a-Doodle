@@ -1676,7 +1676,7 @@ export const LEVELS: LevelConfig[] = [
       hurtTimer: 0,
     }));
 
-    // Walk-through Desert Cactuses (Saguaro Giant, Prickly Pear, and Golden Barrel) placed on open flat desert ground stretches!
+    // Prickly Desert Cactuses (Saguaro Giant, Prickly Pear, and Golden Barrel) placed on open flat desert ground stretches!
     const cactiLayouts: Array<Array<{ x: number; y: number; variant: 0 | 1 | 2; flower?: boolean }>> = [
       // Stage 31: Open flat desert sand cactuses
       [

@@ -36,7 +36,10 @@ service cloud.firestore {
     function isValidUserProfile(data) {
       return data.keys().hasAll(['userId', 'email'])
         && data.keys().hasOnly([
-          'userId', 'email', 'displayName', 'unlockedLevel', 'totalCoins',
+          'userId', 'email', 'displayName',
+          'profileAvatarPixels', 'profileNameStyle', 'profileFrameStyle',
+          'profileTitle', 'profileBio', 'profileBannerTheme',
+          'unlockedLevel', 'totalCoins',
           'gender', 'armor', 'comb_armor', 'sword', 'selectedSkin', 'unlockedSkins',
           'unlockedBadges', 'unlockedArmors', 'unlockedCombArmors', 'unlockedSwords', 'upgrades',
           'hasShield', 'hasAxe', 'hasBrush', 'hasCompletedGame',
@@ -44,7 +47,13 @@ service cloud.firestore {
         ])
         && data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid
         && data.email is string && data.email.size() <= 256
-        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 64))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 140))
+        && (!('profileAvatarPixels' in data) || (data.profileAvatarPixels is string && data.profileAvatarPixels.size() <= 512 && data.profileAvatarPixels.matches('^([0-9]{512})?$')))
+        && (!('profileNameStyle' in data) || (data.profileNameStyle is string && data.profileNameStyle.size() <= 16 && (data.profileNameStyle == 'classic' || data.profileNameStyle == 'fire' || data.profileNameStyle == 'ocean' || data.profileNameStyle == 'royal' || data.profileNameStyle == 'emerald' || data.profileNameStyle == 'rainbow')))
+        && (!('profileFrameStyle' in data) || (data.profileFrameStyle is string && data.profileFrameStyle.size() <= 16 && (data.profileFrameStyle == 'gold' || data.profileFrameStyle == 'wood' || data.profileFrameStyle == 'flame' || data.profileFrameStyle == 'frost' || data.profileFrameStyle == 'jungle' || data.profileFrameStyle == 'starlight')))
+        && (!('profileTitle' in data) || (data.profileTitle is string && data.profileTitle.size() <= 40))
+        && (!('profileBio' in data) || (data.profileBio is string && data.profileBio.size() <= 80))
+        && (!('profileBannerTheme' in data) || (data.profileBannerTheme is string && data.profileBannerTheme.size() <= 16 && (data.profileBannerTheme == 'meadow' || data.profileBannerTheme == 'forest' || data.profileBannerTheme == 'jungle' || data.profileBannerTheme == 'arctic' || data.profileBannerTheme == 'volcano' || data.profileBannerTheme == 'desert' || data.profileBannerTheme == 'coast')))
         && (!('unlockedLevel' in data) || (data.unlockedLevel is number && data.unlockedLevel >= 1 && data.unlockedLevel <= 40))
         && (!('totalCoins' in data) || (data.totalCoins is number && data.totalCoins >= 0))
         && (!('gender' in data) || (data.gender is string && (data.gender == 'rooster' || data.gender == 'hen')))
@@ -99,7 +108,10 @@ service cloud.firestore {
         && (!('email' in existing()) || incoming().email == existing().email)
         && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'unlockedLevel', 'totalCoins', 'gender',
+          'displayName',
+          'profileAvatarPixels', 'profileNameStyle', 'profileFrameStyle',
+          'profileTitle', 'profileBio', 'profileBannerTheme',
+          'unlockedLevel', 'totalCoins', 'gender',
           'armor', 'comb_armor', 'sword', 'selectedSkin', 'unlockedSkins',
           'unlockedBadges', 'unlockedArmors', 'unlockedCombArmors', 'unlockedSwords', 'upgrades',
           'hasShield', 'hasAxe', 'hasBrush', 'hasCompletedGame',
