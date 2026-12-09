@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { GameEngine } from './game/engine';
 import { GameRenderer } from './game/renderer';
-import { GameScreen, SaveData, GrowthStage, ChickenGender, ChickenSkinId, BadgeItem, EmoteId, CombArmorType } from './game/types';
+import { GameScreen, SaveData, GrowthStage, ChickenGender, ChickenSkinId, BadgeItem, EmoteId, CombArmorType, DeathCause } from './game/types';
+import { DeathMessage, pickDeathMessage } from './game/deathMessages';
 import { loadSaveData, saveSaveData, clearSaveData } from './game/storage';
 import { audio } from './game/audio';
 import { LEVELS } from './game/levels';
@@ -98,6 +99,7 @@ export default function App() {
   const [hasPlayedMenuIntro, setHasPlayedMenuIntro] = useState<boolean>(false);
   const [isMenuIntroPlaying, setIsMenuIntroPlaying] = useState<boolean>(false);
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
+  const [lastDeathMessage, setLastDeathMessage] = useState<DeathMessage>(() => pickDeathMessage('generic'));
 
   // Trigger the cinematic opening intro + epic fanfare once upon entering Main Menu after login
   useEffect(() => {
@@ -772,7 +774,8 @@ export default function App() {
           audio.playEvolution();
           setScreen('EVOLUTION');
         },
-        onGameOver: () => {
+        onGameOver: (cause?: DeathCause) => {
+          setLastDeathMessage(pickDeathMessage(cause || 'generic'));
           setScreen('DEATH_LOADING');
         },
         onVictory: (earnedCoins) => {
@@ -1779,7 +1782,7 @@ export default function App() {
 
         // Local Friend: Silkie Sam delivering Royal Shield in Level 30
         if (engine.level.silkieSam) {
-          renderer.renderSilkieSam(engine.level.silkieSam, engine.camera, engine.time);
+          renderer.renderSilkieSam(engine.level.silkieSam, engine.camera, engine.time, engine.player);
         }
 
         // Biome-specific ambient atmospheric effects (pollen, fireflies, arctic glints, embers/petals, desert sand, coastal spray)
@@ -2032,6 +2035,7 @@ export default function App() {
         onOpenProfileCustomizer={() => {
           if (currentUser) setShowProfileModal(true);
         }}
+        deathMessage={lastDeathMessage}
         isMenuIntroPlaying={isMenuIntroPlaying}
         onFinishMenuIntro={() => setIsMenuIntroPlaying(false)}
         onReplayMenuIntro={() => {

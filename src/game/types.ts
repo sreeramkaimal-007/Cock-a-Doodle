@@ -1,3 +1,6 @@
+import type { DeathCause, PlayerHurtEffect } from './deathMessages';
+export type { DeathCause, PlayerHurtEffect };
+
 export type GrowthStage = 'egg' | 'baby' | 'juvenile' | 'teen' | 'adult';
 export type ChickenGender = 'rooster' | 'hen';
 export type EmoteId = 'squawk' | 'happy_hop' | 'angry_ruffle' | 'heart_flutter' | 'royal_strut' | 'golden_crow';
@@ -88,6 +91,13 @@ export interface PlayerState {
   isBrushing?: boolean;
   brushTimer?: number;
   selectedItem?: 'sword' | 'axe' | 'brush';
+  hurtEffect?: PlayerHurtEffect | null;
+  hurtEffectTimer?: number;
+  hurtEffectDuration?: number;
+  isDying?: boolean;
+  deathAnimTimer?: number;
+  deathCause?: DeathCause;
+  isFallingToDeath?: boolean;
 }
 
 export type PlatformType = 'wood' | 'grass' | 'stone' | 'ruins' | 'bridge' | 'fence';

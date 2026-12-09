@@ -1,5 +1,5 @@
 import { 
-  PlayerState, LevelConfig, Camera, Particle, FloatingText, Platform, SaveData, Enemy, TreasureChest, ChickenGender, CockatriceBoss, ArmorType, CombArmorType, SwordType, FarmerMiniBoss, EmoteId, ShieldSnatchCutscene
+  PlayerState, LevelConfig, Camera, Particle, FloatingText, Platform, SaveData, Enemy, TreasureChest, ChickenGender, CockatriceBoss, ArmorType, CombArmorType, SwordType, FarmerMiniBoss, EmoteId, ShieldSnatchCutscene, DeathCause, PlayerHurtEffect
 } from './types';
 import { getLevelConfig } from './levels';
 import { audio } from './audio';
@@ -8,7 +8,7 @@ import { getCombArmorDefinition } from './combArmor';
 
 export interface GameEngineCallbacks {
   onLevelClear: (levelId: number, coinsEarned: number) => void;
-  onGameOver: () => void;
+  onGameOver: (cause?: DeathCause) => void;
   onLifeLost?: (remainingHealth: number, maxHealth: number, cause: 'enemy' | 'pit') => void;
   onVictory: (totalCoins: number) => void;
   onEvolution: (stage: 'juvenile' | 'teen' | 'adult') => void;
@@ -536,7 +536,18 @@ export class GameEngine {
       boss.countdownText = '3..';
       boss.stateTimer = 0;
       boss.jawOpen = 0;
+      boss.crownHits = 0;
+      boss.crownBroken = false;
+      boss.crownHitFlash = 0;
     }
+
+    this.player.isDying = false;
+    this.player.deathAnimTimer = 0;
+    this.player.deathCause = undefined;
+    this.player.hurtEffect = null;
+    this.player.hurtEffectTimer = 0;
+    this.player.hurtEffectDuration = 0;
+    this.player.isFallingToDeath = false;
 
     this.isPaused = false;
     if (this.saveData.hasCompletedGame) {
@@ -820,7 +831,7 @@ export class GameEngine {
       }
     }
 
-    // Check hit against Cockatrice boss — MUST strike his GOLD CROWN to damage & disintegrate him!
+    // Check hit against Cockatrice boss — MUST destroy his GOLD CROWN 3 times when he BITES or SLASHES!
     if (this.level.cockatrice) {
       const boss = this.level.cockatrice;
       const canFightBoss =
@@ -834,11 +845,33 @@ export class GameEngine {
         const hitCrown =
           hitX < crownBox.x + crownBox.width &&
           hitX + hitW > crownBox.x &&
-          hitY - 22 < crownBox.y + crownBox.height &&
-          hitY + hitH + 14 > crownBox.y;
+          hitY - 26 < crownBox.y + crownBox.height &&
+          hitY + hitH + 18 > crownBox.y;
 
         if (hitCrown && boss.state !== 'waiting_summons') {
-          this.hitCockatriceGoldCrown(boss);
+          if (this.isCockatriceCrownVulnerable(boss)) {
+            this.hitCockatriceGoldCrown(boss);
+          } else {
+            audio.playRockSmash();
+            this.addFloatingText(
+              '👑 STRIKE HIS CROWN WHEN HE BITES OR SLASHES! 👑',
+              crownBox.cx,
+              crownBox.cy - 18,
+              '#fde047'
+            );
+            for (let p = 0; p < 10; p++) {
+              this.particles.push({
+                x: crownBox.cx + (Math.random() - 0.5) * 28,
+                y: crownBox.cy + (Math.random() - 0.5) * 18,
+                vx: (Math.random() - 0.5) * 140,
+                vy: -Math.random() * 90 - 20,
+                size: 3,
+                color: p % 2 === 0 ? '#38bdf8' : '#fef08a',
+                life: 0.28,
+                maxLife: 0.28,
+              });
+            }
+          }
         } else {
           const bX = boss.x;
           const bW = boss.width;
@@ -853,7 +886,9 @@ export class GameEngine {
             audio.playRockSmash();
             const deflectMsg = boss.state === 'waiting_summons'
               ? '⚔️ DEFEAT HIS SUMMONED ENEMIES FIRST! ⚔️'
-              : '👑 JUMP & HIT HIS GOLD CROWN! 👑';
+              : this.isCockatriceCrownVulnerable(boss)
+              ? '👑 AIM HIGH! HIT HIS GOLD CROWN NOW! 👑'
+              : '👑 BREAK HIS CROWN 3× WHEN HE BITES OR SLASHES! 👑';
             this.addFloatingText(deflectMsg, boss.x + boss.width / 2, boss.y - 14, '#facc15');
             for (let p = 0; p < 8; p++) {
               this.particles.push({
@@ -1097,6 +1132,93 @@ export class GameEngine {
     const delta = Math.min(dt, 0.05);
     this.time += delta;
 
+    // Dramatic cartoon death animation playback before showing Death Loading / Game Over
+    if (this.player.isDying) {
+      this.player.deathAnimTimer = Math.max(0, (this.player.deathAnimTimer ?? 0) - delta);
+      if (this.player.hurtEffectTimer && this.player.hurtEffectTimer > 0) {
+        this.player.hurtEffectTimer = Math.max(0, this.player.hurtEffectTimer - delta);
+      }
+
+      const effect = this.player.hurtEffect;
+      if (effect === 'electrocuted') {
+        // Levitate & vibrate rapidly in place while getting zapped with X-ray sparks
+        if (Math.random() < 0.7) {
+          this.particles.push({
+            x: this.player.x + this.player.width / 2 + (Math.random() - 0.5) * 28,
+            y: this.player.y + this.player.height / 2 + (Math.random() - 0.5) * 26,
+            vx: (Math.random() - 0.5) * 180,
+            vy: (Math.random() - 0.5) * 160,
+            size: 2.5 + Math.random() * 2.5,
+            color: Math.random() > 0.45 ? '#fef08a' : '#38bdf8',
+            life: 0.22,
+            maxLife: 0.22,
+          });
+        }
+      } else if (effect === 'burned') {
+        // Rising smoke & embers during fiery KO
+        if (Math.random() < 0.65) {
+          this.particles.push({
+            x: this.player.x + this.player.width / 2 + (Math.random() - 0.5) * 18,
+            y: this.player.y + this.player.height * 0.4,
+            vx: (Math.random() - 0.5) * 60,
+            vy: -70 - Math.random() * 80,
+            size: 3 + Math.random() * 3,
+            color: Math.random() > 0.4 ? '#f97316' : '#64748b',
+            life: 0.35,
+            maxLife: 0.35,
+          });
+        }
+        this.player.vy = Math.min(540, this.player.vy + 780 * delta);
+        this.player.x += this.player.vx * delta;
+        this.player.y += this.player.vy * delta;
+      } else if (effect === 'squashed') {
+        // Stay pancake-flat on the ground with spinning stars
+        this.player.vx *= 0.85;
+        this.player.x += this.player.vx * delta;
+      } else if (effect === 'falling') {
+        // Plunge down with trailing panic feathers
+        this.player.vy = Math.min(680, this.player.vy + 900 * delta);
+        this.player.y += this.player.vy * delta;
+        if (Math.random() < 0.6) {
+          this.particles.push({
+            x: this.player.x + this.player.width / 2 + (Math.random() - 0.5) * 18,
+            y: Math.min(this.level.worldHeight - 10, this.player.y),
+            vx: (Math.random() - 0.5) * 90,
+            vy: -90 - Math.random() * 70,
+            size: 3.5,
+            color: Math.random() > 0.4 ? '#ffffff' : '#fef08a',
+            life: 0.5,
+            maxLife: 0.5,
+            gravity: 110,
+          });
+        }
+      } else {
+        // Classic cartoon knockback tumble arc
+        this.player.vy = Math.min(620, this.player.vy + 880 * delta);
+        this.player.x += this.player.vx * delta;
+        this.player.y += this.player.vy * delta;
+      }
+
+      this.updateParticles(delta);
+      this.updateFloatingTexts(delta);
+      this.updateCamera(delta);
+
+      if ((this.player.deathAnimTimer ?? 0) <= 0) {
+        this.player.isDying = false;
+        this.handleGameOver(this.player.deathCause || 'generic');
+      }
+      return;
+    }
+
+    // Tick active hit/hazard cartoon animation timer
+    if (this.player.hurtEffectTimer && this.player.hurtEffectTimer > 0) {
+      this.player.hurtEffectTimer = Math.max(0, this.player.hurtEffectTimer - delta);
+      if (this.player.hurtEffectTimer <= 0) {
+        this.player.hurtEffect = null;
+        this.player.hurtEffectDuration = 0;
+      }
+    }
+
     // Coyote timer & jump buffer timer
     if (this.player.isGrounded) {
       this.coyoteTimer = 0.12;
@@ -1271,7 +1393,7 @@ export class GameEngine {
             this.player.invulnerableTimer = 0.4;
             this.addFloatingText('BLOCKED HAY!', px, this.player.y - 18, '#38bdf8');
           } else {
-            this.takeDamage(1, proj.vx >= 0 ? 1 : -1);
+            this.takeDamage(1, proj.vx >= 0 ? 1 : -1, 'farmer', 'mauled');
             proj.life = 0;
           }
         }
@@ -1490,7 +1612,7 @@ export class GameEngine {
           this.player.vx = knockDir * 170;
           this.addFloatingText('BLOCKED!', pCenter, this.player.y - 18, '#38bdf8');
         } else {
-          this.takeDamage(1, knockDir);
+          this.takeDamage(1, knockDir, 'farmer', 'mauled');
         }
       }
     }
@@ -1554,6 +1676,9 @@ export class GameEngine {
       this.player.poisonTickTimer = this.player.poisonTickInterval || 1.6;
       this.tookDamageThisLevel = true;
       this.player.health = Math.max(0, Math.round((this.player.health - tickDamage) * 2) / 2);
+      this.player.hurtEffect = 'poisoned';
+      this.player.hurtEffectDuration = 0.55;
+      this.player.hurtEffectTimer = 0.55;
       audio.playPoisonTick();
       this.addFloatingText('-0.5 POISON', this.player.x + this.player.width / 2, this.player.y - 18, '#4ade80');
       this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
@@ -1574,7 +1699,7 @@ export class GameEngine {
         this.player.poisonTimer = 0;
         this.player.poisonMaxDuration = 0;
         this.player.poisonDrainRemaining = 0;
-        this.handleGameOver();
+        this.startDeathAnimation('poison', 'poisoned', 0);
         return;
       }
 
@@ -1999,8 +2124,39 @@ export class GameEngine {
       p.vx = 0; // cleanly zero out remaining fractional velocity
     }
 
+    // Detect falling into a bottomless abyss so the chicken plays a frantic cartoon tumble-fall animation!
+    if (!p.isGrounded && !p.onRaft && p.vy > 210 && p.y > this.level.worldHeight - 130) {
+      const pCenterX = p.x + p.width / 2;
+      const hasFloorBelow = this.level.platforms.some(
+        plat => pCenterX >= plat.x - 10 && pCenterX <= plat.x + plat.width + 10 && plat.y >= p.y + p.height - 6
+      );
+      if (!hasFloorBelow) {
+        if (!p.isFallingToDeath) {
+          p.isFallingToDeath = true;
+          this.addFloatingText('AAAAAH!', pCenterX, Math.min(this.level.worldHeight - 36, p.y - 14), '#f5d0fe');
+        }
+        if (Math.random() < 0.35) {
+          this.particles.push({
+            x: pCenterX + (Math.random() - 0.5) * 16,
+            y: p.y + p.height * 0.4,
+            vx: (Math.random() - 0.5) * 70,
+            vy: -45 - Math.random() * 55,
+            size: 3,
+            color: Math.random() > 0.4 ? '#ffffff' : '#fef08a',
+            life: 0.4,
+            maxLife: 0.4,
+            gravity: 60,
+          });
+        }
+      } else {
+        p.isFallingToDeath = false;
+      }
+    } else if (p.isGrounded || p.onRaft || p.vy <= 0) {
+      p.isFallingToDeath = false;
+    }
+
     // Check pit fall
-    if (p.y > this.level.worldHeight + 60) {
+    if (p.y > this.level.worldHeight + 52) {
       this.handlePitFall();
     }
 
@@ -2148,7 +2304,7 @@ export class GameEngine {
             this.player.y + this.player.height >= s.y + 4 &&
             this.player.y < s.y + s.height
           ) {
-            this.takeDamage(1, this.player.facing === 'right' ? -1 : 1);
+            this.takeDamage(1, this.player.facing === 'right' ? -1 : 1, 'spikes', 'spiked');
           }
         });
       }
@@ -2203,7 +2359,7 @@ export class GameEngine {
             if (lp.life > 0.1 && this.player.invulnerableTimer <= 0) {
               const dist = Math.hypot(this.player.x + this.player.width / 2 - lp.x, this.player.y + this.player.height / 2 - lp.y);
               if (dist < lp.radius + this.player.width / 2) {
-                this.takeDamage(1, lp.vx > 0 ? 1 : -1);
+                this.takeDamage(1, lp.vx > 0 ? 1 : -1, 'volcano', 'burned');
               }
             }
           });
@@ -2218,7 +2374,7 @@ export class GameEngine {
           this.player.y + this.player.height >= v.y &&
           this.player.y < v.y + v.height
         ) {
-          this.takeDamage(1, this.player.x > v.x ? 1 : -1);
+          this.takeDamage(1, this.player.x > v.x ? 1 : -1, 'volcano', 'burned');
         }
       });
     }
@@ -2338,7 +2494,7 @@ export class GameEngine {
           this.player.y + this.player.height / 2 - b.y
         );
         if (dist < b.radius + this.player.width / 2 - 4) {
-          this.takeDamage(1, b.vx > 0 ? 1 : -1);
+          this.takeDamage(1, b.vx > 0 ? 1 : -1, 'boulder', 'squashed');
         }
 
         // Boulder loop / respawn when rolling out of level bounds
@@ -2376,7 +2532,8 @@ export class GameEngine {
             this.player.y + this.player.height >= th.y + 20 &&
             this.player.y <= th.targetY + 12
           ) {
-            this.takeDamage(2, 0);
+            this.takeDamage(2, 0, 'thunder', 'electrocuted');
+            this.addFloatingText('⚡ BZZZT! ZAP! ⚡', this.player.x + this.player.width / 2, this.player.y - 24, '#fef08a');
           }
           if (th.timer >= th.strikeDuration) {
             th.state = 'cooldown';
@@ -2398,7 +2555,7 @@ export class GameEngine {
           this.player.y + this.player.height >= s.y + 4 &&
           this.player.y < s.y + s.height
         ) {
-          this.takeDamage(1, this.player.facing === 'right' ? -1 : 1);
+          this.takeDamage(1, this.player.facing === 'right' ? -1 : 1, 'spikes', 'spiked');
         }
       });
     }
@@ -2432,7 +2589,7 @@ export class GameEngine {
             const knockDir = playerCenterX < cactusCenterX ? -1 : 1;
 
             audio.playCactusPrick();
-            this.takeDamage(1, knockDir);
+            this.takeDamage(1, knockDir, 'cactus', 'pricked');
             this.addFloatingText('OUCH! PRICK!', playerCenterX, this.player.y - 16, '#bef264');
 
             // Sharp needle & cactus spine burst radiating outward
@@ -2561,7 +2718,7 @@ export class GameEngine {
               audio.playSnakeHiss();
               const alreadyPoisoned = (this.player.poisonTimer ?? 0) > 0;
               if (alreadyPoisoned) {
-                this.takeDamage(0.5, dir);
+                this.takeDamage(0.5, dir, 'snake', 'poisoned');
                 if (this.player.health > 0) this.inflictPoison();
               } else {
                 this.tookDamageThisLevel = true;
@@ -2569,6 +2726,9 @@ export class GameEngine {
                 this.player.knockbackTimer = 0.2;
                 this.player.vx = dir * 190;
                 this.player.vy = -220;
+                this.player.hurtEffect = 'poisoned';
+                this.player.hurtEffectDuration = 0.78;
+                this.player.hurtEffectTimer = 0.78;
                 audio.playHurt();
                 this.inflictPoison();
               }
@@ -2576,7 +2736,12 @@ export class GameEngine {
           } else {
             if (enemy.type === 'wolf') audio.playWolfBite();
             else if (enemy.type === 'bear') audio.playBearSlam();
-            this.takeDamage(enemy.damage, enemy.facing === 'right' ? 1 : -1);
+            const enemyCause: DeathCause =
+              enemy.type === 'wolf' ? 'wolf'
+              : enemy.type === 'fox' ? 'fox'
+              : enemy.type === 'bear' ? 'bear'
+              : 'generic';
+            this.takeDamage(enemy.damage, enemy.facing === 'right' ? 1 : -1, enemyCause, 'mauled');
           }
         }
       }
@@ -2892,7 +3057,7 @@ export class GameEngine {
             fBottom > p.y + 4 &&
             f.y < p.y + p.height - 4
           ) {
-            this.takeDamage(1.5, dir);
+            this.takeDamage(1.5, dir, 'falcon', 'mauled');
             f.state = 'recovering';
             f.timer = 0;
           }
@@ -3329,7 +3494,7 @@ export class GameEngine {
                       raft.health = Math.max(0, raft.health - 1);
                       raft.invulnTimer = 1.25;
                       if (raft.health <= 0) {
-                        this.takeDamage(1, 0);
+                        this.takeDamage(1, 0, 'ocean_rock', 'squashed');
                         if (this.player.health > 0) {
                           if (this.level.id === 36) {
                             raft.x = waterStartX - 110;
@@ -3449,7 +3614,7 @@ export class GameEngine {
 
                 if (raft.health <= 0) {
                   // Raft broke apart! Lose 1 heart and recover cleanly (shore launch on Level 36, open sea repair on Levels 37-40)
-                  this.takeDamage(1, 0);
+                  this.takeDamage(1, 0, 'ocean_rock', 'squashed');
                   if (this.player.health > 0) {
                     if (this.level.id === 36) {
                       raft.x = waterStartX - 110;
@@ -3669,7 +3834,7 @@ export class GameEngine {
           // Check bite against player on raft!
           const dist = Math.hypot((p.x + p.width / 2) - shark.x, (p.y + p.height / 2) - shark.y);
           if (dist < 40 && p.invulnerableTimer <= 0) {
-            this.takeDamage(1.5, 0);
+            this.takeDamage(1.5, 0, 'shark', 'mauled');
             shark.targetGullId = undefined;
             shark.state = 'submerging';
             shark.vy = 140;
@@ -4315,39 +4480,43 @@ export class GameEngine {
           audio.playCockatriceScreech();
         } else {
           boss.attacksSinceSummon = attacksSinceSummon + 1;
-          if (attackRoll < 0.34) {
-            // 1. INFERNO FLAME ATTACK (Fireball attack removed!)
+          if (attackRoll < 0.24) {
+            // 1. INFERNO FLAME ATTACK
             boss.state = 'prepare_fire';
             boss.fireAttackType = 'inferno';
             audio.playBossFireWindup();
-          } else if (attackRoll < 0.54) {
-            // 2. STOMP ATTACK
-            boss.state = 'prepare_stomp';
+          } else if (attackRoll < 0.52) {
+            // 2. LUNGE BITE ATTACK (CROWN VULNERABLE!)
+            boss.state = 'prepare_bite';
             boss.bitePlatformId = standingPlat.id;
             boss.biteTargetX = Math.max(standingPlat.x + 80, Math.min(standingPlat.x + standingPlat.width - 80, playerCenter));
             boss.biteTargetY = standingPlat.y;
-            boss.biteTelegraphTimer = boss.phase === 3 ? 0.55 : (boss.phase === 2 ? 0.75 : 0.95);
-            audio.playCockatriceScreech();
-          } else if (attackRoll < 0.72) {
-            // 3. CLAW ATTACK
+            boss.biteTelegraphTimer = boss.phase === 3 ? 0.6 : (boss.phase === 2 ? 0.78 : 0.92);
+            audio.playBossBiteCrunch();
+            this.addFloatingText('👑 BITE INCOMING — BREAK HIS CROWN! 👑', boss.x + boss.width / 2, boss.y - 24, '#fde047');
+          } else if (attackRoll < 0.78) {
+            // 3. CLAW SLASH ATTACK (CROWN VULNERABLE!)
             boss.state = 'prepare_claw';
             boss.bitePlatformId = standingPlat.id;
             boss.biteTargetX = playerCenter;
             boss.biteTargetY = standingPlat.y;
             audio.playBossBiteCrunch();
-          } else if (attackRoll < 0.88) {
-            // 4. PECK OR BITE ATTACK
+            this.addFloatingText('👑 SLASH INCOMING — BREAK HIS CROWN! 👑', boss.x + boss.width / 2, boss.y - 24, '#fde047');
+          } else if (attackRoll < 0.90) {
+            // 4. RAPID BEAK PECK / BITE ATTACK (CROWN VULNERABLE!)
             boss.state = 'prepare_peck';
             boss.bitePlatformId = standingPlat.id;
             boss.biteTargetX = playerCenter;
             boss.biteTargetY = standingPlat.y;
             audio.playCockatriceScreech();
+            this.addFloatingText('👑 PECK BITE — HIT HIS CROWN! 👑', boss.x + boss.width / 2, boss.y - 24, '#fde047');
           } else {
-            // 5. TAIL WHIP ATTACK
-            boss.state = 'prepare_tail_whip';
+            // 5. STOMP ATTACK
+            boss.state = 'prepare_stomp';
             boss.bitePlatformId = standingPlat.id;
-            boss.biteTargetX = Math.max(standingPlat.x + 100, Math.min(standingPlat.x + standingPlat.width - 100, playerCenter));
+            boss.biteTargetX = Math.max(standingPlat.x + 80, Math.min(standingPlat.x + standingPlat.width - 80, playerCenter));
             boss.biteTargetY = standingPlat.y;
+            boss.biteTelegraphTimer = boss.phase === 3 ? 0.55 : (boss.phase === 2 ? 0.75 : 0.95);
             audio.playCockatriceScreech();
           }
         }
@@ -4605,7 +4774,7 @@ export class GameEngine {
         } else {
           // NOT BLOCKING: Inferno flame engulfs and damages player!
           if (this.player.invulnerableTimer <= 0) {
-            this.takeDamage(1, dir);
+            this.takeDamage(1, dir, 'cockatrice_fire', 'burned');
             audio.playBossFireShoot();
           }
         }
@@ -4644,8 +4813,76 @@ export class GameEngine {
       }
     }
 
+    // 4.8. PREPARE BITE ATTACK (Swoops low with jaws snapping open — Gold Crown is VULNERABLE!)
+    else if (boss.state === 'prepare_bite') {
+      boss.jawOpen = 0.65 + Math.sin(boss.stateTimer * 18) * 0.2;
+      boss.wingAngle = Math.sin(boss.stateTimer * 14) * 0.45;
+      const sideOffset = boss.facing === 'right' ? -135 : 135;
+      const approachX = Math.max(120, Math.min(this.level.worldWidth - boss.width - 120, boss.biteTargetX + sideOffset - boss.width / 2));
+      const approachY = boss.biteTargetY - boss.height - 22;
+      boss.x += (approachX - boss.x) * 5.2 * dt;
+      boss.y += (approachY - boss.y) * 5.2 * dt;
+
+      const windupDur = boss.phase === 3 ? 0.62 : (boss.phase === 2 ? 0.78 : 0.92);
+      if (boss.stateTimer >= windupDur) {
+        boss.state = 'biting_platform';
+        boss.bitePlatformId = 'bite_ready';
+        boss.stateTimer = 0;
+        audio.playBossBiteCrunch();
+      }
+    }
+
+    // 4.9. BITING LUNGE (Ferocious low jaw snap across the platform — prime window to break his Gold Crown!)
+    else if (boss.state === 'biting_platform') {
+      const dir = boss.facing === 'right' ? 1 : -1;
+      if (boss.stateTimer < 0.36) {
+        boss.jawOpen = 1.0;
+        boss.x += dir * 310 * dt;
+        boss.y += (boss.biteTargetY - boss.height + 16 - boss.y) * 10 * dt;
+      } else if (boss.stateTimer < 0.92) {
+        // Jaws slam shut with crunch & brief reachable recovery pause right above the floor
+        if (boss.bitePlatformId !== 'bite_snapped') {
+          boss.bitePlatformId = 'bite_snapped';
+          audio.playBossBiteCrunch();
+          this.triggerScreenShake(7.5, 0.26);
+          const beakX = dir > 0 ? boss.x + boss.width + 10 : boss.x - 10;
+          const beakY = boss.y + boss.height * 0.55;
+          for (let sp = 0; sp < 14; sp++) {
+            this.particles.push({
+              x: beakX + (Math.random() - 0.5) * 28,
+              y: beakY + (Math.random() - 0.5) * 20,
+              vx: dir * (60 + Math.random() * 140),
+              vy: -40 - Math.random() * 90,
+              size: 3.5,
+              color: sp % 2 === 0 ? '#facc15' : '#ef4444',
+              life: 0.38,
+              maxLife: 0.38,
+            });
+          }
+          const pCenterX = this.player.x + this.player.width / 2;
+          const pCenterY = this.player.y + this.player.height / 2;
+          if (Math.hypot(beakX - pCenterX, beakY - pCenterY) < 76 && this.player.invulnerableTimer <= 0) {
+            if (this.player.isBlocking) {
+              audio.playFireDeflect();
+              this.player.vx = dir * 150;
+              this.addFloatingText('BLOCKED BITE!', pCenterX, this.player.y - 20, '#38bdf8');
+            } else {
+              this.takeDamage(1.5, dir, 'cockatrice_boss', 'mauled');
+            }
+          }
+        }
+        boss.jawOpen = 0.15;
+      } else {
+        boss.y -= 130 * dt;
+        if (boss.stateTimer >= 1.25) {
+          boss.state = 'flying_idle';
+          boss.stateTimer = 0;
+        }
+      }
+    }
+
     // 5. STOMP ATTACK
-    else if (boss.state === 'prepare_stomp' || boss.state === 'prepare_bite') {
+    else if (boss.state === 'prepare_stomp') {
       boss.jawOpen = 0.4;
       boss.wingAngle = Math.sin(boss.stateTimer * 12) * 0.4;
       boss.x += (boss.biteTargetX - boss.width / 2 - boss.x) * 6.0 * dt;
@@ -4659,7 +4896,7 @@ export class GameEngine {
     }
 
     // 6. STOMPING LAND PLATFORM (IMPACT & GROUND SHOCKWAVES)
-    else if (boss.state === 'stomping_platform' || boss.state === 'biting_platform') {
+    else if (boss.state === 'stomping_platform') {
       if (boss.stateTimer < 0.22) {
         // Massive talons slamming down with ferocious speed
         boss.y += (boss.biteTargetY - boss.height + 25 - boss.y) * 18 * dt;
@@ -4717,7 +4954,7 @@ export class GameEngine {
             Math.abs(playerCenter - boss.biteTargetX) < 85 &&
             Math.abs((this.player.y + this.player.height) - boss.biteTargetY) < 36
           ) {
-            this.takeDamage(2, this.player.x > boss.biteTargetX ? 1 : -1);
+            this.takeDamage(2, this.player.x > boss.biteTargetX ? 1 : -1, 'cockatrice_boss', 'squashed');
           }
         }
       } else {
@@ -4729,29 +4966,29 @@ export class GameEngine {
       }
     }
 
-    // 7. PREPARE CLAW ATTACK
+    // 7. PREPARE CLAW ATTACK (SLASH — Gold Crown is VULNERABLE!)
     else if (boss.state === 'prepare_claw') {
-      const flySide = this.player.x > boss.biteTargetX ? boss.biteTargetX - 220 : boss.biteTargetX + 220;
-      boss.x += (flySide - boss.x) * 4 * dt;
-      boss.y += (boss.biteTargetY - boss.height - 30 - boss.y) * 4 * dt;
+      const flySide = this.player.x > boss.biteTargetX ? boss.biteTargetX - 205 : boss.biteTargetX + 205;
+      boss.x += (flySide - boss.x) * 4.2 * dt;
+      boss.y += (boss.biteTargetY - boss.height - 6 - boss.y) * 4.5 * dt;
       boss.wingAngle = Math.sin(boss.stateTimer * 10) * 0.5;
 
-      if (boss.stateTimer >= 1.0) {
+      if (boss.stateTimer >= 0.92) {
         boss.state = 'clawing';
         boss.stateTimer = 0;
         audio.playBossFireShoot();
       }
     }
 
-    // 8. CLAWING (SWOOPING SLASH)
+    // 8. CLAWING (SWOOPING SLASH — Gold Crown is VULNERABLE!)
     else if (boss.state === 'clawing') {
       const dir = boss.facing === 'right' ? 1 : -1;
-      boss.x += dir * 480 * dt;
-      boss.y += Math.sin(boss.stateTimer * 8) * 60 * dt;
+      boss.x += dir * 410 * dt;
+      boss.y += Math.sin(boss.stateTimer * 8) * 45 * dt;
 
       // Spawn slash trail
       if (!boss.slashTrails) boss.slashTrails = [];
-      if (Math.random() < 0.4) {
+      if (Math.random() < 0.45) {
         boss.slashTrails.push({
           x: boss.x + (dir > 0 ? boss.width : 0),
           y: boss.y + boss.height * 0.65,
@@ -4770,11 +5007,11 @@ export class GameEngine {
           audio.playFireDeflect();
           this.player.vx = dir * 160;
         } else {
-          this.takeDamage(1, dir);
+          this.takeDamage(1, dir, 'cockatrice_boss', 'mauled');
         }
       }
 
-      if (boss.stateTimer >= 0.85) {
+      if (boss.stateTimer >= 0.95) {
         boss.state = 'flying_idle';
         boss.stateTimer = 0;
       }
@@ -4810,7 +5047,7 @@ export class GameEngine {
           if (this.player.isBlocking) {
             audio.playFireDeflect();
           } else {
-            this.takeDamage(1, dir);
+            this.takeDamage(1, dir, 'cockatrice_boss', 'mauled');
           }
         }
       }
@@ -4858,7 +5095,7 @@ export class GameEngine {
       const dist = Math.abs(pCenterX - bCenterX);
 
       if (dist < 140 && this.player.isGrounded && this.player.invulnerableTimer <= 0) {
-        this.takeDamage(1, pCenterX > bCenterX ? 1 : -1);
+        this.takeDamage(1, pCenterX > bCenterX ? 1 : -1, 'cockatrice_boss', 'mauled');
       }
 
       if (boss.stateTimer >= 0.75) {
@@ -4943,7 +5180,7 @@ export class GameEngine {
       }
     }
 
-    // 7.5. JUMP-STOMP DIRECTLY ONTO HIS GOLD CROWN AT ANY ACTIVE MOMENT!
+    // 7.5. JUMP-STOMP DIRECTLY ONTO HIS GOLD CROWN — ONLY BREAKS WHEN HE BITES OR SLASHES!
     if (
       boss.state !== 'waiting_summons' &&
       boss.state !== 'stunned' &&
@@ -4954,15 +5191,20 @@ export class GameEngine {
       const pBottom = this.player.y + this.player.height;
       const crownBox = this.getCockatriceCrownBox(boss);
       if (
-        pCenterX >= crownBox.x - 14 &&
-        pCenterX <= crownBox.x + crownBox.width + 14 &&
-        pBottom >= crownBox.y - 10 &&
-        pBottom <= crownBox.y + crownBox.height + 16
+        pCenterX >= crownBox.x - 18 &&
+        pCenterX <= crownBox.x + crownBox.width + 18 &&
+        pBottom >= crownBox.y - 12 &&
+        pBottom <= crownBox.y + crownBox.height + 20
       ) {
         this.player.vy = -445;
         this.player.isJumping = true;
         this.player.jumpTime = 0.1;
-        this.hitCockatriceGoldCrown(boss);
+        if (this.isCockatriceCrownVulnerable(boss)) {
+          this.hitCockatriceGoldCrown(boss);
+        } else {
+          audio.playRockSmash();
+          this.addFloatingText('👑 BREAK HIS CROWN WHEN HE BITES OR SLASHES! 👑', crownBox.cx, crownBox.cy - 18, '#fde047');
+        }
       }
     }
 
@@ -5029,7 +5271,7 @@ export class GameEngine {
           } else {
             // Fire touches player: immediately fades and dissipates
             proj.life = 0;
-            this.takeDamage(1, proj.vx > 0 ? 1 : -1);
+            this.takeDamage(1, proj.vx > 0 ? 1 : -1, 'cockatrice_fire', 'burned');
             this.addDefeatExplosion(proj.x, proj.y);
             for (let sp = 0; sp < 10; sp++) {
               this.particles.push({
@@ -5175,7 +5417,7 @@ export class GameEngine {
           this.player.isGrounded &&
           this.player.invulnerableTimer <= 0
         ) {
-          this.takeDamage(1, sw.vx > 0 ? 1 : -1);
+          this.takeDamage(1, sw.vx > 0 ? 1 : -1, 'cockatrice_boss', 'mauled');
         }
       });
       boss.shockwaves = boss.shockwaves.filter(sw => sw.timer > 0);
@@ -5190,13 +5432,24 @@ export class GameEngine {
     }
   }
 
+  private isCockatriceCrownVulnerable(boss: CockatriceBoss): boolean {
+    return (
+      boss.state === 'prepare_bite' ||
+      boss.state === 'biting_platform' ||
+      boss.state === 'prepare_peck' ||
+      boss.state === 'pecking' ||
+      boss.state === 'prepare_claw' ||
+      boss.state === 'clawing'
+    );
+  }
+
   private getCockatriceCrownBox(boss: CockatriceBoss) {
     // Matches the gleaming GOLD CROWN rendered atop the Cockatrice's head!
     const dir = boss.facing === 'right' ? 1 : -1;
     const crownCenterX = boss.x + boss.width / 2 + dir * 60;
-    const crownCenterY = boss.y + boss.height / 2 - 86;
-    const w = 110;
-    const h = 88;
+    const crownCenterY = boss.y + boss.height / 2 - 84;
+    const w = 122;
+    const h = 96;
     return {
       x: crownCenterX - w / 2,
       y: crownCenterY - h / 2,
@@ -5208,58 +5461,66 @@ export class GameEngine {
   }
 
   private hitCockatriceGoldCrown(boss: CockatriceBoss) {
-    if (boss.invulnerableTimer > 0) return;
-    boss.invulnerableTimer = 0.36;
-    boss.crownHitFlash = 0.45;
-    boss.crownHits = (boss.crownHits || 0) + 1;
+    if (boss.invulnerableTimer > 0 || boss.state === 'defeated') return;
 
     const crownBox = this.getCockatriceCrownBox(boss);
-    const dmg = this.swordType === 'iron' ? 50 : 40;
+    if (!this.isCockatriceCrownVulnerable(boss)) {
+      audio.playRockSmash();
+      this.addFloatingText('👑 ONLY VULNERABLE WHEN HE BITES OR SLASHES! 👑', crownBox.cx, crownBox.cy - 22, '#fde047');
+      return;
+    }
+
+    // Must destroy the boss's Gold Crown 3 TIMES while he bites or slashes!
+    boss.invulnerableTimer = 0.85;
+    boss.crownHitFlash = 0.65;
+    boss.crownHits = (boss.crownHits || 0) + 1;
 
     // Gleaming golden crown shard & jewel spark burst!
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 30; i++) {
       this.particles.push({
         x: crownBox.cx + (Math.random() - 0.5) * 44,
         y: crownBox.cy + (Math.random() - 0.5) * 28,
-        vx: (Math.random() - 0.5) * 290,
-        vy: -Math.random() * 220 - 45,
+        vx: (Math.random() - 0.5) * 310,
+        vy: -Math.random() * 230 - 50,
         size: 3.5 + Math.random() * 3.5,
         color: i % 4 === 0 ? '#ef4444' : i % 4 === 1 ? '#ffffff' : i % 4 === 2 ? '#fde047' : '#f59e0b',
-        life: 0.55,
-        maxLife: 0.55,
+        life: 0.6,
+        maxLife: 0.6,
         gravity: 260,
       });
     }
 
-    if (boss.health <= dmg) {
+    if (boss.crownHits >= 3) {
       boss.crownBroken = true;
-      // Crown completely shattered — trigger disintegration defeat!
-      for (let s = 0; s < 36; s++) {
-        const ang = (s / 36) * Math.PI * 2;
-        const spd = 110 + Math.random() * 240;
+      boss.health = 0;
+      // 3rd Crown Break — Gold Crown completely destroyed, trigger disintegration defeat!
+      for (let s = 0; s < 42; s++) {
+        const ang = (s / 42) * Math.PI * 2;
+        const spd = 120 + Math.random() * 260;
         this.particles.push({
           x: crownBox.cx,
           y: crownBox.cy,
           vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 90,
-          size: 4 + Math.random() * 4,
+          vy: Math.sin(ang) * spd - 95,
+          size: 4.5 + Math.random() * 4,
           color: s % 3 === 0 ? '#fde047' : s % 3 === 1 ? '#f59e0b' : '#ef4444',
-          life: 0.75,
-          maxLife: 0.75,
+          life: 0.85,
+          maxLife: 0.85,
           gravity: 240,
         });
       }
-      this.addFloatingText('👑 GOLD CROWN SHATTERED! 👑', crownBox.cx, crownBox.cy - 26, '#fde047');
+      this.addFloatingText('👑 GOLD CROWN DESTROYED! (3/3) 👑', crownBox.cx, crownBox.cy - 28, '#fde047');
       this.defeatCockatrice(boss);
       return;
     }
 
-    boss.health = Math.max(0, boss.health - dmg);
-    if (boss.health <= 130 && boss.phase < 2) {
+    // Crown Breaks 1/3 and 2/3 — shatter a stage of the crown and escalate his rage!
+    const remainingFraction = (3 - boss.crownHits) / 3;
+    boss.health = Math.max(1, Math.round(boss.maxHealth * remainingFraction));
+    if (boss.crownHits === 1) {
       boss.phase = 2;
       boss.rageMode = 'inferno rage';
-    }
-    if (boss.health <= 65 && boss.phase < 3) {
+    } else if (boss.crownHits === 2) {
       boss.phase = 3;
       boss.rageMode = 'max rage';
     }
@@ -5268,25 +5529,20 @@ export class GameEngine {
     audio.playFireDeflect();
     audio.playEnemyDefeat();
     audio.playCockatriceScreech();
-    this.triggerScreenShake(8, 0.25);
+    this.triggerScreenShake(9.5, 0.32);
 
-    this.addFloatingText(`👑 GOLD CROWN HIT! -${dmg} HP! [${boss.health}/200]`, crownBox.cx, crownBox.cy - 22, '#fde047');
+    const hitBanner =
+      boss.crownHits === 1
+        ? '👑 CROWN CRACKED! (1/3) — 2 MORE! 👑'
+        : '👑 CROWN SHATTERED! (2/3) — FINAL HIT! 👑';
+    this.addFloatingText(hitBanner, crownBox.cx, crownBox.cy - 24, '#fde047');
 
-    // Recoil boss smoothly upward/back if he was swooping or breathing inferno flame
-    if (
-      boss.state === 'pecking' ||
-      boss.state === 'prepare_peck' ||
-      boss.state === 'clawing' ||
-      boss.state === 'prepare_claw' ||
-      boss.state === 'inferno_flame' ||
-      boss.state === 'prepare_fire'
-    ) {
-      boss.state = 'flying_idle';
-      boss.stateTimer = 0;
-      boss.jawOpen = 0;
-      boss.vy = -170;
-      boss.x += (this.player.facing === 'right' ? 64 : -64);
-    }
+    // Recoil boss smoothly upward & away after breaking a crown stage
+    boss.state = 'flying_idle';
+    boss.stateTimer = 0;
+    boss.jawOpen = 0;
+    boss.vy = -190;
+    boss.x += (this.player.facing === 'right' ? 76 : -76);
   }
 
   private defeatCockatrice(boss: CockatriceBoss) {
@@ -6149,8 +6405,121 @@ export class GameEngine {
     );
   }
 
-  public takeDamage(amount: number, dir: number) {
-    if (this.player.invulnerableTimer > 0) return;
+  private spawnHurtEffectParticles(effect: PlayerHurtEffect, dir: number) {
+    const cx = this.player.x + this.player.width / 2;
+    const cy = this.player.y + this.player.height / 2;
+
+    if (effect === 'electrocuted') {
+      for (let i = 0; i < 20; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 90 + Math.random() * 160;
+        this.particles.push({
+          x: cx + (Math.random() - 0.5) * 18,
+          y: cy + (Math.random() - 0.5) * 18,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          size: i % 2 === 0 ? 3.5 : 2.5,
+          color: i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#fef08a' : '#38bdf8',
+          life: 0.35 + Math.random() * 0.2,
+          maxLife: 0.55,
+        });
+      }
+    } else if (effect === 'burned') {
+      for (let i = 0; i < 16; i++) {
+        this.particles.push({
+          x: cx + (Math.random() - 0.5) * 16,
+          y: cy + (Math.random() - 0.5) * 14,
+          vx: (Math.random() - 0.5) * 110,
+          vy: -60 - Math.random() * 110,
+          size: 3 + Math.random() * 3,
+          color: i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#f97316' : '#475569',
+          life: 0.45 + Math.random() * 0.2,
+          maxLife: 0.65,
+        });
+      }
+    } else if (effect === 'squashed') {
+      for (let i = 0; i < 14; i++) {
+        this.particles.push({
+          x: cx + (Math.random() - 0.5) * 24,
+          y: this.player.y + this.player.height - 4,
+          vx: (Math.random() - 0.5) * 190,
+          vy: -40 - Math.random() * 80,
+          size: 3.5,
+          color: i % 2 === 0 ? '#facc15' : '#cbd5e1',
+          life: 0.42,
+          maxLife: 0.42,
+          gravity: 220,
+        });
+      }
+    } else if (effect === 'spiked' || effect === 'pricked') {
+      for (let i = 0; i < 12; i++) {
+        this.particles.push({
+          x: cx + (Math.random() - 0.5) * 16,
+          y: cy + (Math.random() - 0.5) * 14,
+          vx: (Math.random() - 0.5) * 150 + dir * 40,
+          vy: -70 - Math.random() * 90,
+          size: 2.8,
+          color: effect === 'pricked' ? (i % 2 === 0 ? '#bef264' : '#ffffff') : (i % 2 === 0 ? '#f8fafc' : '#f87171'),
+          life: 0.42,
+          maxLife: 0.42,
+          gravity: 190,
+        });
+      }
+    } else if (effect === 'poisoned') {
+      for (let i = 0; i < 12; i++) {
+        this.particles.push({
+          x: cx + (Math.random() - 0.5) * 18,
+          y: cy + (Math.random() - 0.5) * 16,
+          vx: (Math.random() - 0.5) * 80,
+          vy: -45 - Math.random() * 75,
+          size: 3 + Math.random() * 2,
+          color: i % 2 === 0 ? '#4ade80' : '#a3e635',
+          life: 0.5,
+          maxLife: 0.5,
+        });
+      }
+    } else {
+      // Mauled / enemy hit: flying cartoon feathers & red comic impact sparks
+      for (let i = 0; i < 14; i++) {
+        this.particles.push({
+          x: cx + (Math.random() - 0.5) * 16,
+          y: cy + (Math.random() - 0.5) * 14,
+          vx: (Math.random() - 0.5) * 170 + dir * 55,
+          vy: -65 - Math.random() * 105,
+          size: i % 3 === 0 ? 3.8 : 2.8,
+          color: i % 3 === 0 ? '#ef4444' : i % 3 === 1 ? '#ffffff' : '#fde047',
+          life: 0.45 + Math.random() * 0.15,
+          maxLife: 0.6,
+          gravity: 190,
+        });
+      }
+    }
+  }
+
+  private startDeathAnimation(cause: DeathCause, hurtEffect: PlayerHurtEffect, dir: number) {
+    if (this.player.isDying) return;
+    const dur = hurtEffect === 'electrocuted' ? 1.05 : hurtEffect === 'falling' ? 0.5 : 0.85;
+    this.player.isDying = true;
+    this.player.deathCause = cause;
+    this.player.deathAnimTimer = dur;
+    this.player.hurtEffect = hurtEffect;
+    this.player.hurtEffectDuration = dur;
+    this.player.hurtEffectTimer = dur;
+    this.player.invulnerableTimer = 99;
+    this.player.isBlocking = false;
+    this.player.isAttacking = false;
+    this.player.vx = hurtEffect === 'electrocuted' ? 0 : dir * 130;
+    this.player.vy = hurtEffect === 'electrocuted' ? 0 : (hurtEffect === 'falling' ? 300 : -235);
+    this.spawnHurtEffectParticles(hurtEffect, dir);
+  }
+
+  public takeDamage(
+    amount: number,
+    dir: number,
+    cause: DeathCause = 'generic',
+    hurtEffect: PlayerHurtEffect = 'mauled'
+  ) {
+    if (this.player.invulnerableTimer > 0 || this.player.isDying) return;
 
     // Armor damage reduction
     let actualDamage = amount;
@@ -6190,11 +6559,22 @@ export class GameEngine {
     this.player.health -= actualDamage;
     const combGraceBonus = this.combArmorType === 'copper_crest' ? 0.25 : 0;
     this.player.invulnerableTimer = (difficulty === 'easy' ? 1.7 : (difficulty === 'hard' ? 0.9 : 1.2)) + combGraceBonus;
-    this.player.knockbackTimer = 0.22;
-    this.player.vx = dir * 200;
-    this.player.vy = -260;
+    this.player.knockbackTimer = hurtEffect === 'electrocuted' ? 0.38 : 0.22;
+    this.player.vx = hurtEffect === 'electrocuted' ? dir * 35 : dir * 200;
+    this.player.vy = hurtEffect === 'electrocuted' ? -115 : (hurtEffect === 'squashed' ? -130 : -260);
+
+    // Trigger cartoon hit/hazard animation!
+    const effectDur = hurtEffect === 'electrocuted' ? 0.98 : 0.74;
+    this.player.hurtEffect = hurtEffect;
+    this.player.hurtEffectDuration = effectDur;
+    this.player.hurtEffectTimer = effectDur;
+    this.spawnHurtEffectParticles(hurtEffect, dir);
+
     audio.playHurt();
-    this.triggerScreenShake(actualDamage >= 2 ? 10 : 6.5, actualDamage >= 2 ? 0.32 : 0.22);
+    this.triggerScreenShake(
+      hurtEffect === 'electrocuted' || actualDamage >= 2 ? 10 : 6.5,
+      hurtEffect === 'electrocuted' || actualDamage >= 2 ? 0.34 : 0.22
+    );
 
     this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
 
@@ -6208,29 +6588,49 @@ export class GameEngine {
         this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
         return;
       }
-      this.handleGameOver();
+      this.startDeathAnimation(cause, hurtEffect, dir);
     } else if (actualDamage > 0) {
       this.callbacks.onLifeLost?.(this.player.health, this.player.maxHealth, 'enemy');
     }
   }
 
   private handlePitFall() {
+    if (this.player.isDying) return;
     this.tookDamageThisLevel = true;
     this.player.health -= 1;
     audio.playHurt();
     this.triggerScreenShake(7.5, 0.26);
     this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
 
+    // Burst of trailing feathers soaring up from the abyss!
+    const edgeX = this.player.x + this.player.width / 2;
+    const edgeY = this.level.worldHeight - 8;
+    for (let i = 0; i < 16; i++) {
+      this.particles.push({
+        x: edgeX + (Math.random() - 0.5) * 28,
+        y: edgeY,
+        vx: (Math.random() - 0.5) * 140,
+        vy: -130 - Math.random() * 150,
+        size: 3.5 + Math.random() * 2,
+        color: i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#fef08a' : '#f5d0fe',
+        life: 0.65,
+        maxLife: 0.65,
+        gravity: 160,
+      });
+    }
+
     if (this.player.health <= 0) {
       if (this.saveData.upgrades?.reviveToken && !this.reviveTokenUsed) {
         this.reviveTokenUsed = true;
         this.player.health = this.player.maxHealth;
         this.player.invulnerableTimer = 2.5;
+        this.player.isFallingToDeath = false;
         audio.playEvolution();
-        this.addFloatingText('★ PHOENIX FEATHER REVIVAL! FULL HEALTH! ★', this.player.x + this.player.width / 2, this.player.y - 35, '#facc15');
+        this.addFloatingText('★ PHOENIX FEATHER REVIVAL! FULL HEALTH! ★', this.player.x + this.player.width / 2, edgeY - 40, '#facc15');
         this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
       } else {
-        this.handleGameOver();
+        this.addFloatingText('SQUAAAWK!', edgeX, edgeY - 36, '#e879f9');
+        this.startDeathAnimation('pit', 'falling', 0);
         return;
       }
     }
@@ -6263,6 +6663,10 @@ export class GameEngine {
     this.player.poisonTimer = 0;
     this.player.poisonMaxDuration = 0;
     this.player.poisonDrainRemaining = 0;
+    this.player.isFallingToDeath = false;
+    this.player.hurtEffect = 'falling';
+    this.player.hurtEffectDuration = 0.45;
+    this.player.hurtEffectTimer = 0.45;
     this.player.onMovingPlatform = null;
     this.player.isJumping = false;
     this.player.isGrounded = true;
@@ -6270,9 +6674,9 @@ export class GameEngine {
     this.callbacks.onLifeLost?.(this.player.health, this.player.maxHealth, 'pit');
   }
 
-  private handleGameOver() {
+  private handleGameOver(cause: DeathCause = 'generic') {
     this.isPaused = true;
-    this.callbacks.onGameOver();
+    this.callbacks.onGameOver(cause);
   }
 
   private handleLevelClear() {

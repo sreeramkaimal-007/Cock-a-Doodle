@@ -30,6 +30,7 @@ import { CockADoodleSignLogo } from './CockADoodleSignLogo';
 import { MenuIntroOverlay } from './MenuIntroOverlay';
 import { PixelAvatarDisplay } from './ProfileCustomizerModal';
 import { getNameStyleMeta, getBannerThemeMeta } from '../game/profile';
+import { DeathMessage, DeathIconType, pickDeathMessage } from '../game/deathMessages';
 
 interface ModalProps {
   currentScreen: GameScreen;
@@ -70,10 +71,142 @@ interface ModalProps {
   currentUser?: { email?: string | null; displayName?: string | null; uid?: string; emailVerified?: boolean } | null;
   onLogOut?: () => void;
   onOpenProfileCustomizer?: () => void;
+  deathMessage?: DeathMessage | null;
   isMenuIntroPlaying?: boolean;
   onFinishMenuIntro?: () => void;
   onReplayMenuIntro?: () => void;
 }
+
+const DeathCauseEmblem: React.FC<{ iconType: DeathIconType; accentColor: string }> = ({ iconType, accentColor }) => {
+  switch (iconType) {
+    case 'lightning':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="6" y="1" width="3" height="2" fill="#fef08a" />
+          <rect x="5" y="3" width="3" height="2" fill="#fde047" />
+          <rect x="3" y="5" width="6" height="2" fill="#38bdf8" />
+          <rect x="4" y="7" width="3" height="2" fill="#fde047" />
+          <rect x="3" y="9" width="2" height="2" fill="#fef08a" />
+        </svg>
+      );
+    case 'cactus':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="5" y="1" width="2" height="10" fill="#4ade80" />
+          <rect x="2" y="4" width="2" height="4" fill="#22c55e" />
+          <rect x="3" y="6" width="2" height="2" fill="#22c55e" />
+          <rect x="8" y="3" width="2" height="4" fill="#22c55e" />
+          <rect x="7" y="5" width="2" height="2" fill="#22c55e" />
+          <rect x="1" y="4" width="1" height="1" fill="#fef08a" />
+          <rect x="10" y="4" width="1" height="1" fill="#fef08a" />
+          <rect x="4" y="2" width="1" height="1" fill="#fef08a" />
+          <rect x="7" y="2" width="1" height="1" fill="#fef08a" />
+        </svg>
+      );
+    case 'fire':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="5" y="1" width="2" height="2" fill="#fef08a" />
+          <rect x="4" y="3" width="4" height="2" fill="#fb923c" />
+          <rect x="3" y="5" width="6" height="4" fill="#ef4444" />
+          <rect x="4" y="6" width="4" height="3" fill="#facc15" />
+          <rect x="5" y="8" width="2" height="2" fill="#ffffff" />
+          <rect x="4" y="9" width="4" height="2" fill="#dc2626" />
+        </svg>
+      );
+    case 'boulder':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="3" y="2" width="6" height="8" fill="#64748b" />
+          <rect x="2" y="3" width="8" height="6" fill="#94a3b8" />
+          <rect x="3" y="3" width="3" height="2" fill="#cbd5e1" />
+          <rect x="5" y="5" width="1" height="3" fill="#1e293b" />
+          <rect x="6" y="7" width="2" height="1" fill="#1e293b" />
+        </svg>
+      );
+    case 'spikes':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="1" y="9" width="10" height="2" fill="#475569" />
+          <rect x="2" y="6" width="2" height="3" fill="#cbd5e1" />
+          <rect x="2" y="4" width="1" height="2" fill="#f8fafc" />
+          <rect x="5" y="5" width="2" height="4" fill="#cbd5e1" />
+          <rect x="5" y="2" width="1" height="3" fill="#f8fafc" />
+          <rect x="8" y="6" width="2" height="3" fill="#cbd5e1" />
+          <rect x="9" y="4" width="1" height="2" fill="#f8fafc" />
+        </svg>
+      );
+    case 'poison':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="3" y="3" width="6" height="5" fill="#4ade80" />
+          <rect x="4" y="2" width="4" height="1" fill="#86efac" />
+          <rect x="4" y="8" width="4" height="2" fill="#22c55e" />
+          <rect x="4" y="5" width="1.5" height="2" fill="#052e16" />
+          <rect x="6.5" y="5" width="1.5" height="2" fill="#052e16" />
+          <rect x="2" y="1" width="1" height="1" fill="#a3e635" />
+          <rect x="9" y="2" width="1" height="1" fill="#a3e635" />
+        </svg>
+      );
+    case 'fall':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="5" y="1" width="2" height="6" fill="#e879f9" />
+          <rect x="3" y="6" width="6" height="2" fill="#c084fc" />
+          <rect x="4" y="8" width="4" height="1" fill="#a855f7" />
+          <rect x="5" y="9" width="2" height="2" fill="#f5d0fe" />
+          <rect x="2" y="2" width="1" height="3" fill="#ffffff" />
+          <rect x="9" y="2" width="1" height="3" fill="#ffffff" />
+        </svg>
+      );
+    case 'crown':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="1" y="7" width="10" height="3" fill="#f59e0b" />
+          <rect x="1" y="4" width="2" height="3" fill="#facc15" />
+          <rect x="5" y="2" width="2" height="5" fill="#fef08a" />
+          <rect x="9" y="4" width="2" height="3" fill="#facc15" />
+          <rect x="5" y="8" width="2" height="1" fill="#ef4444" />
+          <rect x="2" y="8" width="1" height="1" fill="#10b981" />
+          <rect x="9" y="8" width="1" height="1" fill="#10b981" />
+        </svg>
+      );
+    case 'shark':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="5" y="2" width="3" height="2" fill="#38bdf8" />
+          <rect x="4" y="4" width="5" height="2" fill="#0ea5e9" />
+          <rect x="2" y="6" width="8" height="3" fill="#0284c7" />
+          <rect x="3" y="9" width="1" height="1" fill="#ffffff" />
+          <rect x="5" y="9" width="1" height="1" fill="#ffffff" />
+          <rect x="7" y="9" width="1" height="1" fill="#ffffff" />
+        </svg>
+      );
+    case 'farmer':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="3" y="2" width="6" height="3" fill="#facc15" />
+          <rect x="1" y="5" width="10" height="2" fill="#eab308" />
+          <rect x="3" y="4" width="6" height="1" fill="#dc2626" />
+          <rect x="3" y="7" width="6" height="3" fill="#fed7aa" />
+          <rect x="4" y="8" width="1" height="1" fill="#1e293b" />
+          <rect x="7" y="8" width="1" height="1" fill="#1e293b" />
+        </svg>
+      );
+    default:
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="2" y="2" width="2" height="2" fill={accentColor} />
+          <rect x="3" y="4" width="2" height="2" fill={accentColor} />
+          <rect x="4" y="6" width="2" height="2" fill={accentColor} />
+          <rect x="5" y="8" width="2" height="2" fill={accentColor} />
+          <rect x="6" y="2" width="2" height="2" fill="#ffffff" />
+          <rect x="7" y="4" width="2" height="2" fill={accentColor} />
+          <rect x="8" y="6" width="2" height="2" fill={accentColor} />
+        </svg>
+      );
+  }
+};
 
 // Tablet and Mobile Ultra-Loose Continuous Smooth Scroll Buttons
 const TabletScrollButtons: React.FC<{
@@ -1006,6 +1139,7 @@ export const GameModals: React.FC<ModalProps> = ({
   currentUser,
   onLogOut,
   onOpenProfileCustomizer,
+  deathMessage,
   isMenuIntroPlaying = false,
   onFinishMenuIntro,
   onReplayMenuIntro,
@@ -2802,6 +2936,7 @@ export const GameModals: React.FC<ModalProps> = ({
   // --- Death Transition Loading Screen (Shown immediately upon dying before Game Over) ---
   if (currentScreen === 'DEATH_LOADING') {
     const filledSegments = Math.round((transitionLoadPercent / 100) * 12);
+    const activeDeath = deathMessage || pickDeathMessage('generic');
     return wrapWithPopup(
       <div
         onClick={() => {
@@ -2825,24 +2960,39 @@ export const GameModals: React.FC<ModalProps> = ({
           <div className="absolute left-[32%] bottom-[25%] w-2.5 h-1 rounded-full bg-rose-300/70 rotate-45 animate-pulse" />
         </div>
 
-        <div className="relative z-10 w-full max-w-md bg-slate-950/90 border-4 border-rose-600/90 p-6 sm:p-8 flex flex-col items-center text-center shadow-[0_0_60px_rgba(225,29,72,0.38)]">
-          {/* Pixelated Fallen Skull Emblem */}
-          <div className="w-12 h-12 bg-rose-950/80 border-2 border-rose-500 flex items-center justify-center mb-3 shadow-[0_0_20px_rgba(244,63,94,0.45)]">
-            <svg viewBox="0 0 10 10" className="w-6 h-6" style={{ shapeRendering: 'crispEdges' }}>
-              <rect x="2" y="1" width="6" height="5" fill="#fb7185" />
-              <rect x="3" y="0" width="4" height="1" fill="#fb7185" />
-              <rect x="3" y="6" width="4" height="3" fill="#fb7185" />
-              <rect x="3" y="3" width="1.5" height="2" fill="#0f172a" />
-              <rect x="5.5" y="3" width="1.5" height="2" fill="#0f172a" />
-              <rect x="4" y="8" width="1" height="1" fill="#0f172a" />
-              <rect x="5" y="8" width="1" height="1" fill="#0f172a" />
-            </svg>
+        <div
+          className="relative z-10 w-full max-w-md bg-slate-950/92 border-4 p-6 sm:p-8 flex flex-col items-center text-center shadow-[0_0_60px_rgba(225,29,72,0.38)]"
+          style={{ borderColor: activeDeath.borderColor }}
+        >
+          {/* Cause-Specific Pixel Emblem */}
+          <div
+            className="w-13 h-13 bg-slate-900/90 border-2 flex items-center justify-center mb-3 shadow-[0_0_22px_rgba(244,63,94,0.4)]"
+            style={{ borderColor: activeDeath.accentColor }}
+          >
+            <DeathCauseEmblem iconType={activeDeath.iconType} accentColor={activeDeath.accentColor} />
           </div>
 
-          <h2 className="font-pixel-arcade text-base sm:text-lg text-rose-400 drop-shadow-[0_3px_0_#4c0519] mb-1.5">
-            YOU FELL IN BATTLE...
+          <div
+            className="font-pixel text-[8px] tracking-widest px-2.5 py-1 border mb-2.5 uppercase"
+            style={{
+              color: activeDeath.accentColor,
+              borderColor: activeDeath.borderColor,
+              backgroundColor: 'rgba(15, 23, 42, 0.85)',
+            }}
+          >
+            {activeDeath.badge}
+          </div>
+
+          <h2
+            className="font-pixel-arcade text-sm sm:text-base drop-shadow-[0_3px_0_#0f172a] mb-2 leading-snug"
+            style={{ color: activeDeath.accentColor }}
+          >
+            {activeDeath.loadingTitle}
           </h2>
-          <p className="font-pixel text-[10px] text-rose-200/80 mb-5">
+          <p className="font-pixel text-[9px] text-slate-200/90 mb-4 leading-relaxed">
+            {activeDeath.subtitle}
+          </p>
+          <p className="font-pixel text-[8px] text-rose-200/70 mb-4">
             GATHERING SCATTERED FEATHERS · STAGE {activeLevelId}
           </p>
 
@@ -2850,14 +3000,18 @@ export const GameModals: React.FC<ModalProps> = ({
             {transitionLoadPercent}%
           </div>
 
-          {/* 12-Segment Crimson Progress Bar */}
-          <div className="w-full h-6 bg-slate-950 border-2 border-rose-500 p-1 grid grid-cols-12 gap-1 shadow-inner">
+          {/* 12-Segment Progress Bar */}
+          <div
+            className="w-full h-6 bg-slate-950 border-2 p-1 grid grid-cols-12 gap-1 shadow-inner"
+            style={{ borderColor: activeDeath.borderColor }}
+          >
             {Array.from({ length: 12 }).map((_, idx) => (
               <div
                 key={idx}
-                className={`h-full transition-colors duration-75 ${
-                  idx < filledSegments ? 'bg-gradient-to-t from-rose-600 to-rose-400' : 'bg-slate-800/80'
-                }`}
+                className="h-full transition-colors duration-75"
+                style={{
+                  backgroundColor: idx < filledSegments ? activeDeath.accentColor : 'rgba(30, 41, 59, 0.8)',
+                }}
               />
             ))}
           </div>
@@ -3041,30 +3195,53 @@ export const GameModals: React.FC<ModalProps> = ({
     );
   }
 
-  // --- Game Over Modal (Pixelated Theme with ! Sign on Retry Button) ---
+  // --- Game Over Modal (Pixelated Theme with Cause-Specific Death Message & Tip) ---
   if (currentScreen === 'GAME_OVER') {
+    const activeDeath = deathMessage || pickDeathMessage('generic');
     return wrapWithPopup(
       <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-4 z-40">
-        <div className="px-panel !border-rose-500 w-full max-w-sm p-6 sm:p-7 flex flex-col items-center text-center">
-          {/* Pixelated Warning Skull Icon */}
-          <div className="w-12 h-12 bg-rose-950 border-2 border-rose-500 flex items-center justify-center mb-3 shadow-[3px_3px_0_#000000]">
-            <svg viewBox="0 0 10 10" className="w-6 h-6" style={{ shapeRendering: 'crispEdges' }}>
-              <rect x="2" y="1" width="6" height="5" fill="#f43f5e" />
-              <rect x="3" y="0" width="4" height="1" fill="#f43f5e" />
-              <rect x="3" y="6" width="4" height="3" fill="#f43f5e" />
-              <rect x="3" y="3" width="1.5" height="2" fill="#0f172a" />
-              <rect x="5.5" y="3" width="1.5" height="2" fill="#0f172a" />
-              <rect x="4" y="8" width="1" height="1" fill="#0f172a" />
-              <rect x="5" y="8" width="1" height="1" fill="#0f172a" />
-            </svg>
+        <div
+          className="px-panel w-full max-w-md p-6 sm:p-7 flex flex-col items-center text-center"
+          style={{ borderColor: activeDeath.borderColor }}
+        >
+          {/* Cause-Specific Pixel Death Emblem */}
+          <div
+            className="w-13 h-13 bg-slate-950 border-2 flex items-center justify-center mb-2.5 shadow-[3px_3px_0_#000000]"
+            style={{ borderColor: activeDeath.accentColor }}
+          >
+            <DeathCauseEmblem iconType={activeDeath.iconType} accentColor={activeDeath.accentColor} />
           </div>
 
-          <h2 className="font-pixel-arcade text-xl sm:text-2xl text-rose-400 mb-1.5 pixel-title-shadow">
-            GAME OVER
+          <div
+            className="font-pixel text-[8px] tracking-widest px-2.5 py-0.5 border mb-2 uppercase"
+            style={{
+              color: activeDeath.accentColor,
+              borderColor: activeDeath.borderColor,
+              backgroundColor: 'rgba(15, 23, 42, 0.9)',
+            }}
+          >
+            {activeDeath.badge}
+          </div>
+
+          <h2
+            className="font-pixel-arcade text-base sm:text-xl mb-1.5 pixel-title-shadow leading-snug"
+            style={{ color: activeDeath.accentColor }}
+          >
+            {activeDeath.headline}
           </h2>
-          <p className="text-[10px] text-yellow-300 font-pixel-arcade mb-6 pixel-text-outline">
-            A CHICKEN NEVER RETREATS!
+          <p className="text-[9.5px] text-slate-100 font-pixel leading-relaxed mb-3">
+            {activeDeath.subtitle}
           </p>
+
+          {/* Survival Tip Box */}
+          <div className="w-full bg-slate-950/85 border-2 border-slate-700 px-3 py-2 mb-5 text-left">
+            <div className="font-pixel text-[7.5px] text-yellow-300 mb-1 tracking-wider">
+              ★ SURVIVAL TIP
+            </div>
+            <p className="font-pixel text-[8px] text-slate-300 leading-relaxed">
+              {activeDeath.tip}
+            </p>
+          </div>
 
           <div className="w-full space-y-2.5">
             {/* RESPAWN / RETRY BUTTON WITH PIXELATED '!' SIGN */}

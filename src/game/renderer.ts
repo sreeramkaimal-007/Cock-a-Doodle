@@ -5716,7 +5716,7 @@ export class GameRenderer {
   }
 
   // --- Local Friend: Silkie Sam (Quietly sneaks in behind the boss to deliver Royal Shield & Netherite Sword!) ---
-  public renderSilkieSam(sam: SilkieSamFriend, camera: Camera, time: number) {
+  public renderSilkieSam(sam: SilkieSamFriend, camera: Camera, time: number, player?: PlayerState) {
     if (sam.state === 'waiting') return;
 
     if (sam.state === 'gone') {
@@ -5746,13 +5746,23 @@ export class GameRenderer {
 
     const isTiptoeing = sam.state === 'flying_in' || sam.state === 'flying_away';
     const isSneakLeaving = sam.state === 'flying_away';
-    const hoverBob = isTiptoeing ? Math.abs(Math.sin(time * 9)) * -2.2 : Math.sin(time * 3) * 1.1;
+    const hoverBob = isTiptoeing ? Math.abs(Math.sin(time * 9)) * -1.8 : Math.sin(time * 3) * 0.9;
+
+    // Match Silkie Sam's visual size to the player chicken in the boss fight
+    // (Player uses PLAYER_VISUAL_SCALE = 0.72 -> ~34.5px adult rooster / ~30.5px adult hen;
+    // Sam's local sprite spans 54.3px vertically from crest -31.3 to claws +23.0)
+    const playerRefH = player ? (player.standingHeight || player.height) : 30;
+    const sizeRatio = Math.max(0.55, Math.min(1.05, playerRefH / 30));
+    const samScaleX = 0.65 * (0.5 + 0.5 * sizeRatio);
+    const samScaleY = 0.63 * (0.35 + 0.65 * sizeRatio);
+    const groundScreenY = sy + 27.5;
+    const samOriginY = groundScreenY - 23 * samScaleY + hoverBob;
 
     ctx.save();
-    ctx.translate(sx, sy + 6 + hoverBob);
+    ctx.translate(sx, samOriginY);
 
     // Subtle tiptoe crouch tilt so Sam looks stealthy & quiet behind the boss!
-    ctx.scale(isSneakLeaving ? -0.92 : 0.92, 0.88);
+    ctx.scale(isSneakLeaving ? -samScaleX : samScaleX, samScaleY);
     ctx.rotate(isTiptoeing ? 0.14 : 0.06);
 
     // 2. Silkie Sam Character Model
@@ -5981,7 +5991,7 @@ export class GameRenderer {
       this.drawDroppedNetheriteSwordSprite(ctx, 0.85);
       ctx.restore();
     }
-    }, 1.8);
+    }, 1.5 / samScaleY);
 
     ctx.restore(); // restore Sam transform
 
@@ -6004,8 +6014,8 @@ export class GameRenderer {
       const cursor = (isTyping && Math.floor(Date.now() / 200) % 2 === 0) ? '▮' : '';
       const wrappedSamLines = this.wrapDialogueText(ctx, `“${displayText}${cursor}”`, bubbleW - 68, 2);
       const bubbleH = wrappedSamLines.length > 1 ? 66 : 56;
-      const bx = Math.max(18, Math.min(this.canvas.width - bubbleW - 12, sx + 32));
-      const by = Math.max(58, sy - 60 + hoverBob);
+      const bx = Math.max(18, Math.min(this.canvas.width - bubbleW - 12, sx + 26));
+      const by = Math.max(58, samOriginY - 62);
 
       // 1. Pixel drop shadow
       ctx.fillStyle = '#000000';
@@ -8490,6 +8500,7 @@ export class GameRenderer {
     const halfW = width / 2;
     const halfH = height / 2;
 
+    const isRattlesnake = isDesert || variantIndex === 4;
     const morph = ((variantIndex % 4) + 4) % 4;
     const palettes = [
       // 0: Emerald Jungle Viper
@@ -8502,15 +8513,15 @@ export class GameRenderer {
       { body: '#6d4c41', dark: '#1c1917', pattern: '#d6d3d1', belly: '#f5f5f4', head: '#4e342e', eye: '#f59e0b', isRinged: false },
     ];
     const desertPalettes = [
-      // Sahara Horned Viper
+      // Desert Diamondback Rattlesnake
       { body: '#dfb886', dark: '#6b4226', pattern: '#c2410c', belly: '#fefce8', head: '#cfa168', eye: '#facc15', isRinged: false },
-      // Mojave Sidewinder
+      // Mojave Sidewinder Rattlesnake
       { body: '#cf9d6c', dark: '#57371d', pattern: '#9a3412', belly: '#fef3c7', head: '#bc8856', eye: '#f59e0b', isRinged: false },
     ];
     const infectedPalette = {
       body: '#180408', dark: '#050102', pattern: '#ef4444', belly: '#991b1b', head: '#24060b', eye: '#ff1e1e', isRinged: false,
     };
-    const p = isInfected ? infectedPalette : (isDesert ? desertPalettes[morph % desertPalettes.length] : palettes[morph]);
+    const p = isInfected ? infectedPalette : (isRattlesnake ? desertPalettes[morph % desertPalettes.length] : palettes[morph]);
 
     const slitherPhase = animTimer * 9.8;
     const baseY = halfH - 2.6;
@@ -8533,8 +8544,8 @@ export class GameRenderer {
       segPoints.push({ x, y, r });
     }
 
-    // Desert viper tail rattle beads!
-    if (isDesert) {
+    // Desert rattlesnake tail rattle beads!
+    if (isRattlesnake) {
       const tail = segPoints[0];
       const rattleShake = Math.sin(animTimer * 36) * 0.8;
       for (let rb = 0; rb < 3; rb++) {
@@ -10031,45 +10042,86 @@ export class GameRenderer {
     ctx.ellipse(headX - 5, headY + 4, 8, 4.5, -0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // GLEAMING ROYAL GOLD CROWN (Weak-Point Crown — hit this to shatter & disintegrate him!)
+    // GLEAMING ROYAL GOLD CROWN (Weak-Point Crown — must destroy 3 times when he BITES or SLASHES!)
     if (!boss.crownBroken) {
       const crownFlash = (boss.crownHitFlash ?? 0) > 0;
-      const crownPulse = 0.55 + Math.sin(time * 7) * 0.35;
       const crownHits = boss.crownHits ?? 0;
+      const isCrownVulnerable =
+        boss.state === 'prepare_bite' ||
+        boss.state === 'biting_platform' ||
+        boss.state === 'prepare_peck' ||
+        boss.state === 'pecking' ||
+        boss.state === 'prepare_claw' ||
+        boss.state === 'clawing';
+      const isActiveCombat =
+        boss.state !== 'intro_dialogue' &&
+        boss.state !== 'waiting_for_sam' &&
+        boss.state !== 'countdown' &&
+        boss.state !== 'defeated';
+      const crownPulse = 0.55 + Math.sin(time * (isCrownVulnerable ? 15 : 7)) * 0.38;
 
-      // Subtle radiant golden aura highlighting the Gold Crown target
+      // Radiant golden aura (intense pulsing target ring when biting/slashing, subtle shield shimmer otherwise)
       ctx.save();
-      const crownGlow = ctx.createRadialGradient(headX, headY - 26, 3, headX, headY - 26, 26);
-      crownGlow.addColorStop(0, `rgba(254, 240, 138, ${(0.55 * crownPulse).toFixed(2)})`);
-      crownGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      const glowRadius = isCrownVulnerable ? 36 + Math.sin(time * 16) * 4 : 26;
+      const crownGlow = ctx.createRadialGradient(headX, headY - 26, 3, headX, headY - 26, glowRadius);
+      if (isCrownVulnerable) {
+        crownGlow.addColorStop(0, `rgba(255, 255, 255, ${(0.8 * crownPulse).toFixed(2)})`);
+        crownGlow.addColorStop(0.45, `rgba(250, 204, 21, ${(0.65 * crownPulse).toFixed(2)})`);
+        crownGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      } else {
+        crownGlow.addColorStop(0, `rgba(254, 240, 138, ${(0.45 * crownPulse).toFixed(2)})`);
+        crownGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      }
       ctx.fillStyle = crownGlow;
       ctx.beginPath();
-      ctx.arc(headX, headY - 26, 26, 0, Math.PI * 2);
+      ctx.arc(headX, headY - 26, glowRadius, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isCrownVulnerable) {
+        // Crisp pulsing golden target ring showing the crown is wide open!
+        ctx.strokeStyle = `rgba(254, 240, 138, ${(0.72 + Math.sin(time * 18) * 0.25).toFixed(2)})`;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(headX, headY - 26, 26 + Math.sin(time * 14) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.restore();
 
-      // Royal 5-Point Solid Gold Crown Spires
+      // Royal 5-Point Solid Gold Crown Spires (progressively chips away at 1 and 2 breaks!)
       const goldGrad = ctx.createLinearGradient(headX - 18, headY - 46, headX + 18, headY - 12);
-      goldGrad.addColorStop(0, crownFlash ? '#ffffff' : '#fef08a');
+      goldGrad.addColorStop(0, crownFlash || (isCrownVulnerable && Math.floor(time * 12) % 2 === 0) ? '#ffffff' : '#fef08a');
       goldGrad.addColorStop(0.45, crownFlash ? '#fef08a' : '#facc15');
       goldGrad.addColorStop(1, crownFlash ? '#fde047' : '#d97706');
       ctx.fillStyle = goldGrad;
       ctx.beginPath();
       ctx.moveTo(headX - 17, headY - 13);
-      ctx.lineTo(headX - 19, headY - 31);
-      ctx.lineTo(headX - 10, headY - 22);
-      ctx.lineTo(headX - 7, headY - 39);
+      if (crownHits < 2) {
+        ctx.lineTo(headX - 19, headY - 31);
+        ctx.lineTo(headX - 10, headY - 22);
+      } else {
+        // Left outer spire snapped off at 2/3 hits!
+        ctx.lineTo(headX - 16, headY - 21);
+        ctx.lineTo(headX - 10, headY - 20);
+      }
+      ctx.lineTo(headX - 7, headY - (crownHits >= 2 ? 32 : 39));
       ctx.lineTo(headX - 2, headY - 24);
       ctx.lineTo(headX + 1, headY - 44); // Tallest regal center spire
       ctx.lineTo(headX + 5, headY - 24);
-      ctx.lineTo(headX + 10, headY - 38);
-      ctx.lineTo(headX + 13, headY - 22);
-      ctx.lineTo(headX + 19, headY - 30);
+      ctx.lineTo(headX + 10, headY - (crownHits >= 1 ? 30 : 38));
+      if (crownHits < 1) {
+        ctx.lineTo(headX + 13, headY - 22);
+        ctx.lineTo(headX + 19, headY - 30);
+      } else {
+        // Right outer spire chipped off at 1/3 hits!
+        ctx.lineTo(headX + 14, headY - 20);
+      }
       ctx.lineTo(headX + 17, headY - 13);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = isCrownVulnerable ? '#ffffff' : '#92400e';
+      ctx.lineWidth = isCrownVulnerable ? 1.8 : 1.4;
       ctx.stroke();
 
       // Golden Crown Rim Band with Inset Ruby & Emerald Royal Jewels
@@ -10080,44 +10132,61 @@ export class GameRenderer {
       ctx.fillStyle = '#fef08a';
       ctx.fillRect(headX - 15, headY - 18, 30, 2);
 
-      // Glowing crown gems (Ruby center, Emerald flanks)
+      // Glowing crown gems (Ruby center, Emerald flanks — go dark as crown stages break)
       ctx.fillStyle = '#ef4444';
       ctx.beginPath();
       ctx.arc(headX + 1, headY - 15.2, 2.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#10b981';
+      ctx.fillStyle = crownHits >= 2 ? '#1e293b' : '#10b981';
       ctx.beginPath();
       ctx.arc(headX - 9, headY - 15.2, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = crownHits >= 1 ? '#1e293b' : '#10b981';
+      ctx.beginPath();
       ctx.arc(headX + 10, headY - 15.2, 2.1, 0, Math.PI * 2);
       ctx.fill();
 
-      // Golden orb tips on the 3 main spires + specular twinkle
+      // Golden orb tips on intact spires
       ctx.fillStyle = '#fef9c3';
       ctx.beginPath();
       ctx.arc(headX + 1, headY - 44, 2.4, 0, Math.PI * 2);
-      ctx.arc(headX - 7, headY - 39, 1.9, 0, Math.PI * 2);
-      ctx.arc(headX + 10, headY - 38, 1.9, 0, Math.PI * 2);
+      if (crownHits < 2) ctx.arc(headX - 7, headY - 39, 1.9, 0, Math.PI * 2);
+      if (crownHits < 1) ctx.arc(headX + 10, headY - 38, 1.9, 0, Math.PI * 2);
       ctx.fill();
 
-      // Visible dark cracks appearing across the Gold Crown as the player strikes it!
+      // Visible dark cracks appearing across the Gold Crown as the player destroys it 3 times!
       if (crownHits > 0) {
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.9;
         ctx.beginPath();
-        ctx.moveTo(headX - 4, headY - 14);
+        ctx.moveTo(headX - 4, headY - 13);
         ctx.lineTo(headX - 1, headY - 22);
-        ctx.lineTo(headX + 3, headY - 29);
+        ctx.lineTo(headX + 3, headY - 31);
+        ctx.moveTo(headX + 8, headY - 13);
+        ctx.lineTo(headX + 6, headY - 22);
         if (crownHits >= 2) {
-          ctx.moveTo(headX + 8, headY - 14);
-          ctx.lineTo(headX + 6, headY - 23);
-          ctx.lineTo(headX + 10, headY - 31);
-        }
-        if (crownHits >= 3) {
-          ctx.moveTo(headX - 12, headY - 14);
-          ctx.lineTo(headX - 9, headY - 24);
-          ctx.lineTo(headX - 14, headY - 29);
+          ctx.moveTo(headX - 12, headY - 13);
+          ctx.lineTo(headX - 9, headY - 23);
+          ctx.lineTo(headX - 4, headY - 29);
+          ctx.moveTo(headX + 1, headY - 19);
+          ctx.lineTo(headX + 1, headY - 39);
         }
         ctx.stroke();
+      }
+
+      // Right-Reading "HIT CROWN!" Callout when Biting or Slashing
+      if (isActiveCombat && isCrownVulnerable) {
+        ctx.save();
+        ctx.translate(headX, headY - 54);
+        if (boss.facing === 'left') ctx.scale(-1, 1);
+        ctx.font = 'bold 8px monospace';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.strokeText('HIT CROWN!', 0, -4);
+        ctx.fillStyle = Math.floor(time * 14) % 2 === 0 ? '#ffffff' : '#fde047';
+        ctx.fillText('HIT CROWN!', 0, -4);
+        ctx.restore();
       }
     }
 
@@ -11675,6 +11744,65 @@ export class GameRenderer {
     const visualBaseHeight = isCrouching && player.standingHeight ? player.standingHeight : player.height;
     const renderCenterY = isCrouching ? feetY - visualBaseHeight * 0.34 : cy;
 
+    // Active cartoon hurt / hazard / enemy / fall-to-death animation modifiers
+    const activeHurtEffect = player.hurtEffect || (player.isFallingToDeath ? 'falling' : null);
+    const hurtTimer = player.hurtEffectTimer ?? 0;
+    const hurtDuration = Math.max(0.01, player.hurtEffectDuration ?? 0.72);
+    const hasHurtAnim = Boolean(
+      (activeHurtEffect && hurtTimer > 0) ||
+      player.isFallingToDeath ||
+      (player.isDying && activeHurtEffect)
+    );
+    const hurtDecay = player.isFallingToDeath
+      ? 1
+      : Math.max(0, Math.min(1, hurtTimer / hurtDuration));
+    const facingSign = player.facing === 'right' ? 1 : -1;
+    const isElectrocuted = hasHurtAnim && activeHurtEffect === 'electrocuted';
+    const isElectroXrayFrame = isElectrocuted && Math.floor(time * 18) % 2 === 0;
+
+    let hurtOffsetX = 0;
+    let hurtOffsetY = 0;
+    let hurtScaleX = 1;
+    let hurtScaleY = 1;
+    let hurtRot = 0;
+
+    if (hasHurtAnim && activeHurtEffect) {
+      if (activeHurtEffect === 'electrocuted') {
+        hurtOffsetX = Math.sin(time * 95) * 3.8 * (0.45 + hurtDecay * 0.55);
+        hurtOffsetY = Math.cos(time * 82) * 2.2 * (0.45 + hurtDecay * 0.55);
+        hurtScaleX = 1.1 + Math.sin(time * 70) * 0.08;
+        hurtScaleY = 1.08 + Math.cos(time * 65) * 0.08;
+      } else if (activeHurtEffect === 'squashed') {
+        const flat = Math.min(1, hurtDecay * 1.35);
+        hurtScaleX = 1 + 0.72 * flat;
+        hurtScaleY = 1 - 0.62 * flat;
+      } else if (activeHurtEffect === 'burned') {
+        hurtOffsetY = -Math.abs(Math.sin(time * 34)) * 6.5 * hurtDecay;
+        hurtRot = Math.sin(time * 30) * 0.16 * hurtDecay;
+      } else if (activeHurtEffect === 'pricked') {
+        hurtOffsetX = Math.sin(time * 64) * 2.4 * hurtDecay;
+        hurtOffsetY = -Math.sin(hurtDecay * Math.PI) * 5.5;
+        hurtScaleX = 1 + 0.16 * hurtDecay;
+        hurtScaleY = 1 + 0.2 * hurtDecay;
+      } else if (activeHurtEffect === 'spiked') {
+        hurtOffsetY = -6 * hurtDecay;
+        hurtRot = -facingSign * 0.34 * hurtDecay;
+        hurtScaleY = 1 + 0.14 * hurtDecay;
+      } else if (activeHurtEffect === 'poisoned') {
+        hurtRot = Math.sin(time * 18) * 0.24 * hurtDecay;
+        hurtScaleX = 1 + Math.sin(time * 22) * 0.09 * hurtDecay;
+        hurtScaleY = 1 - Math.sin(time * 22) * 0.07 * hurtDecay;
+      } else if (activeHurtEffect === 'mauled') {
+        hurtOffsetX = Math.sin(time * 52) * 2.5 * hurtDecay;
+        hurtRot = -facingSign * (player.isDying ? time * 11 : 0.44 * hurtDecay);
+        hurtScaleX = 1 + 0.14 * hurtDecay;
+        hurtScaleY = 1 - 0.12 * hurtDecay;
+      } else if (activeHurtEffect === 'falling') {
+        hurtRot = time * 14 * facingSign;
+        hurtOffsetX = Math.sin(time * 28) * 2.2;
+      }
+    }
+
     this.ctx.save();
     if (isCrouching) {
       this.ctx.translate(cx, feetY);
@@ -11687,35 +11815,47 @@ export class GameRenderer {
       this.ctx.scale(emoteScaleX, emoteScaleY);
       this.ctx.translate(-cx, -feetY);
     }
+    if (hasHurtAnim && activeHurtEffect) {
+      const pivotY = activeHurtEffect === 'squashed' ? feetY : renderCenterY;
+      this.ctx.translate(cx + hurtOffsetX, pivotY + hurtOffsetY);
+      this.ctx.rotate(hurtRot);
+      this.ctx.scale(hurtScaleX, hurtScaleY);
+      this.ctx.translate(-cx, -pivotY);
+    }
 
-    this.renderCharacterModel(
-      this.ctx,
-      cx,
-      renderCenterY,
-      player.gender || 'rooster',
-      player.stage,
-      effArmor,
-      effSword,
-      {
-        facing: player.facing,
-        width: player.width / PLAYER_VISUAL_SCALE,
-        height: visualBaseHeight / PLAYER_VISUAL_SCALE,
-        scale: PLAYER_VISUAL_SCALE,
-        time,
-        isAttacking: player.isAttacking,
-        isBlocking: player.isBlocking,
-        hasCrown: extraOptions?.hasCrown || (hasEmote && activeEmote === 'royal_strut'),
-        isMoving,
-        isJumping,
-        isFalling,
-        isBlinking,
-        walkAnimTimer: player.walkAnimTimer,
-        invulnerable: player.invulnerableTimer > 0,
-        skin: extraOptions?.skin,
-        combArmor: extraOptions?.combArmor,
+    // During alternating X-ray frames of Thunder Cloud electrocution, draw the iconic cartoon chicken skeleton!
+    if (isElectroXrayFrame) {
+      this.renderElectrocutedChickenXray(cx, renderCenterY, player.width, visualBaseHeight, facingSign, time);
+    } else {
+      this.renderCharacterModel(
+        this.ctx,
+        cx,
+        renderCenterY,
+        player.gender || 'rooster',
+        player.stage,
+        effArmor,
+        effSword,
+        {
+          facing: player.facing,
+          width: player.width / PLAYER_VISUAL_SCALE,
+          height: visualBaseHeight / PLAYER_VISUAL_SCALE,
+          scale: PLAYER_VISUAL_SCALE,
+          time,
+          isAttacking: player.isAttacking,
+          isBlocking: player.isBlocking,
+          hasCrown: extraOptions?.hasCrown || (hasEmote && activeEmote === 'royal_strut'),
+          isMoving,
+          isJumping,
+          isFalling,
+          isBlinking,
+          walkAnimTimer: player.walkAnimTimer,
+          invulnerable: player.invulnerableTimer > 0 && !isElectrocuted && !player.isDying,
+          skin: extraOptions?.skin,
+          combArmor: extraOptions?.combArmor,
         fireResistActive: false,
-      }
-    );
+        }
+      );
+    }
 
     // Draw gleaming woodcutter's axe when selected (or actively chopping on shore)
     if (holdingAxe) {
@@ -11898,10 +12038,357 @@ export class GameRenderer {
       ctx.restore();
     }
 
+    // Cartoon hit / hazard / enemy / electrocuted / falling-to-death visual FX overlays!
+    if (hasHurtAnim && activeHurtEffect) {
+      this.renderPlayerHurtEffectOverlay(
+        activeHurtEffect,
+        cx + hurtOffsetX,
+        renderCenterY + hurtOffsetY,
+        feetY,
+        player.width,
+        visualBaseHeight,
+        facingSign,
+        hurtDecay,
+        time
+      );
+    }
+
     // Persistent crisp pixel-art emote animation floating in the game world
     if (hasEmote && activeEmote) {
       this.renderPlayerEmote(player, cx + emoteOffsetX, sy + emoteOffsetY, emoteElapsed, emoteTimer, emoteDuration);
     }
+  }
+
+  private renderElectrocutedChickenXray(
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+    dir: number,
+    time: number
+  ) {
+    const ctx = this.ctx;
+    const scale = Math.max(0.75, h / 26);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(dir * scale, scale);
+
+    // Glowing electric cyan-yellow X-ray silhouette aura
+    const auraGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+    auraGrad.addColorStop(0, 'rgba(56, 189, 248, 0.72)');
+    auraGrad.addColorStop(0.65, 'rgba(254, 240, 138, 0.42)');
+    auraGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = auraGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark X-ray chicken silhouette body + spiky shocked comb/tail
+    ctx.fillStyle = '#070b1e';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(-1, 2, 10, 8.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Head silhouette
+    ctx.beginPath();
+    ctx.arc(5, -7, 6.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Spiky frizzy electrified comb & tail bristles sticking straight out
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(2, -13);
+    ctx.lineTo(0, -19);
+    ctx.moveTo(5, -13.5);
+    ctx.lineTo(6, -20);
+    ctx.moveTo(8, -12.5);
+    ctx.lineTo(12, -18);
+    ctx.moveTo(-10, -1);
+    ctx.lineTo(-16, -6);
+    ctx.moveTo(-11, 2);
+    ctx.lineTo(-17, 2);
+    ctx.moveTo(-10, 5);
+    ctx.lineTo(-15, 9);
+    ctx.stroke();
+
+    // Glowing White Cartoon Chicken Skeleton INSIDE the X-ray!
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+
+    // Cartoon Skull
+    ctx.beginPath();
+    ctx.arc(5, -7.2, 4.6, 0, Math.PI * 2);
+    ctx.fill();
+    // Hollow shocked eye socket
+    ctx.fillStyle = '#070b1e';
+    ctx.beginPath();
+    ctx.arc(6.6, -7.8, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    // Little bone beak open in shock
+    ctx.strokeStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(9.2, -8);
+    ctx.lineTo(13.2, -9.2);
+    ctx.moveTo(9.2, -6);
+    ctx.lineTo(12.8, -4.6);
+    ctx.stroke();
+
+    // Neck vertebrae + spine + cartoon ribcage
+    ctx.beginPath();
+    ctx.moveTo(3.5, -2.5);
+    ctx.lineTo(1, 0);
+    ctx.lineTo(-6, 3.5);
+    // 4 curved ribs
+    ctx.moveTo(1.5, -0.5);
+    ctx.quadraticCurveTo(3.5, 4, 0.5, 6.2);
+    ctx.moveTo(-1, 0.8);
+    ctx.quadraticCurveTo(0.8, 5.2, -2, 6.8);
+    ctx.moveTo(-3.5, 2);
+    ctx.quadraticCurveTo(-2.2, 5.5, -4.5, 6.8);
+    // Wing bones splayed out in electric shock
+    const wingTwitch = Math.sin(time * 90) * 1.4;
+    ctx.moveTo(-1, 0.5);
+    ctx.lineTo(-8, -5 + wingTwitch);
+    ctx.lineTo(-12, -2 + wingTwitch);
+    // Stick-bone chicken legs & feet
+    ctx.moveTo(-2, 7);
+    ctx.lineTo(-3, 13.5);
+    ctx.lineTo(0, 14.5);
+    ctx.moveTo(-3, 13.5);
+    ctx.lineTo(-5.5, 14.5);
+    ctx.moveTo(2, 7);
+    ctx.lineTo(2.8, 13.5);
+    ctx.lineTo(5.8, 14.5);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  private renderPlayerHurtEffectOverlay(
+    effect: NonNullable<PlayerState['hurtEffect']>,
+    cx: number,
+    cy: number,
+    feetY: number,
+    w: number,
+    h: number,
+    dir: number,
+    decay: number,
+    time: number
+  ) {
+    const ctx = this.ctx;
+    ctx.save();
+
+    if (effect === 'electrocuted') {
+      // Crackling animated jagged cartoon lightning bolts & electric shock glow!
+      const isFlashFrame = Math.floor(time * 18) % 2 === 1;
+      if (isFlashFrame) {
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.42)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(w, h) * 0.95, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5 crackling jagged lightning arcs orbiting the chicken
+      for (let b = 0; b < 5; b++) {
+        const baseAng = (b * Math.PI * 2) / 5 + time * 11;
+        const r1 = Math.max(w, h) * 0.45;
+        const r2 = Math.max(w, h) * 1.15;
+        const x0 = cx + Math.cos(baseAng) * r1;
+        const y0 = cy + Math.sin(baseAng) * r1;
+        const xm = cx + Math.cos(baseAng + 0.22) * ((r1 + r2) * 0.52) + Math.sin(time * 75 + b) * 4;
+        const ym = cy + Math.sin(baseAng + 0.22) * ((r1 + r2) * 0.52) + Math.cos(time * 70 + b) * 4;
+        const x1 = cx + Math.cos(baseAng - 0.12) * r2;
+        const y1 = cy + Math.sin(baseAng - 0.12) * r2;
+
+        ctx.strokeStyle = b % 2 === 0 ? '#fef08a' : '#38bdf8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(xm, ym);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(xm, ym);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+      }
+
+      // Comic "ZAP!" callout flickering overhead
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      const zapText = Math.floor(time * 16) % 2 === 0 ? 'BZZZT!' : 'ZAP!';
+      ctx.strokeText(zapText, cx, cy - h * 0.85);
+      ctx.fillStyle = Math.floor(time * 16) % 2 === 0 ? '#fef08a' : '#38bdf8';
+      ctx.fillText(zapText, cx, cy - h * 0.85);
+    } else if (effect === 'squashed') {
+      // Classic cartoon orbiting yellow dizzy stars above the flattened chicken!
+      const orbitY = feetY - h * 0.65;
+      for (let i = 0; i < 3; i++) {
+        const ang = time * 8.5 + (i * Math.PI * 2) / 3;
+        const sx = cx + Math.cos(ang) * 18;
+        const sy = orbitY + Math.sin(ang) * 5;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(time * 7 + i);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-3.5, -3.5, 7, 7);
+        ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#fef08a';
+        ctx.beginPath();
+        ctx.moveTo(0, -4.5);
+        ctx.lineTo(1.5, -1.5);
+        ctx.lineTo(4.5, 0);
+        ctx.lineTo(1.5, 1.5);
+        ctx.lineTo(0, 4.5);
+        ctx.lineTo(-1.5, 1.5);
+        ctx.lineTo(-4.5, 0);
+        ctx.lineTo(-1.5, -1.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (effect === 'burned') {
+      // Charred puff + flickering cartoon flames + rising smoke curls!
+      ctx.globalAlpha = 0.55 * decay;
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(w, h) * 0.52, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.92 * Math.min(1, decay * 1.4);
+      for (let f = 0; f < 3; f++) {
+        const fx = cx + (f - 1) * 9 - dir * 5;
+        const fy = cy - h * 0.15 - Math.abs(Math.sin(time * 22 + f * 1.7)) * 5;
+        const flameH = 9 + Math.sin(time * 28 + f) * 3;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(fx - 4, fy + 4);
+        ctx.quadraticCurveTo(fx, fy - flameH, fx + 4, fy + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.moveTo(fx - 2, fy + 3);
+        ctx.quadraticCurveTo(fx, fy - flameH * 0.55, fx + 2, fy + 3);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Curly grey smoke puffs drifting up
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+      for (let s = 0; s < 3; s++) {
+        const lift = ((time * 38 + s * 11) % 24);
+        ctx.beginPath();
+        ctx.arc(cx + Math.sin(time * 9 + s * 2) * 7, cy - h * 0.45 - lift, 3.5 + s * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (effect === 'pricked') {
+      // Tiny sharp cactus needles poking out around the puffed-up chicken!
+      ctx.strokeStyle = '#bef264';
+      ctx.lineWidth = 1.8;
+      for (let n = 0; n < 7; n++) {
+        const ang = (n * Math.PI * 2) / 7 + 0.3;
+        const rIn = Math.max(w, h) * 0.36;
+        const rOut = Math.max(w, h) * 0.76;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * rIn, cy + Math.sin(ang) * rIn);
+        ctx.lineTo(cx + Math.cos(ang) * rOut, cy + Math.sin(ang) * rOut);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      for (let n = 0; n < 7; n++) {
+        const ang = (n * Math.PI * 2) / 7 + 0.3;
+        const rIn = Math.max(w, h) * 0.52;
+        const rOut = Math.max(w, h) * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * rIn, cy + Math.sin(ang) * rIn);
+        ctx.lineTo(cx + Math.cos(ang) * rOut, cy + Math.sin(ang) * rOut);
+        ctx.stroke();
+      }
+    } else if (effect === 'spiked') {
+      // Bright metallic spike glint starburst + impact lines!
+      ctx.globalAlpha = Math.min(1, decay * 1.4);
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2;
+      for (let s = 0; s < 6; s++) {
+        const ang = (s * Math.PI) / 3 + 0.4;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * 8, cy + 4 + Math.sin(ang) * 8);
+        ctx.lineTo(cx + Math.cos(ang) * 20, cy + 4 + Math.sin(ang) * 20);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 4, 4.5 * decay, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (effect === 'poisoned') {
+      // Woozy toxic green halo & rising cartoon venom bubbles!
+      ctx.globalAlpha = 0.85 * Math.min(1, decay * 1.4);
+      for (let b = 0; b < 4; b++) {
+        const bx = cx + Math.sin(time * 7 + b * 1.8) * 14;
+        const by = cy - ((time * 28 + b * 9) % 24);
+        ctx.fillStyle = b % 2 === 0 ? '#4ade80' : '#a3e635';
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.5 + (b % 2), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (effect === 'mauled') {
+      // Dramatic cartoon crimson claw-slash streaks & comic impact starburst!
+      ctx.globalAlpha = Math.min(1, decay * 1.45);
+      for (let c = -1; c <= 1; c++) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 14 + c * 5, cy - 12 + c * 4);
+        ctx.lineTo(cx + 14 + c * 5, cy + 12 + c * 4);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(cx - 11 + c * 5, cy - 9 + c * 4);
+        ctx.lineTo(cx + 11 + c * 5, cy + 9 + c * 4);
+        ctx.stroke();
+      }
+    } else if (effect === 'falling') {
+      // Frantic vertical wind speed lines + blue panic sweat drops + "AAAAAH!" callout!
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1.6;
+      for (let l = -1; l <= 1; l++) {
+        const lx = cx + l * 11;
+        const ly = cy - h * 0.85 - ((time * 90 + l * 7) % 14);
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx, ly - 10);
+        ctx.stroke();
+      }
+      // Flying cyan sweat drops
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(cx - 14, cy - 8, 2.4, 0, Math.PI * 2);
+      ctx.arc(cx + 15, cy - 5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   private renderPlayerEmote(

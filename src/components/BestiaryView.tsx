@@ -115,9 +115,20 @@ const BestiarySpriteCanvas: React.FC<{
         ctx.restore();
       } else if (entryId === 'snake') {
         const scale = variant === 'hero' ? 3.4 : 1.05;
+        const isRattlesnake = colorVariantIndex === 4;
         ctx.save();
         ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 22 : 6));
-        renderer.drawSnakeSprite(ctx, 38, 14, flipped, time * 1.4, scale, colorVariantIndex);
+        renderer.drawSnakeSprite(
+          ctx,
+          38,
+          14,
+          flipped,
+          time * 1.4,
+          scale,
+          isRattlesnake ? 0 : colorVariantIndex,
+          false,
+          isRattlesnake
+        );
         ctx.restore();
       } else if (entryId === 'bear') {
         const scale = variant === 'hero' ? 2.6 : 0.8;
