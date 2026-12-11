@@ -75,6 +75,8 @@ interface ModalProps {
   isMenuIntroPlaying?: boolean;
   onFinishMenuIntro?: () => void;
   onReplayMenuIntro?: () => void;
+  pendingNextLevelAfterShop?: number | null;
+  onContinueNextLevelFromShop?: () => void;
 }
 
 const DeathCauseEmblem: React.FC<{ iconType: DeathIconType; accentColor: string }> = ({ iconType, accentColor }) => {
@@ -939,22 +941,28 @@ const SilkiePortraitCanvas: React.FC<{ size?: number; isSpeaking?: boolean }> = 
 
       ctx.clearRect(0, 0, size, size);
 
-      // Warm golden-amber backdrop
-      ctx.fillStyle = '#451a03';
+      // Warm sunlit royal-amber studio backdrop with glowing halo
+      ctx.fillStyle = '#090d16';
       ctx.fillRect(0, 0, size, size);
 
-      // Radial merchant glow
-      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, size * 0.48);
-      grad.addColorStop(0, '#fef08a');
-      grad.addColorStop(0.5, '#f59e0b');
-      grad.addColorStop(1, '#78350f');
+      const grad = ctx.createRadialGradient(cx, cy * 0.88, 3, cx, cy, size * 0.56);
+      grad.addColorStop(0, '#fef9c3');
+      grad.addColorStop(0.45, '#f59e0b');
+      grad.addColorStop(0.85, '#7c2d12');
+      grad.addColorStop(1, '#31102f');
       ctx.fillStyle = grad;
-      ctx.fillRect(2, 2, size - 4, size - 4);
+      ctx.fillRect(1, 1, size - 2, size - 2);
 
-      // Silkie Chicken Body: Ultra-fluffy snowy white cloud plumage
-      ctx.fillStyle = '#e2e8f0';
+      // Soft studio rim halo behind Sam
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.25)';
       ctx.beginPath();
-      ctx.arc(cx, cy + 18, 18, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 1, size * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Silkie Chicken Body: Ultra-fluffy snowy white cloud plumage with shaded depth
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 18, 18.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#f8fafc';
@@ -1063,22 +1071,44 @@ const SilkiePortraitCanvas: React.FC<{ size?: number; isSpeaking?: boolean }> = 
         ctx.fill();
       });
 
-      // Merchant bow tie / collar
-      ctx.fillStyle = '#dc2626';
+      // Merchant crimson bowtie with gleaming gold coin pin
+      ctx.fillStyle = '#b91c1c';
       ctx.beginPath();
-      ctx.moveTo(cx - 7, cy + 24);
+      ctx.moveTo(cx - 8, cy + 25);
       ctx.lineTo(cx, cy + 22);
-      ctx.lineTo(cx - 7, cy + 20);
+      ctx.lineTo(cx - 8, cy + 19);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(cx + 7, cy + 24);
+      ctx.moveTo(cx + 8, cy + 25);
       ctx.lineTo(cx, cy + 22);
-      ctx.lineTo(cx + 7, cy + 20);
+      ctx.lineTo(cx + 8, cy + 19);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, cy + 23.6);
+      ctx.lineTo(cx - 1, cy + 22);
+      ctx.lineTo(cx - 6, cy + 20.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx + 6, cy + 23.6);
+      ctx.lineTo(cx + 1, cy + 22);
+      ctx.lineTo(cx + 6, cy + 20.4);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(cx - 2, cy + 20.5, 4, 3);
+      ctx.beginPath();
+      ctx.arc(cx, cy + 22, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(cx - 1, cy + 20.8, 1.3, 1.3);
+
+      // Glossy inner portrait highlight rim
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(2, 2, size - 4, size - 4);
 
       if (isSpeaking) {
         animId = requestAnimationFrame(render);
@@ -1143,6 +1173,8 @@ export const GameModals: React.FC<ModalProps> = ({
   isMenuIntroPlaying = false,
   onFinishMenuIntro,
   onReplayMenuIntro,
+  pendingNextLevelAfterShop = null,
+  onContinueNextLevelFromShop,
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
@@ -2312,11 +2344,11 @@ export const GameModals: React.FC<ModalProps> = ({
             {/* Creatures, Hazards & Field Journal */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div className="bg-slate-950/80 p-3.5 border border-rose-900/60 space-y-1.5">
-                <span className="font-pixel-arcade text-[9px] text-rose-400 block">ENEMIES &amp; MINI-BOSS</span>
-                <p className="text-[11px] text-slate-300"><strong className="text-amber-300">Farmer Jed (Mini-Boss):</strong> Guards Stage 1! Peck his boots as a baby chick to injure him, then return as an adult for a full pitchfork rematch.</p>
-                <p className="text-[11px] text-slate-300"><strong className="text-slate-100">Wolves &amp; Foxes:</strong> Timber Wolves and swift Foxes—stomp or slash after reading their turns.</p>
-                <p className="text-[11px] text-slate-300"><strong className="text-emerald-300">Snakes &amp; Bears:</strong> Venomous vipers poison you (heart chests cure venom); heavy Bears patrol World 5.</p>
-                <p className="text-[11px] text-slate-300"><strong className="text-amber-200">Falcons &amp; Sharks:</strong> Crouch under Desert Falcon dives (▼) and dodge/slash lunging Coastal Sharks at sea!</p>
+                <span className="font-pixel-arcade text-[9px] text-rose-400 block">ENEMIES &amp; BOSS HEARTS</span>
+                <p className="text-[11px] text-slate-300"><strong className="text-emerald-300">Snakes (3 Hearts):</strong> Venomous vipers &amp; Desert Rattlesnakes poison you (heart chests cure venom).</p>
+                <p className="text-[11px] text-slate-300"><strong className="text-slate-100">Wolves &amp; Foxes (4 Hearts each):</strong> Timber Wolves &amp; swift Foxes take 4 hearts to beat—stomp or slash after their turns.</p>
+                <p className="text-[11px] text-slate-300"><strong className="text-amber-200">Falcons (5 Hearts) · Bears (6 Hearts) · Sharks (7 Hearts):</strong> Crouch under Falcon dives (▼), outspace heavy Bears, and dodge or counter-slash lunging Coastal Sharks!</p>
+                <p className="text-[11px] text-slate-300"><strong className="text-yellow-300">Farmer Jed &amp; The Cockatrice:</strong> Peck Farmer Jed’s boots on Stage 1 (rematch as Adult). Against the Cockatrice Boss, strike <strong className="text-yellow-200">1 decisive hit</strong> right when he <strong className="text-rose-300">bites or slashes</strong>!</p>
               </div>
               <div className="bg-slate-950/80 p-3.5 border border-amber-900/60 space-y-1.5">
                 <span className="font-pixel-arcade text-[9px] text-amber-400 block">HAZARDS, PLANTS &amp; BESTIARY LOG</span>
@@ -2740,32 +2772,32 @@ export const GameModals: React.FC<ModalProps> = ({
       3: {
         gradient: 'from-indigo-950 via-slate-950 to-amber-950',
         accent: 'border-amber-400 text-amber-300',
-        tip: 'Timber Wolves patrol in 4 natural coat colors. Leap cleanly onto their backs or strike after they turn.',
+        tip: 'Timber Wolves take 4 Hearts to beat and prowl in 4 coat colors. Leap onto their backs or strike after they turn.',
       },
       4: {
         gradient: 'from-emerald-950 via-slate-950 to-lime-950',
         accent: 'border-lime-400 text-lime-300',
-        tip: 'Cunning Foxes dash fast beneath the monkeys’ canopy—watch magma vent tremors before crossing stone bridges.',
+        tip: 'Cunning Foxes take 4 Hearts (same as Wolves) and venomous Vipers take 3 Hearts—watch magma vents on stone bridges.',
       },
       5: {
         gradient: 'from-slate-900 via-blue-950 to-slate-950',
         accent: 'border-cyan-400 text-cyan-300',
-        tip: 'Grizzly, Kodiak, Polar, and Black Bears roam these peaks. Keep moving when Stormclouds lock a red ring underfoot.',
+        tip: 'Tundra Bears take 6 Hearts to beat! Keep moving whenever Stormclouds lock a red lightning ring underfoot.',
       },
       6: {
         gradient: 'from-red-950 via-slate-950 to-amber-950',
         accent: 'border-rose-400 text-rose-300',
-        tip: 'Hold Block (S / Down) with the Royal Shield to deflect the Ancient Cockatrice’s fireballs back at it!',
+        tip: 'Wait for the Ancient Cockatrice to SLASH his claws or BITE his jaws—land ONE decisive hit right then to defeat him!',
       },
       7: {
         gradient: 'from-amber-950 via-orange-950 to-slate-950',
         accent: 'border-amber-400 text-amber-300',
-        tip: 'oh hey!',
+        tip: 'Desert Falcons take 5 Hearts and Rattlesnakes take 3 Hearts! Hold Down Arrow (▼ / S) to crouch under Falcon dives.',
       },
       8: {
         gradient: 'from-sky-950 via-cyan-950 to-slate-950',
         accent: 'border-sky-400 text-sky-300',
-        tip: 'oh hey!',
+        tip: 'Coastal Sharks are the fiercest sea foes at 7 Hearts to beat! Steer your raft with ▲ / ▼ or counter-slash as they lunge.',
       },
     };
     const wt = worldThemes[targetLevel.world] || worldThemes[1];
@@ -3624,37 +3656,43 @@ export const GameModals: React.FC<ModalProps> = ({
               speakDialogue(shopkeeperDialogue, sType);
             }}
             title="Click Silkie Sam to talk!"
-            className="relative w-full rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 border-[3px] border-yellow-400 p-3.5 sm:p-4 mb-4 shadow-[0_0_30px_rgba(250,204,21,0.25)] flex items-start gap-3.5 cursor-pointer hover:border-yellow-300 transition-all select-none group"
+            className="relative w-full rounded-2xl bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 border-[3px] border-yellow-400 ring-1 ring-inset ring-sky-400/40 p-3.5 sm:p-4 mb-4 shadow-[0_8px_28px_rgba(2,6,23,0.75),0_0_24px_rgba(250,204,21,0.2)] flex items-center gap-3.5 cursor-pointer hover:border-yellow-300 transition-all select-none group overflow-hidden"
           >
-            {/* 4 Golden Corner Studs */}
-            <div className="absolute top-1.5 left-1.5 w-2 h-2 bg-yellow-400 rounded-sm flex items-center justify-center">
+            {/* Subtle top glass sheen */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-white/[0.07] to-transparent" />
+
+            {/* 4 Diamond Corner Studs */}
+            <div className="absolute top-1.5 left-1.5 w-2 h-2 bg-yellow-400 rotate-45 flex items-center justify-center shadow-sm">
               <div className="w-1 h-1 bg-white" />
             </div>
-            <div className="absolute top-1.5 right-1.5 w-2 h-2 bg-yellow-400 rounded-sm flex items-center justify-center">
+            <div className="absolute top-1.5 right-1.5 w-2 h-2 bg-yellow-400 rotate-45 flex items-center justify-center shadow-sm">
               <div className="w-1 h-1 bg-white" />
             </div>
-            <div className="absolute bottom-1.5 left-1.5 w-2 h-2 bg-yellow-400 rounded-sm flex items-center justify-center">
+            <div className="absolute bottom-1.5 left-1.5 w-2 h-2 bg-yellow-400 rotate-45 flex items-center justify-center shadow-sm">
               <div className="w-1 h-1 bg-white" />
             </div>
-            <div className="absolute bottom-1.5 right-1.5 w-2 h-2 bg-yellow-400 rounded-sm flex items-center justify-center">
+            <div className="absolute bottom-1.5 right-1.5 w-2 h-2 bg-yellow-400 rotate-45 flex items-center justify-center shadow-sm">
               <div className="w-1 h-1 bg-white" />
             </div>
 
-            {/* Framed Silkie Portrait on Left */}
-            <div className="shrink-0 p-1 bg-amber-950/80 border-2 border-yellow-400 rounded-xl shadow-inner group-hover:scale-105 transition-transform">
-              <SilkiePortraitCanvas size={58} isSpeaking={isSilkieSpeaking} />
+            {/* Upgraded Framed Silkie Sam Profile Portrait */}
+            <div className="relative shrink-0 p-1 bg-slate-950 border-2 border-yellow-400 rounded-xl shadow-[0_0_16px_rgba(250,204,21,0.3)] group-hover:scale-105 transition-transform">
+              <div className="rounded-lg overflow-hidden">
+                <SilkiePortraitCanvas size={60} isSpeaking={isSilkieSpeaking} />
+              </div>
             </div>
 
-            {/* Dialogue & Nameplate Plaque */}
-            <div className="flex-1 text-left">
-              <div className="flex items-center gap-2 mb-1.5">
-                <div className="px-2.5 py-0.5 rounded bg-red-950 border border-red-700/80 text-yellow-400 font-pixel-arcade text-[9px] tracking-wider inline-flex items-center gap-1.5 drop-shadow-[0_1px_0_#0f172a]">
+            {/* Speech Bubble Panel with Left Pointer Tail to Sam's Portrait */}
+            <div className="relative flex-1 text-left bg-slate-950/65 border border-sky-400/40 rounded-xl px-3.5 py-2.5 shadow-inner">
+              <div className="hidden sm:block absolute -left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rotate-45 bg-slate-950 border-l border-b border-sky-400/40" />
+              <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                <div className="px-2.5 py-0.5 rounded-md bg-sky-950 border border-sky-400/80 text-sky-100 font-pixel-arcade text-[9px] tracking-wider inline-flex items-center gap-1.5 drop-shadow-[0_1px_0_#0f172a]">
                   <PixelShop className="w-3.5 h-3.5 inline text-yellow-400" />
-                  <span>SILKIE SAM - MASTER COOP MERCHANT</span>
+                  <span>SILKIE SAM • COOP MERCHANT</span>
                 </div>
                 {isSilkieSpeaking && (
-                  <span className="flex items-center gap-1 text-[8px] font-pixel-arcade text-yellow-400 animate-pulse">
-                    <Volume2 className="w-3 h-3 text-yellow-400" />
+                  <span className="flex items-center gap-1 text-[8px] font-pixel-arcade text-yellow-300 animate-pulse">
+                    <Volume2 className="w-3 h-3 text-yellow-300" />
                     <span>TALKING</span>
                   </span>
                 )}
@@ -3662,15 +3700,15 @@ export const GameModals: React.FC<ModalProps> = ({
 
               {/* Dynamic Spoken Dialogue with Retro Typewriter Cursor */}
               <div className="text-yellow-200 font-pixel-arcade text-xs sm:text-sm leading-relaxed drop-shadow-[0_2px_0_#000000]">
-                "{displayedDialogue}"
+                “{displayedDialogue}”
                 {isSilkieSpeaking && (
                   <span className="inline-block w-1.5 h-3 bg-yellow-400 ml-1 animate-pulse align-middle" />
                 )}
               </div>
 
-              <div className="mt-1 text-[8px] sm:text-[9px] text-yellow-400/70 font-pixel-arcade flex items-center justify-between">
-                <span>Fluffy Silkie chicken merchant with rare avian gear & charms!</span>
-                <span className="text-[8px] text-amber-300/80 hidden sm:inline">(Click to replay voice)</span>
+              <div className="mt-1 text-[8px] sm:text-[9px] text-sky-200/75 font-pixel-arcade flex items-center justify-between">
+                <span>Fluffy Silkie chicken merchant with rare avian gear &amp; charms!</span>
+                <span className="text-[8px] text-amber-300/85 hidden sm:inline">(Click to replay voice)</span>
               </div>
             </div>
           </div>
@@ -4233,12 +4271,36 @@ export const GameModals: React.FC<ModalProps> = ({
           })()}
 
           {/* Bottom Navigation */}
-          <button
-            onClick={onReturnToMenu}
-            className="w-full min-h-[42px] py-2.5 px-4 bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-500 hover:from-yellow-200 hover:via-amber-300 hover:to-amber-400 text-slate-950 font-pixel-arcade font-bold text-xs tracking-wider border-2 border-amber-700 shadow-[0_4px_0_#78350f] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all cursor-pointer flex items-center justify-center gap-2"
-          >
-            ← RETURN TO MAIN MENU
-          </button>
+          {pendingNextLevelAfterShop && onContinueNextLevelFromShop ? (
+            <div className="w-full flex flex-col gap-2">
+              <button
+                onClick={onContinueNextLevelFromShop}
+                className="w-full min-h-[44px] py-2.5 px-4 bg-gradient-to-b from-emerald-300 via-emerald-400 to-emerald-500 hover:from-emerald-200 hover:via-emerald-300 hover:to-emerald-400 text-slate-950 font-pixel-arcade font-bold text-xs tracking-wider border-2 border-emerald-700 shadow-[0_4px_0_#064e3b] active:translate-y-1 active:shadow-[0_1px_0_#064e3b] transition-all cursor-pointer flex items-center justify-center gap-2"
+              >
+                <span>
+                  CONTINUE TO LEVEL {pendingNextLevelAfterShop}
+                  {(() => {
+                    const nextMeta = LEVELS.find(l => l.id === pendingNextLevelAfterShop);
+                    return nextMeta ? ` (${nextMeta.worldName.toUpperCase()})` : '';
+                  })()}
+                </span>
+                <ChevronRight className="w-4 h-4 text-slate-950" />
+              </button>
+              <button
+                onClick={onReturnToMenu}
+                className="w-full min-h-[36px] py-2 px-4 bg-slate-800/90 hover:bg-slate-700 text-yellow-300 font-pixel-arcade font-bold text-[10px] tracking-wider border-2 border-amber-600/80 shadow-[0_3px_0_#451a03] active:translate-y-0.5 transition-all cursor-pointer flex items-center justify-center gap-2"
+              >
+                ← RETURN TO MAIN MENU
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={onReturnToMenu}
+              className="w-full min-h-[42px] py-2.5 px-4 bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-500 hover:from-yellow-200 hover:via-amber-300 hover:to-amber-400 text-slate-950 font-pixel-arcade font-bold text-xs tracking-wider border-2 border-amber-700 shadow-[0_4px_0_#78350f] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all cursor-pointer flex items-center justify-center gap-2"
+            >
+              ← RETURN TO MAIN MENU
+            </button>
+          )}
 
           {/* Secret Skin Celebration Popup Modal */}
           {showSecretSkinModal && (

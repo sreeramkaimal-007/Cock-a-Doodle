@@ -793,21 +793,17 @@ export class GameEngine {
     // Natural Peck/Bite damage scales with growth stage; Iron Sword hits hard against apex foes
     const stageBaseDmg = this.player.stage === 'adult' ? 5 : this.player.stage === 'teen' ? 4 : this.player.stage === 'juvenile' ? 2 : 1;
 
-    // Check hit against enemies
+    // Check hit against enemies — each clean strike removes 1 Heart (Snake 3, Wolf/Fox 4, Bear 6)
     if (this.level.enemies) {
       this.level.enemies.forEach(enemy => {
-        if (enemy.state === 'defeated') return;
+        if (enemy.state === 'defeated' || enemy.hurtTimer > 0) return;
         if (
           hitX < enemy.x + enemy.width &&
           hitX + hitW > enemy.x &&
           hitY < enemy.y + enemy.height &&
           hitY + hitH > enemy.y
         ) {
-          const ironBeakBonus = this.saveData.upgrades?.ironBeak || 0;
-          const combDmgBonus = this.combArmorType === 'spiked_diadem' ? 1 : 0;
-          const baseDmg = this.swordType === 'iron' ? Math.max(8, stageBaseDmg + 3) : stageBaseDmg;
-          const dmg = baseDmg + ironBeakBonus + combDmgBonus;
-          this.damageEnemy(enemy, dmg);
+          this.damageEnemy(enemy, 1);
         }
       });
     }
@@ -831,7 +827,7 @@ export class GameEngine {
       }
     }
 
-    // Check hit against Cockatrice boss — MUST destroy his GOLD CROWN 3 times when he BITES or SLASHES!
+    // Check hit against Cockatrice boss — can ONLY hit him when he SLASHES his claws or BITES his jaws, and ONE hit defeats him!
     if (this.level.cockatrice) {
       const boss = this.level.cockatrice;
       const canFightBoss =
@@ -848,13 +844,26 @@ export class GameEngine {
           hitY - 26 < crownBox.y + crownBox.height &&
           hitY + hitH + 18 > crownBox.y;
 
-        if (hitCrown && boss.state !== 'waiting_summons') {
-          if (this.isCockatriceCrownVulnerable(boss)) {
+        const bX = boss.x;
+        const bW = boss.width;
+        const bY = boss.y;
+        const bH = boss.height;
+        const hitBody =
+          hitX < bX + bW + 18 &&
+          hitX + hitW > bX - 18 &&
+          hitY - 18 < bY + bH + 10 &&
+          hitY + hitH + 18 > bY - 10;
+
+        if (hitCrown || hitBody) {
+          if (boss.state === 'waiting_summons') {
+            audio.playRockSmash();
+            this.addFloatingText('⚔️ DEFEAT HIS SUMMONED ENEMIES FIRST! ⚔️', boss.x + boss.width / 2, boss.y - 14, '#facc15');
+          } else if (this.isCockatriceCrownVulnerable(boss)) {
             this.hitCockatriceGoldCrown(boss);
           } else {
             audio.playRockSmash();
             this.addFloatingText(
-              '👑 STRIKE HIS CROWN WHEN HE BITES OR SLASHES! 👑',
+              '⚔️ ONLY HIT HIM WHEN HE BITES OR SLASHES! ⚔️',
               crownBox.cx,
               crownBox.cy - 18,
               '#fde047'
@@ -869,37 +878,6 @@ export class GameEngine {
                 color: p % 2 === 0 ? '#38bdf8' : '#fef08a',
                 life: 0.28,
                 maxLife: 0.28,
-              });
-            }
-          }
-        } else {
-          const bX = boss.x;
-          const bW = boss.width;
-          const bY = boss.y;
-          const bH = boss.height;
-          if (
-            hitX < bX + bW &&
-            hitX + hitW > bX &&
-            hitY - 18 < bY + bH &&
-            hitY + hitH + 18 > bY
-          ) {
-            audio.playRockSmash();
-            const deflectMsg = boss.state === 'waiting_summons'
-              ? '⚔️ DEFEAT HIS SUMMONED ENEMIES FIRST! ⚔️'
-              : this.isCockatriceCrownVulnerable(boss)
-              ? '👑 AIM HIGH! HIT HIS GOLD CROWN NOW! 👑'
-              : '👑 BREAK HIS CROWN 3× WHEN HE BITES OR SLASHES! 👑';
-            this.addFloatingText(deflectMsg, boss.x + boss.width / 2, boss.y - 14, '#facc15');
-            for (let p = 0; p < 8; p++) {
-              this.particles.push({
-                x: (hitX + bX + bW) / 2,
-                y: (hitY + bY + bH) / 2,
-                vx: (Math.random() - 0.5) * 110,
-                vy: -Math.random() * 80 - 20,
-                size: 3,
-                color: '#94a3b8',
-                life: 0.25,
-                maxLife: 0.25
               });
             }
           }
@@ -932,14 +910,11 @@ export class GameEngine {
           hitY < falcon.y + falcon.height + 14 &&
           hitY + hitH > falcon.y - 14
         ) {
-          const ironBeakBonus = this.saveData.upgrades?.ironBeak || 0;
-          const combDmgBonus = this.combArmorType === 'spiked_diadem' ? 1 : 0;
-          const baseDmg = this.swordType === 'iron' ? 5 : 3;
-          const dmg = baseDmg + ironBeakBonus + combDmgBonus;
+          const dmg = 1;
           falcon.health -= dmg;
           falcon.hurtTimer = 0.3;
           audio.playFalconScreech();
-          this.addFloatingText(`-${dmg}`, falcon.x + falcon.width / 2, falcon.y - 10, '#f87171');
+          this.addFloatingText(`-1 ❤`, falcon.x + falcon.width / 2, falcon.y - 10, '#f87171');
           if (falcon.health <= 0) {
             falcon.state = 'defeated';
             this.recordDefeatedWorldEnemy(falcon.id);
@@ -1063,14 +1038,11 @@ export class GameEngine {
           (this.player.y + this.player.height / 2) - shark.y
         );
         if (dist < 94 && (shark.state === 'lunging' || shark.state === 'telegraph' || shark.state === 'submerging')) {
-          const ironBeakBonus = this.saveData.upgrades?.ironBeak || 0;
-          const combDmgBonus = this.combArmorType === 'spiked_diadem' ? 1 : 0;
-          const baseDmg = this.swordType === 'coral' ? 6 : this.swordType === 'netherite' ? 5 : this.swordType === 'diamond' ? 4 : 3;
-          const dmg = baseDmg + ironBeakBonus + combDmgBonus;
+          const dmg = 1;
           shark.health -= dmg;
           shark.hurtTimer = 0.35;
           audio.playEnemyDefeat();
-          this.addFloatingText(`-${dmg} SHARK!`, shark.x, shark.y - 24, '#38bdf8');
+          this.addFloatingText(`-1 ❤`, shark.x, shark.y - 24, '#38bdf8');
           if (shark.health <= 0) {
             shark.state = 'defeated';
             this.recordDefeatedWorldEnemy(shark.id);
@@ -1111,7 +1083,7 @@ export class GameEngine {
     // Knockback enemy slightly
     enemy.vx = (this.player.facing === 'right' ? 2.5 : -2.5);
 
-    this.addFloatingText(`-${amount}`, enemy.x + enemy.width / 2, enemy.y - 10, '#f87171');
+    this.addFloatingText(`-${amount} ❤`, enemy.x + enemy.width / 2, enemy.y - 10, '#f87171');
 
     if (enemy.health <= 0) {
       enemy.state = 'defeated';
@@ -2703,7 +2675,7 @@ export class GameEngine {
         const stompMargin = enemy.type === 'snake' ? 10 : 14;
         if (this.player.vy > 0 && this.player.y + this.player.height < enemy.y + stompMargin) {
           this.player.vy = -380; // bounce up
-          this.damageEnemy(enemy, 2);
+          this.damageEnemy(enemy, 1);
         } else if (this.player.invulnerableTimer <= 0) {
           if (enemy.type === 'snake') {
             this.reportEncounter('snake');
@@ -4578,7 +4550,7 @@ export class GameEngine {
           const isSnake = waveType === 'snake';
           const eWidth = isBear ? 48 : (isFox ? 38 : (isSnake ? 38 : 36));
           const eHeight = isBear ? 36 : (isFox ? 22 : (isSnake ? 14 : 24));
-          const eHealth = isBear ? 5 : (isFox ? 3 : 2);
+          const eHealth = isBear ? 6 : (isFox ? 4 : (isSnake ? 3 : 4));
           const eSpeed = isBear ? 1.0 : (isFox ? 1.75 : (isSnake ? 1.5 : 1.25));
           const eDamage = isBear ? 2 : 1;
 
@@ -5180,7 +5152,7 @@ export class GameEngine {
       }
     }
 
-    // 7.5. JUMP-STOMP DIRECTLY ONTO HIS GOLD CROWN — ONLY BREAKS WHEN HE BITES OR SLASHES!
+    // 7.5. JUMP-STOMP DIRECTLY ONTO HIS GOLD CROWN — ONLY HITS WHEN HE BITES OR SLASHES!
     if (
       boss.state !== 'waiting_summons' &&
       boss.state !== 'stunned' &&
@@ -5203,7 +5175,7 @@ export class GameEngine {
           this.hitCockatriceGoldCrown(boss);
         } else {
           audio.playRockSmash();
-          this.addFloatingText('👑 BREAK HIS CROWN WHEN HE BITES OR SLASHES! 👑', crownBox.cx, crownBox.cy - 18, '#fde047');
+          this.addFloatingText('⚔️ ONLY HIT HIM WHEN HE BITES OR SLASHES! ⚔️', crownBox.cx, crownBox.cy - 18, '#fde047');
         }
       }
     }
@@ -5466,83 +5438,54 @@ export class GameEngine {
     const crownBox = this.getCockatriceCrownBox(boss);
     if (!this.isCockatriceCrownVulnerable(boss)) {
       audio.playRockSmash();
-      this.addFloatingText('👑 ONLY VULNERABLE WHEN HE BITES OR SLASHES! 👑', crownBox.cx, crownBox.cy - 22, '#fde047');
+      this.addFloatingText('⚔️ ONLY HIT HIM WHEN HE BITES OR SLASHES! ⚔️', crownBox.cx, crownBox.cy - 22, '#fde047');
       return;
     }
 
-    // Must destroy the boss's Gold Crown 3 TIMES while he bites or slashes!
+    // ONE decisive strike while he bites or slashes immediately shatters his crown & defeats him!
     boss.invulnerableTimer = 0.85;
     boss.crownHitFlash = 0.65;
-    boss.crownHits = (boss.crownHits || 0) + 1;
+    boss.crownHits = 1;
+    boss.crownBroken = true;
+    boss.health = 0;
 
     // Gleaming golden crown shard & jewel spark burst!
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 36; i++) {
       this.particles.push({
         x: crownBox.cx + (Math.random() - 0.5) * 44,
         y: crownBox.cy + (Math.random() - 0.5) * 28,
-        vx: (Math.random() - 0.5) * 310,
-        vy: -Math.random() * 230 - 50,
+        vx: (Math.random() - 0.5) * 320,
+        vy: -Math.random() * 240 - 50,
         size: 3.5 + Math.random() * 3.5,
         color: i % 4 === 0 ? '#ef4444' : i % 4 === 1 ? '#ffffff' : i % 4 === 2 ? '#fde047' : '#f59e0b',
-        life: 0.6,
-        maxLife: 0.6,
+        life: 0.65,
+        maxLife: 0.65,
         gravity: 260,
       });
     }
 
-    if (boss.crownHits >= 3) {
-      boss.crownBroken = true;
-      boss.health = 0;
-      // 3rd Crown Break — Gold Crown completely destroyed, trigger disintegration defeat!
-      for (let s = 0; s < 42; s++) {
-        const ang = (s / 42) * Math.PI * 2;
-        const spd = 120 + Math.random() * 260;
-        this.particles.push({
-          x: crownBox.cx,
-          y: crownBox.cy,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 95,
-          size: 4.5 + Math.random() * 4,
-          color: s % 3 === 0 ? '#fde047' : s % 3 === 1 ? '#f59e0b' : '#ef4444',
-          life: 0.85,
-          maxLife: 0.85,
-          gravity: 240,
-        });
-      }
-      this.addFloatingText('👑 GOLD CROWN DESTROYED! (3/3) 👑', crownBox.cx, crownBox.cy - 28, '#fde047');
-      this.defeatCockatrice(boss);
-      return;
+    for (let s = 0; s < 42; s++) {
+      const ang = (s / 42) * Math.PI * 2;
+      const spd = 120 + Math.random() * 260;
+      this.particles.push({
+        x: crownBox.cx,
+        y: crownBox.cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 95,
+        size: 4.5 + Math.random() * 4,
+        color: s % 3 === 0 ? '#fde047' : s % 3 === 1 ? '#f59e0b' : '#ef4444',
+        life: 0.85,
+        maxLife: 0.85,
+        gravity: 240,
+      });
     }
-
-    // Crown Breaks 1/3 and 2/3 — shatter a stage of the crown and escalate his rage!
-    const remainingFraction = (3 - boss.crownHits) / 3;
-    boss.health = Math.max(1, Math.round(boss.maxHealth * remainingFraction));
-    if (boss.crownHits === 1) {
-      boss.phase = 2;
-      boss.rageMode = 'inferno rage';
-    } else if (boss.crownHits === 2) {
-      boss.phase = 3;
-      boss.rageMode = 'max rage';
-    }
-    this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
 
     audio.playFireDeflect();
     audio.playEnemyDefeat();
     audio.playCockatriceScreech();
-    this.triggerScreenShake(9.5, 0.32);
-
-    const hitBanner =
-      boss.crownHits === 1
-        ? '👑 CROWN CRACKED! (1/3) — 2 MORE! 👑'
-        : '👑 CROWN SHATTERED! (2/3) — FINAL HIT! 👑';
-    this.addFloatingText(hitBanner, crownBox.cx, crownBox.cy - 24, '#fde047');
-
-    // Recoil boss smoothly upward & away after breaking a crown stage
-    boss.state = 'flying_idle';
-    boss.stateTimer = 0;
-    boss.jawOpen = 0;
-    boss.vy = -190;
-    boss.x += (this.player.facing === 'right' ? 76 : -76);
+    this.triggerScreenShake(11, 0.38);
+    this.addFloatingText('👑 ONE-HIT CROWN SHATTER! BOSS DEFEATED! 👑', crownBox.cx, crownBox.cy - 28, '#fde047');
+    this.defeatCockatrice(boss);
   }
 
   private defeatCockatrice(boss: CockatriceBoss) {
@@ -6858,7 +6801,7 @@ export class GameEngine {
     }
   }
 
-  private addFloatingText(text: string, x: number, y: number, color: string) {
+  public addFloatingText(text: string, x: number, y: number, color: string) {
     this.floatingTexts.push({
       id: Math.random().toString(),
       text,

@@ -4091,166 +4091,57 @@ export class GameRenderer {
     // 3. UPGRADED RETRO ARCADE DIALOGUE BUBBLE (Only shown during first Level 1 joke sequence, silent on revisits!)
     if (level1SpeechText !== null) {
       const fullDialogue = level1SpeechText;
-
+      const nowSec = Date.now() / 1000;
       const cursor = Math.floor(Date.now() / 250) % 2 === 0 ? '▮' : '';
-      const bubbleW = Math.min(390, this.canvas.width - 24);
-      const maxTextW = bubbleW - 76;
+      const bubbleW = Math.min(410, this.canvas.width - 24);
+      const maxTextW = bubbleW - 88;
 
       ctx.save();
       ctx.font = '700 9.5px "Silkscreen", monospace';
       const wrappedLines = this.wrapDialogueText(ctx, `“${fullDialogue}${cursor}”`, maxTextW, 2);
-      const lineHeight = 13;
-      const bubbleH = Math.max(82, 42 + wrappedLines.length * lineHeight + 22);
+      const lineHeight = 14;
+      const bubbleH = Math.max(90, 48 + wrappedLines.length * lineHeight + 22);
       const bx = Math.max(12, Math.min(this.canvas.width - bubbleW - 12, samX - bubbleW * 0.45));
-      const by = Math.max(58, sy - counterH - 68 - bubbleH);
+      const by = Math.max(58, sy - counterH - 70 - bubbleH);
 
-      // Drop shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-      ctx.fillRect(bx + 4, by + 4, bubbleW, bubbleH);
-
-      // Deep obsidian arcade box
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(bx, by, bubbleW, bubbleH);
-
-      const bGrad = ctx.createLinearGradient(bx, by, bx, by + bubbleH);
-      bGrad.addColorStop(0, '#090d16');
-      bGrad.addColorStop(0.5, '#1e1b4b');
-      bGrad.addColorStop(1, '#090d16');
-      ctx.fillStyle = bGrad;
-      ctx.fillRect(bx + 2, by + 2, bubbleW - 4, bubbleH - 4);
-
-      // Chunky gold pixel border
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(bx + 2, by + 2, bubbleW - 4, bubbleH - 4);
-
-      // 4 Golden Corner Studs with White Gleam Dots
-      [
-        [bx + 3, by + 3],
-        [bx + bubbleW - 8, by + 3],
-        [bx + 3, by + bubbleH - 8],
-        [bx + bubbleW - 8, by + bubbleH - 8]
-      ].forEach(([rx, ry]) => {
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(rx, ry, 5, 5);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(rx + 1, ry + 1, 2, 2);
+      const tailX = Math.max(bx + 28, Math.min(bx + bubbleW - 28, samX));
+      this.drawDeluxeSpeechBubbleFrame(ctx, bx, by, bubbleW, bubbleH, 'sam', {
+        side: 'bottom',
+        pos: tailX,
       });
 
-      // Speech bubble pointer tail directed at Silkie Sam's head (clamped cleanly to bubble bottom)
-      const tailX = Math.max(bx + 24, Math.min(bx + bubbleW - 24, samX));
-      ctx.fillStyle = '#000000';
-      ctx.beginPath();
-      ctx.moveTo(tailX - 10, by + bubbleH);
-      ctx.lineTo(tailX, by + bubbleH + 14);
-      ctx.lineTo(tailX + 10, by + bubbleH);
-      ctx.closePath();
-      ctx.fill();
+      const pSize = 54;
+      const px = bx + 11;
+      const py = by + Math.round((bubbleH - pSize) / 2);
+      this.drawSilkieSamPortrait(ctx, px, py, pSize, true, nowSec);
 
-      ctx.fillStyle = '#1e1b4b';
-      ctx.beginPath();
-      ctx.moveTo(tailX - 8, by + bubbleH - 1);
-      ctx.lineTo(tailX, by + bubbleH + 11);
-      ctx.lineTo(tailX + 8, by + bubbleH - 1);
-      ctx.closePath();
-      ctx.fill();
+      const textX = bx + 74;
+      const nameplate = 'SILKIE SAM • COOP MERCHANT';
+      ctx.font = '700 8px "Silkscreen", monospace';
+      const plaqueW = Math.min(bubbleW - 86, ctx.measureText(nameplate).width + 14);
+      const plaqueY = by + 10;
 
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 1.8;
+      ctx.fillStyle = '#0c4a6e';
       ctx.beginPath();
-      ctx.moveTo(tailX - 9, by + bubbleH);
-      ctx.lineTo(tailX, by + bubbleH + 13);
-      ctx.lineTo(tailX + 9, by + bubbleH);
+      ctx.roundRect(textX - 2, plaqueY, plaqueW, 15, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // Framed Mini Silkie Portrait Icon
-      const pSize = 44;
-      const px = bx + 10;
-      const py = by + Math.round((bubbleH - pSize) / 2);
-
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(px, py, pSize, pSize);
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(px, py, pSize, pSize);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(px + 1, py + 1, pSize - 2, pSize - 2);
-      ctx.clip();
-
-      const cx = px + pSize / 2;
-      const cy = py + pSize / 2 + 1;
-      // Cloud plumage
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.arc(cx, cy + 5, 14, 0, Math.PI * 2);
-      ctx.fill();
-      // Crest
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(cx - 3, cy - 7, 7, 0, Math.PI * 2);
-      ctx.arc(cx + 3, cy - 7, 7, 0, Math.PI * 2);
-      ctx.arc(cx, cy - 11, 6, 0, Math.PI * 2);
-      ctx.fill();
-      // Melanistic slate face
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.ellipse(cx + 2, cy - 1, 8, 7, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Turquoise earlobe
-      ctx.fillStyle = '#06b6d4';
-      ctx.beginPath();
-      ctx.ellipse(cx - 3, cy, 3, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#67e8f9';
-      ctx.fillRect(cx - 4, cy - 1, 1.2, 1.5);
-      // Eye
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(cx + 3, cy - 2, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(cx + 3.4, cy - 2, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx + 3, cy - 3, 1, 1);
-      // Beak
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.moveTo(cx + 7, cy - 2);
-      ctx.lineTo(cx + 13, cy);
-      ctx.lineTo(cx + 7, cy + 2);
-      ctx.closePath();
-      ctx.fill();
-      // Red bowtie in portrait
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(cx - 4, cy + 12, 8, 3);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(cx - 1, cy + 12, 2, 3);
-      ctx.restore();
-
-      // Dialogue Text & Merchant Nameplate
-      const textX = bx + 64;
-
-      // Merchant Name Tag
       ctx.textAlign = 'left';
-      ctx.font = '700 8px "Silkscreen", monospace';
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillText('SILKIE SAM - COOP MERCHANT', textX, by + 18);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillText(nameplate, textX + 5, plaqueY + 11);
 
-      // Spoken Dialogue (wrapped cleanly inside bubble)
       ctx.font = '700 9.5px "Silkscreen", monospace';
       ctx.fillStyle = '#fef08a';
-      ctx.shadowColor = '#000000';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
       ctx.shadowBlur = 3;
       wrappedLines.forEach((line, idx) => {
-        ctx.fillText(line, textX, by + 35 + idx * lineHeight);
+        ctx.fillText(line, textX, by + 40 + idx * lineHeight);
       });
       ctx.shadowBlur = 0;
 
-      // Action hint prompt badge reflecting open/closed status
       ctx.font = '700 7.5px "Silkscreen", monospace';
       ctx.fillStyle = isShopClosed ? '#fda4af' : '#4ade80';
       const actionHint = isShopClosed
@@ -4261,6 +4152,612 @@ export class GameRenderer {
       ctx.restore();
     }
 
+    ctx.restore();
+  }
+
+  private drawDeluxeSpeechBubbleFrame(
+    ctx: CanvasRenderingContext2D,
+    bx: number,
+    by: number,
+    bw: number,
+    bh: number,
+    theme: 'sam' | 'boss' | 'farmer',
+    tail?: { side: 'bottom' | 'left' | 'right'; pos: number }
+  ) {
+    const r = 10;
+    const palettes = {
+      sam: {
+        top: '#0f172a',
+        mid: '#1e1b4b',
+        bot: '#090d16',
+        border: '#facc15',
+        innerBorder: 'rgba(56, 189, 248, 0.55)',
+        rivet: '#facc15',
+        rivetCore: '#ffffff',
+        tailFill: '#1e1b4b',
+        sheen: 'rgba(255, 255, 255, 0.08)',
+      },
+      boss: {
+        top: '#180814',
+        mid: '#2b0910',
+        bot: '#0b0509',
+        border: '#facc15',
+        innerBorder: 'rgba(239, 68, 68, 0.65)',
+        rivet: '#fde047',
+        rivetCore: '#ef4444',
+        tailFill: '#220911',
+        sheen: 'rgba(254, 240, 138, 0.09)',
+      },
+      farmer: {
+        top: '#3b1e0a',
+        mid: '#291508',
+        bot: '#1a0d05',
+        border: '#f59e0b',
+        innerBorder: 'rgba(253, 224, 71, 0.5)',
+        rivet: '#fbbf24',
+        rivetCore: '#fef3c7',
+        tailFill: '#291508',
+        sheen: 'rgba(254, 243, 199, 0.08)',
+      },
+    };
+    const pal = palettes[theme];
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+    ctx.beginPath();
+    ctx.roundRect(bx + 4, by + 5, bw, bh, r);
+    ctx.fill();
+
+    const bgGrad = ctx.createLinearGradient(bx, by, bx, by + bh);
+    bgGrad.addColorStop(0, pal.top);
+    bgGrad.addColorStop(0.55, pal.mid);
+    bgGrad.addColorStop(1, pal.bot);
+    ctx.fillStyle = bgGrad;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, r);
+    ctx.fill();
+
+    ctx.fillStyle = pal.sheen;
+    ctx.beginPath();
+    ctx.roundRect(bx + 3, by + 3, bw - 6, Math.max(12, bh * 0.28), [r - 2, r - 2, 4, 4]);
+    ctx.fill();
+
+    ctx.strokeStyle = '#020617';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, r);
+    ctx.stroke();
+
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(bx + 1.5, by + 1.5, bw - 3, bh - 3, r - 1);
+    ctx.stroke();
+
+    ctx.strokeStyle = pal.innerBorder;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx + 4.5, by + 4.5, bw - 9, bh - 9, r - 3);
+    ctx.stroke();
+
+    const studs = [
+      [bx + 6, by + 6],
+      [bx + bw - 6, by + 6],
+      [bx + 6, by + bh - 6],
+      [bx + bw - 6, by + bh - 6],
+    ];
+    studs.forEach(([sx, sy]) => {
+      ctx.fillStyle = pal.rivet;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 3);
+      ctx.lineTo(sx + 3, sy);
+      ctx.lineTo(sx, sy + 3);
+      ctx.lineTo(sx - 3, sy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = pal.rivetCore;
+      ctx.fillRect(sx - 1, sy - 1, 2, 2);
+    });
+
+    if (tail) {
+      ctx.save();
+      if (tail.side === 'bottom') {
+        const tx = Math.max(bx + 22, Math.min(bx + bw - 22, tail.pos));
+        ctx.fillStyle = '#020617';
+        ctx.beginPath();
+        ctx.moveTo(tx - 11, by + bh - 1);
+        ctx.lineTo(tx, by + bh + 15);
+        ctx.lineTo(tx + 11, by + bh - 1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = pal.tailFill;
+        ctx.beginPath();
+        ctx.moveTo(tx - 8.5, by + bh - 3);
+        ctx.lineTo(tx, by + bh + 11);
+        ctx.lineTo(tx + 8.5, by + bh - 3);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tx - 9, by + bh - 1);
+        ctx.lineTo(tx, by + bh + 12);
+        ctx.lineTo(tx + 9, by + bh - 1);
+        ctx.stroke();
+      } else if (tail.side === 'left') {
+        const ty = Math.max(by + 22, Math.min(by + bh - 22, tail.pos));
+        ctx.fillStyle = '#020617';
+        ctx.beginPath();
+        ctx.moveTo(bx + 1, ty - 11);
+        ctx.lineTo(bx - 16, ty);
+        ctx.lineTo(bx + 1, ty + 11);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = pal.tailFill;
+        ctx.beginPath();
+        ctx.moveTo(bx + 3, ty - 8.5);
+        ctx.lineTo(bx - 12, ty);
+        ctx.lineTo(bx + 3, ty + 8.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx + 1, ty - 9);
+        ctx.lineTo(bx - 13, ty);
+        ctx.lineTo(bx + 1, ty + 9);
+        ctx.stroke();
+      } else if (tail.side === 'right') {
+        const ty = Math.max(by + 22, Math.min(by + bh - 22, tail.pos));
+        ctx.fillStyle = '#020617';
+        ctx.beginPath();
+        ctx.moveTo(bx + bw - 1, ty - 11);
+        ctx.lineTo(bx + bw + 16, ty);
+        ctx.lineTo(bx + bw - 1, ty + 11);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = pal.tailFill;
+        ctx.beginPath();
+        ctx.moveTo(bx + bw - 3, ty - 8.5);
+        ctx.lineTo(bx + bw + 12, ty);
+        ctx.lineTo(bx + bw - 3, ty + 8.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx + bw - 1, ty - 9);
+        ctx.lineTo(bx + bw + 13, ty);
+        ctx.lineTo(bx + bw - 1, ty + 9);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  private drawSilkieSamPortrait(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    py: number,
+    pSize: number,
+    isSpeaking: boolean,
+    nowSec: number
+  ) {
+    ctx.save();
+    ctx.fillStyle = '#020617';
+    ctx.beginPath();
+    ctx.roundRect(px - 2, py - 2, pSize + 4, pSize + 4, 8);
+    ctx.fill();
+
+    const bgGrad = ctx.createRadialGradient(
+      px + pSize * 0.5,
+      py + pSize * 0.45,
+      3,
+      px + pSize * 0.5,
+      py + pSize * 0.5,
+      pSize * 0.68
+    );
+    bgGrad.addColorStop(0, '#fde68a');
+    bgGrad.addColorStop(0.55, '#d97706');
+    bgGrad.addColorStop(1, '#31102f');
+    ctx.fillStyle = bgGrad;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pSize, pSize, 7);
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(px + 1.5, py + 1.5, pSize - 3, pSize - 3, 6);
+    ctx.clip();
+
+    const s = pSize / 56;
+    const cx = px + pSize * 0.48;
+    const cy = py + pSize * 0.54;
+    ctx.translate(cx, cy);
+    ctx.scale(s, s);
+
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.28)';
+    ctx.beginPath();
+    ctx.arc(0, -2, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.arc(0, 14, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(-2, 12, 15.5, 0, Math.PI * 2);
+    ctx.fill();
+    [[-10, 12, 7.5], [10, 12, 7.5], [0, 16, 8]].forEach(([fx, fy, fr]) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.ellipse(2, -1, 11.5, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.ellipse(2, -1.5, 10.2, 8.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#0891b2';
+    ctx.beginPath();
+    ctx.ellipse(-5.5, 1.5, 3.8, 5, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath();
+    ctx.ellipse(-5.8, 1.1, 2.7, 3.7, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cffafe';
+    ctx.beginPath();
+    ctx.arc(-6.4, -0.3, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#581c87';
+    ctx.beginPath();
+    ctx.ellipse(2, -9.5, 5.5, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const bob = isSpeaking ? Math.sin(nowSec * 14) * 1.1 : Math.sin(nowSec * 3) * 0.4;
+    const puffs = [
+      [-9, -10 + bob, 6.8],
+      [9, -10 + bob, 6.8],
+      [-5, -15 + bob, 7.2],
+      [5, -15 + bob, 7.2],
+      [0, -18 + bob, 6.5],
+      [0, -11 + bob, 7.6],
+    ];
+    puffs.forEach(([fx, fy, fr]) => {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(fx, fy + 0.8, fr + 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const isBlinking = isSpeaking ? Math.sin(nowSec * 11) > 0.88 : Math.sin(nowSec * 2.1) > 0.96;
+    if (!isBlinking) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(4, -2.5, 4.2, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.arc(4.6, -2.5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(3.8, -3.7, 1.15, 0, Math.PI * 2);
+      ctx.arc(5.5, -1.6, 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(4, -2, 3, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+    }
+
+    const flap = isSpeaking ? Math.abs(Math.sin(nowSec * 18)) * 2.2 : 0;
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.moveTo(10, -2.5);
+    ctx.lineTo(18, 0.5 - flap * 0.25);
+    ctx.lineTo(10, 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.moveTo(10, -2.2);
+    ctx.lineTo(16.5, -0.2 - flap * 0.2);
+    ctx.lineTo(10, -0.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#020617';
+    ctx.beginPath();
+    ctx.moveTo(10, 1.5 + flap * 0.45);
+    ctx.lineTo(16, 2 + flap * 0.75);
+    ctx.lineTo(10, 4.5 + flap * 0.9);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#b91c1c';
+    ctx.beginPath();
+    ctx.moveTo(-8, 17);
+    ctx.lineTo(0, 14.5);
+    ctx.lineTo(-8, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(8, 17);
+    ctx.lineTo(0, 14.5);
+    ctx.lineTo(8, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(-6, 15.8);
+    ctx.lineTo(-1, 14.5);
+    ctx.lineTo(-6, 13.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(6, 15.8);
+    ctx.lineTo(1, 14.5);
+    ctx.lineTo(6, 13.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(0, 14.5, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(-0.8, 13.4, 1.2, 1.2);
+
+    ctx.restore();
+
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pSize, pSize, 7);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(px + 2, py + 2, pSize - 4, pSize - 4, 5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawFarmerJedPortrait(
+    ctx: CanvasRenderingContext2D,
+    px: number,
+    py: number,
+    pSize: number,
+    isSpeaking: boolean,
+    nowSec: number
+  ) {
+    ctx.save();
+    ctx.fillStyle = '#020617';
+    ctx.beginPath();
+    ctx.roundRect(px - 2, py - 2, pSize + 4, pSize + 4, 8);
+    ctx.fill();
+
+    const bgGrad = ctx.createRadialGradient(
+      px + pSize * 0.5,
+      py + pSize * 0.42,
+      3,
+      px + pSize * 0.5,
+      py + pSize * 0.5,
+      pSize * 0.7
+    );
+    bgGrad.addColorStop(0, '#fef3c7');
+    bgGrad.addColorStop(0.55, '#d97706');
+    bgGrad.addColorStop(1, '#451a03');
+    ctx.fillStyle = bgGrad;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pSize, pSize, 7);
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(px + 1.5, py + 1.5, pSize - 3, pSize - 3, 6);
+    ctx.clip();
+
+    const s = pSize / 56;
+    const cx = px + pSize * 0.5;
+    const cy = py + pSize * 0.54;
+    ctx.translate(cx, cy);
+    ctx.scale(s, s);
+
+    ctx.fillStyle = '#b91c1c';
+    ctx.beginPath();
+    ctx.ellipse(0, 22, 22, 13, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-14, 14);
+    ctx.lineTo(-14, 26);
+    ctx.moveTo(14, 14);
+    ctx.lineTo(14, 26);
+    ctx.moveTo(-18, 19);
+    ctx.lineTo(18, 19);
+    ctx.stroke();
+
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(-10, 12, 5.5, 16);
+    ctx.fillRect(4.5, 12, 5.5, 16);
+    ctx.fillRect(-10, 18, 20, 10);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(-7.2, 19.5, 1.7, 0, Math.PI * 2);
+    ctx.arc(7.2, 19.5, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#d99a72';
+    ctx.fillRect(-5, 7, 10, 8);
+    ctx.fillStyle = '#f4be96';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12.5, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+    ctx.beginPath();
+    ctx.arc(-6, 2.5, 3, 0, Math.PI * 2);
+    ctx.arc(6, 2.5, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#e6a87c';
+    ctx.beginPath();
+    ctx.arc(-12, 0, 3, 0, Math.PI * 2);
+    ctx.arc(12, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(-4.5, -2, 2.8, 2.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(4.5, -2, 2.8, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(-4.2, -2, 1.5, 0, Math.PI * 2);
+    ctx.arc(4.8, -2, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-4.8, -2.8, 0.9, 0.9);
+    ctx.fillRect(4.2, -2.8, 0.9, 0.9);
+
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-8.5, -6);
+    ctx.lineTo(-2, -4.5);
+    ctx.moveTo(8.5, -6);
+    ctx.lineTo(2, -4.5);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e09169';
+    ctx.beginPath();
+    ctx.ellipse(0.5, 1.2, 2.8, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const mouthOpen = isSpeaking ? 1.5 + Math.abs(Math.sin(nowSec * 16)) * 3.2 : 0.8;
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath();
+    ctx.ellipse(0, 6.8, 4.2, mouthOpen, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.ellipse(-4.5, 4.8, 5.5, 2.6, -0.18, 0, Math.PI * 2);
+    ctx.ellipse(4.5, 4.8, 5.5, 2.6, 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.ellipse(-4, 4.3, 3.8, 1.4, -0.15, 0, Math.PI * 2);
+    ctx.ellipse(4, 4.3, 3.8, 1.4, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    const hatBob = isSpeaking ? Math.sin(nowSec * 14) * 0.7 : 0;
+    ctx.fillStyle = '#ca8a04';
+    ctx.beginPath();
+    ctx.ellipse(0, -10 + hatBob, 24, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.ellipse(0, -11 + hatBob, 23, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#eab308';
+    ctx.beginPath();
+    ctx.moveTo(-12.5, -11 + hatBob);
+    ctx.quadraticCurveTo(-11, -24 + hatBob, 0, -24 + hatBob);
+    ctx.quadraticCurveTo(11, -24 + hatBob, 12.5, -11 + hatBob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-12, -14 + hatBob, 24, 3.2);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-9, -13.2 + hatBob, 18, 1);
+
+    ctx.restore();
+
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pSize, pSize, 7);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(254, 243, 199, 0.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(px + 2, py + 2, pSize - 4, pSize - 4, 5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawEnemyHearts(
+    ctx: CanvasRenderingContext2D,
+    centerX: number,
+    topY: number,
+    currentHp: number,
+    maxHp: number
+  ) {
+    const count = Math.max(1, Math.round(maxHp));
+    const filled = Math.max(0, Math.min(count, Math.ceil(currentHp)));
+    const heartW = 7;
+    const gap = 2;
+    const totalW = count * heartW + (count - 1) * gap;
+    const startX = centerX - totalW / 2;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(startX - 3, topY - 2, totalW + 6, 10, 4);
+    ctx.fill();
+
+    for (let i = 0; i < count; i++) {
+      const hx = startX + i * (heartW + gap) + heartW / 2;
+      const hy = topY + 2.5;
+      const isFull = i < filled;
+
+      ctx.beginPath();
+      ctx.moveTo(hx, hy + 4.2);
+      ctx.bezierCurveTo(hx - 4.2, hy + 1.4, hx - 4.2, hy - 2.2, hx - 1.7, hy - 2.2);
+      ctx.bezierCurveTo(hx - 0.5, hy - 2.2, hx, hy - 1.1, hx, hy - 0.4);
+      ctx.bezierCurveTo(hx, hy - 1.1, hx + 0.5, hy - 2.2, hx + 1.7, hy - 2.2);
+      ctx.bezierCurveTo(hx + 4.2, hy - 2.2, hx + 4.2, hy + 1.4, hx, hy + 4.2);
+      ctx.closePath();
+
+      ctx.fillStyle = isFull ? '#ef4444' : '#1e293b';
+      ctx.fill();
+      ctx.strokeStyle = isFull ? '#7f1d1d' : '#475569';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      if (isFull) {
+        ctx.fillStyle = '#fecaca';
+        ctx.fillRect(hx - 2.1, hy - 1.2, 1.3, 1.3);
+      }
+    }
     ctx.restore();
   }
 
@@ -4648,46 +5145,124 @@ export class GameRenderer {
       ctx.fillRect(sx + plat.width - 4, sy + 2, 4, plat.height - 4);
 
     } else if (plat.type === 'fence') {
-      // 5. Country Wooden Farm Fence Post & Cross-Rails
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(sx, sy, plat.width, plat.height);
-      // Warm sunlit plank highlight & shadow edge
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(sx + 2, sy + 2, Math.max(2, plat.width * 0.35), plat.height - 4);
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(sx + plat.width - 4, sy + 2, 4, plat.height - 4);
-
-      // Horizontal wooden fence rails with iron nail heads
-      const railSpacing = Math.max(16, Math.floor(plat.height / 2.4));
+      // 5. Realistic Weathered Cedar & Oak Real-Life Wooden Farm Fence (Multi-Picket + Recessed Back Rails)
+      const railYs: number[] = [];
+      const railSpacing = Math.max(15, Math.floor(plat.height / 2.35));
       for (let ry = sy + 9; ry < sy + plat.height - 6; ry += railSpacing) {
-        ctx.fillStyle = '#b45309';
-        ctx.fillRect(sx - 2, ry, plat.width + 4, 6);
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(sx - 2, ry, plat.width + 4, 1.5);
-        ctx.fillStyle = '#451a03';
-        ctx.fillRect(sx - 2, ry + 5, plat.width + 4, 1);
-        // Nail studs
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillRect(sx + 3, ry + 2, 2, 2);
-        ctx.fillRect(sx + plat.width - 5, ry + 2, 2, 2);
+        railYs.push(ry);
+      }
+      if (railYs.length === 0) railYs.push(sy + Math.floor(plat.height * 0.45));
+
+      // A. Recessed structural horizontal cross-rails spanning behind the vertical slats
+      for (const ry of railYs) {
+        ctx.fillStyle = '#5c4330';
+        ctx.fillRect(sx - 3, ry, plat.width + 6, 5.5);
+        // Sunlit top bevel on cross-rail
+        ctx.fillStyle = '#8f7054';
+        ctx.fillRect(sx - 3, ry, plat.width + 6, 1.6);
+        // Deep shadow under rail
+        ctx.fillStyle = '#332318';
+        ctx.fillRect(sx - 3, ry + 4.3, plat.width + 6, 1.2);
+        // Crisp weathered timber edge
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(sx - 3, ry, plat.width + 6, 5.5);
       }
 
-      // Crisp black cartoon outline so fence gaps read clearly
-      ctx.strokeStyle = '#09090b';
-      ctx.lineWidth = 2.2;
-      ctx.strokeRect(sx, sy, plat.width, plat.height);
+      // B. Individual vertical weathered wooden fence pickets with realistic air gaps & dog-ear tops
+      const slatCount = Math.max(3, Math.round(plat.width / 8));
+      const gap = 1.4;
+      const slatW = (plat.width - gap * (slatCount - 1)) / slatCount;
+      const woodBasePalette = ['#9a7b5c', '#8b6d50', '#a68768', '#836549'];
+      const woodLightPalette = ['#bea182', '#b09172', '#c8ab8c', '#a88a6c'];
+      const woodDarkPalette = ['#684e38', '#5e4531', '#71553c', '#573f2c'];
+      const seedBase = Math.abs(Math.round(plat.x * 3 + plat.y * 7));
 
-      // Pointed wooden picket cap on top
-      ctx.fillStyle = '#d97706';
-      ctx.beginPath();
-      ctx.moveTo(sx + plat.width / 2, sy - 6);
-      ctx.lineTo(sx + plat.width, sy);
-      ctx.lineTo(sx, sy);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#09090b';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      for (let i = 0; i < slatCount; i++) {
+        const px = sx + i * (slatW + gap);
+        const palIdx = (seedBase + i) % woodBasePalette.length;
+        const heightJitter = ((seedBase + i * 5) % 3) - 1; // subtle realistic hand-cut board height variance (-1..+1px)
+        const topY = sy - 3 + heightJitter;
+        const botY = sy + plat.height;
+        const bevel = Math.min(2.2, slatW * 0.3);
+
+        // Dog-ear cedar picket silhouette (chamfered corners like a real-life wood fence!)
+        ctx.beginPath();
+        ctx.moveTo(px + bevel, topY);
+        ctx.lineTo(px + slatW - bevel, topY);
+        ctx.lineTo(px + slatW, topY + bevel + 1.2);
+        ctx.lineTo(px + slatW, botY);
+        ctx.lineTo(px, botY);
+        ctx.lineTo(px, topY + bevel + 1.2);
+        ctx.closePath();
+
+        // Natural weathered cedar base coat
+        ctx.fillStyle = woodBasePalette[palIdx];
+        ctx.fill();
+
+        // Clip interior details strictly inside this individual wooden board
+        ctx.save();
+        ctx.clip();
+
+        // Left sunlit grain sheen & right weathered edge shadow
+        ctx.fillStyle = woodLightPalette[palIdx];
+        ctx.fillRect(px, topY, Math.max(1.5, slatW * 0.34), botY - topY);
+        ctx.fillStyle = woodDarkPalette[palIdx];
+        ctx.fillRect(px + slatW - Math.max(1.4, slatW * 0.26), topY, Math.max(1.4, slatW * 0.26), botY - topY);
+
+        // Fine vertical wood grain fibers
+        ctx.strokeStyle = 'rgba(51, 35, 24, 0.28)';
+        ctx.lineWidth = 0.7;
+        for (let g = 1; g < slatW - 1; g += 2.3) {
+          ctx.beginPath();
+          ctx.moveTo(px + g, topY + 2);
+          ctx.lineTo(px + g + (((seedBase + i) % 2 === 0) ? 0.4 : -0.4), botY - 1);
+          ctx.stroke();
+        }
+
+        // Authentic small dark oval wood knot on occasional planks
+        if ((seedBase + i) % 2 === 0 && plat.height >= 26) {
+          const knotY = sy + 8 + ((seedBase + i * 11) % Math.max(10, plat.height - 16));
+          ctx.fillStyle = '#4a3525';
+          ctx.beginPath();
+          ctx.ellipse(px + slatW * 0.52, knotY, 1.3, 2.1, 0.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(190, 161, 130, 0.45)';
+          ctx.lineWidth = 0.6;
+          ctx.stroke();
+        }
+
+        // Subtle moisture & mossy weathering near ground edge
+        const dampGrad = ctx.createLinearGradient(0, botY - 8, 0, botY);
+        dampGrad.addColorStop(0, 'rgba(42, 33, 22, 0)');
+        dampGrad.addColorStop(1, 'rgba(38, 48, 28, 0.45)');
+        ctx.fillStyle = dampGrad;
+        ctx.fillRect(px, botY - 8, slatW, 8);
+
+        // Subtle horizontal shadow cast across slat where back cross-rail sits
+        for (const ry of railYs) {
+          ctx.fillStyle = 'rgba(28, 20, 14, 0.16)';
+          ctx.fillRect(px, ry + 4.5, slatW, 1.8);
+          // Galvanized iron nail head driven cleanly into the slat at each cross-rail
+          const nailX = px + slatW * 0.5;
+          const nailY = ry + 2.6;
+          ctx.fillStyle = '#292524';
+          ctx.beginPath();
+          ctx.arc(nailX, nailY, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#cbd5e1';
+          ctx.beginPath();
+          ctx.arc(nailX - 0.2, nailY - 0.2, 0.75, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+
+        // Crisp natural dark outline around each individual picket so fence gaps stay crystal clear
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
 
     } else if (plat.type === 'ruins') {
       // 6. Temple Ruins (Ancient weathered carved stone, zero lava fissures)
@@ -4893,99 +5468,115 @@ export class GameRenderer {
 
         ctx.save();
 
-        // Brass catch bracket on lower fence post (when there is a lower post)
+        // Forged iron catch bracket on lower fence post (when there is a lower post)
         if (!gap.isGroundGap) {
           const catchY = gap.bottomY - camera.y - 3;
-          ctx.fillStyle = approachGlow > 0.1 ? '#fde047' : '#d97706';
+          ctx.fillStyle = approachGlow > 0.1 ? '#cbd5e1' : '#52525b';
           ctx.fillRect(hingeScreenX - 4, catchY, 8, 4);
-          ctx.strokeStyle = '#09090b';
-          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 1.4;
           ctx.strokeRect(hingeScreenX - 4, catchY, 8, 4);
-          ctx.fillStyle = '#451a03';
+          ctx.fillStyle = '#27272a';
           ctx.fillRect(hingeScreenX - 2, catchY + 1, 4, 2);
         }
 
         // Subtle curved motion-arc trail while swinging briskly open/shut
         const swingSpeed = Math.abs(state.vel);
         if (swingSpeed > 1.4) {
-          const trailAlpha = Math.min(0.45, (swingSpeed - 1.4) * 0.11);
-          ctx.strokeStyle = `rgba(254, 243, 199, ${trailAlpha.toFixed(3)})`;
-          ctx.lineWidth = 2.5;
+          const trailAlpha = Math.min(0.42, (swingSpeed - 1.4) * 0.1);
+          ctx.strokeStyle = `rgba(226, 213, 195, ${trailAlpha.toFixed(3)})`;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
           const a0 = Math.PI / 2 + state.angle;
           const a1 = a0 - Math.sign(state.vel) * Math.min(0.42, swingSpeed * 0.06);
           ctx.arc(hingeScreenX, hingeScreenY, gateLen - 4, Math.min(a0, a1), Math.max(a0, a1));
           ctx.stroke();
 
-          // Tiny wooden dust / straw flecks puffing off the swinging gate tip
+          // Tiny wood dust flecks puffing off the swinging gate tip
           const tipX = hingeScreenX - Math.sin(state.angle) * (gateLen - 6);
           const tipY = hingeScreenY + Math.cos(state.angle) * (gateLen - 6);
-          ctx.fillStyle = `rgba(253, 224, 71, ${(trailAlpha * 1.4).toFixed(3)})`;
-          ctx.fillRect(tipX + Math.sin(time * 22) * 4, tipY - 3, 2.5, 2.5);
-          ctx.fillRect(tipX - Math.cos(time * 18) * 5, tipY + 2, 2, 2);
+          ctx.fillStyle = `rgba(196, 168, 137, ${(trailAlpha * 1.4).toFixed(3)})`;
+          ctx.fillRect(tipX + Math.sin(time * 22) * 4, tipY - 3, 2.2, 2.2);
+          ctx.fillRect(tipX - Math.cos(time * 18) * 5, tipY + 2, 1.8, 1.8);
         }
 
-        // Swinging Wooden Saloon / Coop Gate Leaf pivoted at the top iron hinge
+        // Swinging Realistic Weathered Timber Farm Gate Leaf pivoted at the top iron strap hinge
         ctx.translate(hingeScreenX, hingeScreenY);
         ctx.rotate(state.angle);
 
         const leafW = 10;
-        // Drop shadow for crisp depth
+        // Soft natural drop shadow
         ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
         ctx.fillRect(-leafW / 2 + 2, 2, leafW, gateLen);
 
-        // Main cedar gate frame
-        ctx.fillStyle = '#b45309';
+        // Weathered natural cedar gate frame
+        ctx.fillStyle = '#8d6e53';
         ctx.fillRect(-leafW / 2, 0, leafW, gateLen);
 
-        // Warm sunlit front plank edge & darker recessed bevel
-        ctx.fillStyle = '#f59e0b';
-        ctx.fillRect(-leafW / 2 + 1.5, 1, 3, gateLen - 2);
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(leafW / 2 - 2.5, 1, 2, gateLen - 2);
+        // Sun-bleached cedar highlight & dark weathered bevel edge
+        ctx.fillStyle = '#b89a7a';
+        ctx.fillRect(-leafW / 2 + 1.2, 1, 2.6, gateLen - 2);
+        ctx.fillStyle = '#5e4531';
+        ctx.fillRect(leafW / 2 - 2.4, 1, 2.0, gateLen - 2);
 
-        // Horizontal wooden slat cross-bars with metal rivets
-        const bar1Y = Math.round(gateLen * 0.28);
+        // Fine vertical wood grain line down gate leaf
+        ctx.strokeStyle = 'rgba(42, 28, 18, 0.35)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(0, 2);
+        ctx.lineTo(0, gateLen - 2);
+        ctx.stroke();
+
+        // Diagonal wooden carpenter's brace slat across gate
+        ctx.strokeStyle = '#684e38';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-leafW / 2 + 1.5, Math.round(gateLen * 0.28));
+        ctx.lineTo(leafW / 2 - 1.5, Math.round(gateLen * 0.68));
+        ctx.stroke();
+
+        // Horizontal weathered timber cross-bars with galvanized bolts
+        const bar1Y = Math.round(gateLen * 0.26);
         const bar2Y = Math.round(gateLen * 0.68);
         for (const by of [bar1Y, bar2Y]) {
-          ctx.fillStyle = '#92400e';
+          ctx.fillStyle = '#6e523a';
           ctx.fillRect(-leafW / 2 - 1.5, by, leafW + 3, 4);
-          ctx.fillStyle = '#fcd34d';
+          ctx.fillStyle = '#b49678';
           ctx.fillRect(-leafW / 2 - 1.5, by, leafW + 3, 1);
-          ctx.fillStyle = '#e2e8f0';
+          ctx.fillStyle = '#cbd5e1';
           ctx.fillRect(-1, by + 1.5, 2, 1.5);
         }
 
-        // Crisp black cartoon wood outline
-        ctx.strokeStyle = '#09090b';
-        ctx.lineWidth = 2.2;
+        // Crisp dark wood outline
+        ctx.strokeStyle = '#1c1917';
+        ctx.lineWidth = 1.8;
         ctx.strokeRect(-leafW / 2, 0, leafW, gateLen);
 
-        // Golden brass latch tip at bottom of the swinging gate (glints when player approaches)
+        // Galvanized iron gate slide latch at bottom of the swinging gate
         const latchGlow = Math.abs(state.angle) > 0.25 || approachGlow > 0.15;
-        ctx.fillStyle = latchGlow ? '#fef08a' : '#eab308';
+        ctx.fillStyle = latchGlow ? '#e2e8f0' : '#71717a';
         ctx.fillRect(-3.5, gateLen - 5, 7, 4);
-        ctx.strokeStyle = '#09090b';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = '#18181b';
+        ctx.lineWidth = 1.3;
         ctx.strokeRect(-3.5, gateLen - 5, 7, 4);
-        ctx.fillStyle = '#78350f';
+        ctx.fillStyle = '#3f3f46';
         ctx.fillRect(-1.5, gateLen - 4, 3, 2);
 
         ctx.restore();
 
-        // Stationary forged iron hinge mount pinned to the upper fence beam
+        // Stationary forged blackened-iron strap hinge pinned to the upper fence beam
         ctx.save();
-        ctx.fillStyle = '#334155';
+        ctx.fillStyle = '#27272a';
         ctx.fillRect(hingeScreenX - 6, hingeScreenY - 4, 12, 6);
         ctx.strokeStyle = '#09090b';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.4;
         ctx.strokeRect(hingeScreenX - 6, hingeScreenY - 4, 12, 6);
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = '#71717a';
         ctx.beginPath();
-        ctx.arc(hingeScreenX, hingeScreenY, 3.2, 0, Math.PI * 2);
+        ctx.arc(hingeScreenX, hingeScreenY, 3.0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = '#e4e4e7';
         ctx.fillRect(hingeScreenX - 1, hingeScreenY - 1.5, 1.5, 1.5);
         ctx.restore();
       }
@@ -5995,7 +6586,7 @@ export class GameRenderer {
 
     ctx.restore(); // restore Sam transform
 
-    // 3. UPGRADED DELUXE PIXELATED WHISPER DIALOGUE SPEECH BUBBLE
+    // 3. UPGRADED DELUXE WHISPER DIALOGUE SPEECH BUBBLE & PROFILE
     if (sam.state === 'talk_psst' || sam.state === 'talk_1' || sam.state === 'talk_2' || sam.state === 'talk_3' || sam.state === 'dropping_shield' || sam.state === 'dropping_sword') {
       let fullText = "here take this";
       if (sam.state === 'talk_psst') {
@@ -6006,154 +6597,52 @@ export class GameRenderer {
         fullText = "good luck!";
       }
       const displayText = fullText.slice(0, sam.dialogueCharIndex);
+      const nowSec = Date.now() / 1000;
 
       ctx.save();
-      const bubbleW = Math.min(265, this.canvas.width - 28);
+      const bubbleW = Math.min(284, this.canvas.width - 28);
       ctx.font = '700 10px "Silkscreen", monospace';
       const isTyping = sam.dialogueCharIndex < fullText.length;
       const cursor = (isTyping && Math.floor(Date.now() / 200) % 2 === 0) ? '▮' : '';
-      const wrappedSamLines = this.wrapDialogueText(ctx, `“${displayText}${cursor}”`, bubbleW - 68, 2);
-      const bubbleH = wrappedSamLines.length > 1 ? 66 : 56;
-      const bx = Math.max(18, Math.min(this.canvas.width - bubbleW - 12, sx + 26));
-      const by = Math.max(58, samOriginY - 62);
+      const wrappedSamLines = this.wrapDialogueText(ctx, `“${displayText}${cursor}”`, bubbleW - 82, 2);
+      const bubbleH = wrappedSamLines.length > 1 ? 74 : 64;
+      const bx = Math.max(18, Math.min(this.canvas.width - bubbleW - 12, sx + 28));
+      const by = Math.max(58, samOriginY - 68);
 
-      // 1. Pixel drop shadow
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(bx + 4, by + 4, bubbleW, bubbleH);
-
-      // 2. Outer black border
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(bx, by, bubbleW, bubbleH);
-
-      // 3. Luxurious deep obsidian-indigo arcade gradient
-      const bGrad = ctx.createLinearGradient(bx, by, bx, by + bubbleH);
-      bGrad.addColorStop(0, '#090d16');
-      bGrad.addColorStop(0.5, '#1e1b4b');
-      bGrad.addColorStop(1, '#090d16');
-      ctx.fillStyle = bGrad;
-      ctx.fillRect(bx + 2, by + 2, bubbleW - 4, bubbleH - 4);
-
-      // 4. Chunky Golden Pixel Border
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(bx + 2, by + 2, bubbleW - 4, bubbleH - 4);
-
-      // 5. Four Gold Corner Studs
-      [
-        [bx + 3, by + 3],
-        [bx + bubbleW - 7, by + 3],
-        [bx + 3, by + bubbleH - 7],
-        [bx + bubbleW - 7, by + bubbleH - 7]
-      ].forEach(([rx, ry]) => {
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(rx, ry, 4, 4);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(rx + 1, ry + 1, 1.5, 1.5);
+      this.drawDeluxeSpeechBubbleFrame(ctx, bx, by, bubbleW, bubbleH, 'sam', {
+        side: 'left',
+        pos: by + bubbleH * 0.5,
       });
 
-      // 6. Speech Tail pointing towards Silkie Sam's beak
-      ctx.fillStyle = '#000000';
-      ctx.beginPath();
-      ctx.moveTo(bx + 2, by + 20);
-      ctx.lineTo(bx - 12, by + 28);
-      ctx.lineTo(bx + 2, by + 36);
-      ctx.closePath();
-      ctx.fill();
+      const portSize = 46;
+      const portX = bx + 10;
+      const portY = by + Math.round((bubbleH - portSize) / 2);
+      this.drawSilkieSamPortrait(ctx, portX, portY, portSize, isTyping || sam.state !== 'dropping_sword', nowSec);
 
-      ctx.fillStyle = '#1e1b4b';
-      ctx.beginPath();
-      ctx.moveTo(bx + 3, by + 22);
-      ctx.lineTo(bx - 9, by + 28);
-      ctx.lineTo(bx + 3, by + 34);
-      ctx.closePath();
-      ctx.fill();
+      const textX = bx + 66;
+      const plaqueLabel = 'SILKIE SAM • ALLY';
+      ctx.font = '700 8px "Silkscreen", monospace';
+      const plaqueW = Math.min(bubbleW - 76, ctx.measureText(plaqueLabel).width + 12);
+      const plaqueY = by + 9;
 
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 1.5;
+      ctx.fillStyle = '#0c4a6e';
       ctx.beginPath();
-      ctx.moveTo(bx + 2, by + 21);
-      ctx.lineTo(bx - 10, by + 28);
-      ctx.lineTo(bx + 2, by + 35);
+      ctx.roundRect(textX - 2, plaqueY, plaqueW, 14, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.1;
       ctx.stroke();
 
-      // 7. Mini Silkie Portrait Icon on Left
-      const portX = bx + 10;
-      const portY = by + 9;
-      const portSize = 38;
-
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(portX, portY, portSize, portSize);
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(portX, portY, portSize, portSize);
-
-      // Mini Silkie Sam portrait face inside icon
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(portX + 1, portY + 1, portSize - 2, portSize - 2);
-      ctx.clip();
-      const pcx = portX + portSize / 2;
-      const pcy = portY + portSize / 2 + 1;
-
-      // Cloud plumage
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.arc(pcx, pcy + 4, 12, 0, Math.PI * 2);
-      ctx.fill();
-      // Pom-pom crest
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(pcx - 3, pcy - 6, 6, 0, Math.PI * 2);
-      ctx.arc(pcx + 3, pcy - 6, 6, 0, Math.PI * 2);
-      ctx.arc(pcx, pcy - 10, 5, 0, Math.PI * 2);
-      ctx.fill();
-      // Melanistic dark slate face
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath();
-      ctx.ellipse(pcx + 2, pcy - 1, 7, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Signature turquoise earlobe
-      ctx.fillStyle = '#06b6d4';
-      ctx.beginPath();
-      ctx.ellipse(pcx - 3, pcy, 2.5, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#67e8f9';
-      ctx.fillRect(pcx - 4, pcy - 1, 1, 1.5);
-      // Anime eye
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(pcx + 3, pcy - 2, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(pcx + 3.3, pcy - 2, 1.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(pcx + 3, pcy - 3, 1, 1);
-      // Beak
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.moveTo(pcx + 7, pcy - 2);
-      ctx.lineTo(pcx + 12, pcy);
-      ctx.lineTo(pcx + 7, pcy + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-
-      // 8. Nameplate Plaque: "SILKIE SAM"
-      const textX = bx + 54;
-      ctx.font = '700 9px "Silkscreen", monospace';
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = '#e0f2fe';
       ctx.textAlign = 'left';
-      ctx.fillText('SILKIE SAM [FRIEND]', textX, by + 19);
+      ctx.fillText(plaqueLabel, textX + 4, plaqueY + 10);
 
-      // 9. Speech line with glowing typewriter text & blinking block cursor
       ctx.font = '700 10px "Silkscreen", monospace';
       ctx.fillStyle = '#fef08a';
-      ctx.shadowColor = '#000000';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
       ctx.shadowBlur = 3;
       wrappedSamLines.forEach((line, idx) => {
-        ctx.fillText(line, textX, by + 37 + idx * 12);
+        ctx.fillText(line, textX, by + 39 + idx * 13);
       });
       ctx.shadowBlur = 0;
 
@@ -8826,12 +9315,7 @@ export class GameRenderer {
     }
 
     if (enemy.health < enemy.maxHealth) {
-      const barW = enemy.width;
-      const barH = 4;
-      ctx.fillStyle = isInfected ? '#090204' : '#ef4444';
-      ctx.fillRect(-halfW, -halfH - 10, barW, barH);
-      ctx.fillStyle = isInfected ? '#ef4444' : '#22c55e';
-      ctx.fillRect(-halfW, -halfH - 10, (barW * enemy.health) / enemy.maxHealth, barH);
+      this.drawEnemyHearts(ctx, 0, -halfH - 14, enemy.health, enemy.maxHealth);
     }
 
     ctx.restore();
@@ -9236,77 +9720,61 @@ export class GameRenderer {
 
     ctx.restore();
 
-    // Retro 8-Bit Speech Bubble when Farmer Jed speaks!
+    // Upgraded Deluxe Speech Bubble & Profile Portrait when Old Farmer Jed speaks!
     if (isSpeaking) {
       const visibleText = farmer.speechText.slice(0, Math.max(1, Math.floor(farmer.speechCharIndex)));
+      const isTyping = farmer.speechCharIndex < farmer.speechText.length;
+      const cursor = isTyping && Math.floor(Date.now() / 220) % 2 === 0 ? '▮' : '';
       ctx.save();
-      ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.font = '700 9.5px "Silkscreen", monospace';
 
-      // Wrap into at most 2 crisp lines
-      const maxLineW = 240;
-      const words = visibleText.split(' ');
-      const lines: string[] = [];
-      let current = '';
-      for (const word of words) {
-        const test = current ? `${current} ${word}` : word;
-        if (ctx.measureText(test).width > maxLineW && current) {
-          lines.push(current);
-          current = word;
-        } else {
-          current = test;
-        }
-      }
-      if (current) lines.push(current);
-
-      const boxPadX = 12;
-      const boxPadY = 8;
+      const maxLineW = 228;
+      const lines = this.wrapDialogueText(ctx, `“${visibleText}${cursor}”`, maxLineW, 2);
       const lineH = 14;
-      const measuredW = Math.max(90, ...lines.map(l => ctx.measureText(l).width));
-      const boxW = Math.min(270, measuredW + boxPadX * 2);
-      const boxH = lines.length * lineH + boxPadY * 2 + 12;
+      const measuredW = Math.max(150, ...lines.map(l => ctx.measureText(l).width));
+      const boxW = Math.min(334, Math.max(246, measuredW + 84));
+      const boxH = Math.max(72, lines.length * lineH + 44);
 
       const anchorX = sx + farmer.width / 2;
       const boxX = Math.max(12, Math.min(this.canvas.width - boxW - 12, anchorX - boxW / 2));
-      const boxY = Math.max(70, sy - boxH - 32 + Math.sin(time * 5) * 1.5);
+      const boxY = Math.max(66, sy - boxH - 34 + Math.sin(time * 5) * 1.4);
 
-      // 8-bit shadow & parchment bubble
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(boxX + 3, boxY + 3, boxW, boxH);
-      ctx.fillStyle = '#fffbeb';
-      ctx.fillRect(boxX, boxY, boxW, boxH);
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(boxX, boxY, boxW, boxH);
+      this.drawDeluxeSpeechBubbleFrame(ctx, boxX, boxY, boxW, boxH, 'farmer', {
+        side: 'bottom',
+        pos: anchorX,
+      });
 
-      // Speech pointer triangle
-      const tailX = Math.max(boxX + 16, Math.min(boxX + boxW - 16, anchorX));
-      ctx.fillStyle = '#fffbeb';
+      const pSize = 50;
+      const px = boxX + 10;
+      const py = boxY + Math.round((boxH - pSize) / 2);
+      this.drawFarmerJedPortrait(ctx, px, py, pSize, isTyping || isSpeaking, time);
+
+      const textX = boxX + 70;
+      const plaqueLabel = 'OLD FARMER JED';
+      ctx.font = '700 8px "Silkscreen", monospace';
+      const plaqueW = Math.min(boxW - 82, ctx.measureText(plaqueLabel).width + 14);
+      const plaqueY = boxY + 9;
+
+      ctx.fillStyle = '#78350f';
       ctx.beginPath();
-      ctx.moveTo(tailX - 7, boxY + boxH - 1);
-      ctx.lineTo(tailX + 7, boxY + boxH - 1);
-      ctx.lineTo(tailX, boxY + boxH + 9);
-      ctx.closePath();
+      ctx.roundRect(textX - 2, plaqueY, plaqueW, 14, 4);
       ctx.fill();
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(tailX - 7, boxY + boxH);
-      ctx.lineTo(tailX, boxY + boxH + 9);
-      ctx.lineTo(tailX + 7, boxY + boxH);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.1;
       ctx.stroke();
 
-      // Speaker tag
-      ctx.fillStyle = '#b45309';
-      ctx.font = '700 8px "Press Start 2P", monospace';
       ctx.textAlign = 'left';
-      ctx.fillText('FARMER JED:', boxX + boxPadX, boxY + 13);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillText(plaqueLabel, textX + 5, plaqueY + 10);
 
-      // Dialogue lines
-      ctx.fillStyle = '#1e293b';
-      ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '700 9.5px "Silkscreen", monospace';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+      ctx.shadowBlur = 3;
       lines.forEach((line, idx) => {
-        ctx.fillText(line, boxX + boxPadX, boxY + 28 + idx * lineH);
+        ctx.fillText(line, textX, boxY + 39 + idx * lineH);
       });
+      ctx.shadowBlur = 0;
 
       ctx.restore();
     }
@@ -10174,7 +10642,7 @@ export class GameRenderer {
         ctx.stroke();
       }
 
-      // Right-Reading "HIT CROWN!" Callout when Biting or Slashing
+      // Right-Reading "HIT NOW!" Callout when Biting or Slashing (1 decisive hit defeats him!)
       if (isActiveCombat && isCrownVulnerable) {
         ctx.save();
         ctx.translate(headX, headY - 54);
@@ -10183,9 +10651,9 @@ export class GameRenderer {
         ctx.textAlign = 'center';
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 3;
-        ctx.strokeText('HIT CROWN!', 0, -4);
+        ctx.strokeText('HIT NOW! (1 HIT)', 0, -4);
         ctx.fillStyle = Math.floor(time * 14) % 2 === 0 ? '#ffffff' : '#fde047';
-        ctx.fillText('HIT CROWN!', 0, -4);
+        ctx.fillText('HIT NOW! (1 HIT)', 0, -4);
         ctx.restore();
       }
     }
@@ -10931,7 +11399,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  // --- Boss Speech Bubble Dialogue: Upgraded Deluxe Retro Arcade Fantasy Dialogue Box ---
+  // --- Boss Speech Bubble Dialogue: Upgraded Deluxe Speech Bubble Directly Next to Boss (Identical Left & Right) ---
 
   public renderBossDialogue(boss: CockatriceBoss, camera: Camera) {
     const isIntro = boss.state === 'intro_dialogue';
@@ -10940,6 +11408,7 @@ export class GameRenderer {
 
     const ctx = this.ctx;
     const w = this.canvas.width;
+    const h = this.canvas.height;
 
     let fullText = '';
     if (isIntro) {
@@ -10953,115 +11422,70 @@ export class GameRenderer {
     }
     const displayText = fullText.slice(0, boss.dialogueCharIndex);
 
-    // Position speech bubble cleanly on the LEFT side so it NEVER covers the Cockatrice's face!
+    // Position the speech bubble DIRECTLY NEXT TO the Cockatrice boss!
+    // Automatically mirrors identically on his right side or left side depending on where space is open beside him.
     const bossCenterX = boss.x + boss.width * 0.5 - camera.x;
     const bossCenterY = boss.y + boss.height * 0.5 - camera.y;
-    const bossFaceLeftEdge = bossCenterX - (boss.facing === 'left' ? 112 : 46);
-    const bubbleX = 16;
-    const maxClearW = bossFaceLeftEdge > 280 ? Math.floor(bossFaceLeftEdge - bubbleX - 24) : Math.min(350, w - 32);
-    const bubbleW = Math.max(255, Math.min(360, maxClearW));
-    const bubbleY = isIntro ? 116 : 84;
+    const bossLeftEdge = bossCenterX - (boss.facing === 'left' ? 102 : 74);
+    const bossRightEdge = bossCenterX + (boss.facing === 'right' ? 102 : 74);
+    const spaceRight = w - bossRightEdge - 26;
+    const spaceLeft = bossLeftEdge - 26;
+    const placeOnRight = spaceRight >= 265 || spaceRight >= spaceLeft;
+
+    const availableSideW = placeOnRight ? spaceRight : spaceLeft;
+    const bubbleW = Math.max(255, Math.min(350, Math.min(availableSideW, w - 28)));
 
     ctx.save();
 
-    ctx.font = isDefeatTalk ? '700 9.5px "Press Start 2P", monospace' : '700 9px "Silkscreen", monospace';
+    ctx.font = isDefeatTalk ? '700 9.5px "Press Start 2P", monospace' : '700 9.5px "Silkscreen", monospace';
     const isTyping = boss.dialogueCharIndex < fullText.length;
     const cursor = (isTyping && Math.floor(Date.now() / 250) % 2 === 0) ? "▮" : "";
-    const bossLines = this.wrapDialogueText(ctx, `"${displayText}${cursor}"`, bubbleW - 92, 3);
-    const bubbleH = Math.max(84, 42 + bossLines.length * 13 + 22);
+    const bossLines = this.wrapDialogueText(ctx, `“${displayText}${cursor}”`, bubbleW - 92, 3);
+    const bubbleH = Math.max(92, 46 + bossLines.length * 14 + 22);
 
-    // 1. Drop shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
-    ctx.fillRect(bubbleX + 4, bubbleY + 4, bubbleW, bubbleH);
+    const bubbleX = placeOnRight
+      ? Math.max(14, Math.min(w - bubbleW - 14, bossRightEdge + 14))
+      : Math.max(14, Math.min(w - bubbleW - 14, bossLeftEdge - bubbleW - 14));
+    const minTopY = isIntro ? 112 : 68;
+    const targetY = bossCenterY - bubbleH * 0.58 - (isIntro ? 20 : 28);
+    const bubbleY = Math.max(minTopY, Math.min(h - bubbleH - 16, targetY));
 
-    // 2. High-grade obsidian & molten crimson frame
-    const boxGrad = ctx.createLinearGradient(bubbleX, bubbleY, bubbleX, bubbleY + bubbleH);
-    boxGrad.addColorStop(0, '#090d16');
-    boxGrad.addColorStop(0.5, '#0f172a');
-    boxGrad.addColorStop(1, '#2a0808');
-    ctx.fillStyle = boxGrad;
-    ctx.fillRect(bubbleX, bubbleY, bubbleW, bubbleH);
-
-    // 3. Pixelated stepped border with golden filigree
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(bubbleX, bubbleY, bubbleW, bubbleH);
-
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(bubbleX + 2, bubbleY + 2, bubbleW - 4, bubbleH - 4);
-
-    ctx.strokeStyle = '#854d0e';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bubbleX + 4, bubbleY + 4, bubbleW - 8, bubbleH - 8);
-
-    // 4 Corner 8-Bit Gold Rivet Studs
-    const cornerStuds = [
-      [bubbleX + 3, bubbleY + 3],
-      [bubbleX + bubbleW - 9, bubbleY + 3],
-      [bubbleX + 3, bubbleY + bubbleH - 9],
-      [bubbleX + bubbleW - 9, bubbleY + bubbleH - 9]
-    ];
-    cornerStuds.forEach(([cx, cy]) => {
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(cx, cy, 6, 6);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(cx + 1, cy + 1, 2, 2);
-      ctx.fillStyle = '#3b1302';
-      ctx.fillRect(cx + 3, cy + 3, 2, 2);
+    // Unified deluxe frame with identical styling on left and right side, tail pointing directly at boss's head
+    this.drawDeluxeSpeechBubbleFrame(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 'boss', {
+      side: placeOnRight ? 'left' : 'right',
+      pos: Math.max(bubbleY + 24, Math.min(bubbleY + bubbleH - 24, bossCenterY - 34)),
     });
 
-    // 4. Rightward speech tail pointing cleanly from the left-side bubble toward the Cockatrice's face
-    const tailBaseY = Math.max(bubbleY + 22, Math.min(bubbleY + bubbleH - 22, bossCenterY - 40));
-    const tailTipX = bubbleX + bubbleW + 15;
-    const tailTipY = Math.max(bubbleY + 14, Math.min(bubbleY + bubbleH - 14, bossCenterY - 38));
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.moveTo(bubbleX + bubbleW - 2, tailBaseY - 9);
-    ctx.lineTo(tailTipX, tailTipY);
-    ctx.lineTo(bubbleX + bubbleW - 2, tailBaseY + 9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(bubbleX + bubbleW - 2, tailBaseY - 9);
-    ctx.lineTo(tailTipX, tailTipY);
-    ctx.lineTo(bubbleX + bubbleW - 2, tailBaseY + 9);
-    ctx.stroke();
-
-    // 5. Deluxe Framed Boss Avatar Portrait Box on the Left (faithful match to the redesigned Ancient Cockatrice!)
-    const portraitSize = 54;
-    const portraitX = bubbleX + 10;
+    // 5. Upgraded Deluxe Framed Boss Avatar Portrait Box on the Left (faithful match to the Ancient Cockatrice!)
+    const portraitSize = 58;
+    const portraitX = bubbleX + 11;
     const portraitY = bubbleY + Math.round((bubbleH - portraitSize) / 2);
 
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(portraitX - 2, portraitY - 2, portraitSize + 4, portraitSize + 4);
-    ctx.fillStyle = '#450a0a';
-    ctx.fillRect(portraitX, portraitY, portraitSize, portraitSize);
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(portraitX, portraitY, portraitSize, portraitSize);
+    ctx.fillStyle = '#020617';
+    ctx.beginPath();
+    ctx.roundRect(portraitX - 2, portraitY - 2, portraitSize + 4, portraitSize + 4, 8);
+    ctx.fill();
 
-    // Inner portrait background
     const portGrad = ctx.createRadialGradient(
-      portraitX + portraitSize / 2,
-      portraitY + portraitSize / 2,
-      3,
-      portraitX + portraitSize / 2,
-      portraitY + portraitSize / 2,
+      portraitX + portraitSize * 0.5,
+      portraitY + portraitSize * 0.45,
+      4,
+      portraitX + portraitSize * 0.5,
+      portraitY + portraitSize * 0.5,
       portraitSize * 0.72
     );
-    portGrad.addColorStop(0, '#7f1d1d');
-    portGrad.addColorStop(0.65, '#1e1b4b');
+    portGrad.addColorStop(0, isDefeatTalk ? '#991b1b' : '#b91c1c');
+    portGrad.addColorStop(0.55, '#3b0764');
     portGrad.addColorStop(1, '#020617');
     ctx.fillStyle = portGrad;
-    ctx.fillRect(portraitX + 2, portraitY + 2, portraitSize - 4, portraitSize - 4);
+    ctx.beginPath();
+    ctx.roundRect(portraitX, portraitY, portraitSize, portraitSize, 7);
+    ctx.fill();
 
     // Clipped redesigned Ancient Cockatrice head portrait (matching renderCockatrice details!)
     ctx.save();
     ctx.beginPath();
-    ctx.rect(portraitX + 2, portraitY + 2, portraitSize - 4, portraitSize - 4);
+    ctx.roundRect(portraitX + 1.5, portraitY + 1.5, portraitSize - 3, portraitSize - 3, 6);
     ctx.clip();
 
     // Translate so Cockatrice head local origin (0, 0) sits right in the portrait center, facing right toward the text
@@ -11304,46 +11728,64 @@ export class GameRenderer {
 
     ctx.restore();
 
-    // 6. Nameplate Plaque: "The Cockatrice" when still alive, "Defeated Cockatrice" when fallen
-    const textStartX = bubbleX + 74;
-    const nameplateTitle = isDefeatTalk ? "Defeated Cockatrice" : "The Cockatrice";
+    // Crisp gilded boss portrait frame overlay + inner rim glint
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(portraitX, portraitY, portraitSize, portraitSize, 7);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(portraitX + 2, portraitY + 2, portraitSize - 4, portraitSize - 4, 5);
+    ctx.stroke();
+
+    // 6. Nameplate Plaque Ribbon: "THE COCKATRICE" or "DEFEATED COCKATRICE"
+    const textStartX = bubbleX + 78;
+    const nameplateTitle = isDefeatTalk ? "DEFEATED COCKATRICE" : "THE COCKATRICE • BOSS";
 
     ctx.font = '700 8px "Silkscreen", monospace';
     const titleWidth = ctx.measureText(nameplateTitle).width;
-    const plaqueW = Math.min(bubbleW - 88, Math.max(124, titleWidth + 14));
+    const plaqueW = Math.min(bubbleW - 90, Math.max(132, titleWidth + 14));
     const plaqueH = 15;
-    const plaqueY = bubbleY + 9;
+    const plaqueY = bubbleY + 10;
 
-    ctx.fillStyle = '#450a0a';
-    ctx.fillRect(textStartX - 2, plaqueY, plaqueW, plaqueH);
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(textStartX - 2, plaqueY, plaqueW, plaqueH);
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath();
+    ctx.roundRect(textStartX - 2, plaqueY, plaqueW, plaqueH, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
 
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#facc15';
+    ctx.fillStyle = '#fef08a';
     ctx.fillText(nameplateTitle, textStartX + 5, plaqueY + 11);
 
     // 7. Spoken Dialogue Text with High Contrast & Rich Pixel Font (wrapped cleanly inside bubble)
-    ctx.fillStyle = isDefeatTalk ? '#ef4444' : '#fef08a';
-    ctx.font = isDefeatTalk ? '700 9.5px "Press Start 2P", monospace' : '700 9px "Silkscreen", monospace';
+    ctx.fillStyle = isDefeatTalk ? '#fca5a5' : '#fef08a';
+    ctx.font = isDefeatTalk ? '700 9.5px "Press Start 2P", monospace' : '700 9.5px "Silkscreen", monospace';
     ctx.shadowColor = isDefeatTalk ? '#7f1d1d' : '#000000';
     ctx.shadowBlur = isDefeatTalk ? 6 : 3;
     bossLines.forEach((line, idx) => {
-      ctx.fillText(line, textStartX + 2, bubbleY + 37 + idx * 13);
+      ctx.fillText(line, textStartX + 1, bubbleY + 41 + idx * 14);
     });
     ctx.shadowBlur = 0;
 
-    // 8. Action Advance Prompt Badge (Pixelated Gold Button at Bottom Right)
+    // 8. Action Advance Prompt Badge (Rounded Gold Button at Bottom Right)
     const promptW = 128;
     const promptH = 16;
-    const promptX = bubbleX + bubbleW - promptW - 9;
-    const promptY = bubbleY + bubbleH - promptH - 7;
+    const promptX = bubbleX + bubbleW - promptW - 10;
+    const promptY = bubbleY + bubbleH - promptH - 8;
 
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(promptX, promptY, promptW, promptH);
+    ctx.fillStyle = '#020617';
+    ctx.beginPath();
+    ctx.roundRect(promptX - 1, promptY - 1, promptW + 2, promptH + 2, 4);
+    ctx.fill();
     ctx.fillStyle = '#facc15';
-    ctx.fillRect(promptX + 1, promptY + 1, promptW - 2, promptH - 2);
+    ctx.beginPath();
+    ctx.roundRect(promptX, promptY, promptW, promptH, 3);
+    ctx.fill();
 
     ctx.fillStyle = '#0f172a';
     ctx.font = '700 7px "Silkscreen", monospace';
@@ -16904,6 +17346,9 @@ export class GameRenderer {
         isPerchedSitting
       );
       ctx.restore();
+      if (f.health < f.maxHealth) {
+        this.drawEnemyHearts(ctx, sx + f.width / 2, sy - 14, f.health, f.maxHealth);
+      }
     });
   }
 
@@ -18388,6 +18833,9 @@ export class GameRenderer {
       }
 
       ctx.restore();
+      if (s.health < s.maxHealth) {
+        this.drawEnemyHearts(ctx, sx, sy - 34, s.health, s.maxHealth);
+      }
     });
   }
 

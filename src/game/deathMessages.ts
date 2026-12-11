@@ -195,7 +195,7 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
   },
   wolf: {
     badge: 'PACK WOLF ATTACK',
-    tip: 'Bounce on a wolf from above or peck/slash fast before it lunges!',
+    tip: 'Wolves take 4 Hearts to beat — bounce from above or peck/slash cleanly between lunges!',
     accentColor: '#f87171',
     borderColor: '#dc2626',
     iconType: 'claw',
@@ -214,7 +214,7 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
   },
   fox: {
     badge: 'SLY FOX AMBUSH',
-    tip: 'Jump-stomp foxes or raise your shield right as they dart in!',
+    tip: 'Foxes take 4 Hearts to beat (same as Wolves) — jump-stomp or raise your shield as they dart in!',
     accentColor: '#fb923c',
     borderColor: '#ea580c',
     iconType: 'claw',
@@ -233,7 +233,7 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
   },
   bear: {
     badge: 'GRIZZLY BEAR SLAM',
-    tip: 'Bears hit hard — stomp their head from above or keep moving after every slash!',
+    tip: 'Bears take 6 Hearts to beat and hit hard — stomp from above or step back after every strike!',
     accentColor: '#f59e0b',
     borderColor: '#b45309',
     iconType: 'claw',
@@ -252,7 +252,7 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
   },
   snake: {
     badge: 'VENOMOUS SNAKE FANGS',
-    tip: 'Leap right over striking snakes or block their fangs with your shield!',
+    tip: 'Snakes take 3 Hearts to beat — leap over striking fangs or block venom with your shield!',
     accentColor: '#4ade80',
     borderColor: '#16a34a',
     iconType: 'poison',
@@ -290,7 +290,7 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
   },
   falcon: {
     badge: 'DESERT FALCON SWOOP',
-    tip: 'Hold S or Down Arrow to CROUCH right underneath swooping desert falcons!',
+    tip: 'Falcons take 5 Hearts to beat — hold S or Down Arrow to CROUCH under swooping talons!',
     accentColor: '#fbbf24',
     borderColor: '#d97706',
     iconType: 'claw',
@@ -309,7 +309,7 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
   },
   shark: {
     badge: 'GREAT SEA SHARK',
-    tip: 'Watch for boiling bubbles and steer clear or slash lunging sharks!',
+    tip: 'Sharks take 7 Hearts to beat — watch for boiling bubbles and steer clear or counter-slash!',
     accentColor: '#38bdf8',
     borderColor: '#0369a1',
     iconType: 'shark',
@@ -366,7 +366,7 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
   },
   cockatrice_boss: {
     badge: 'THE COCKATRICE KING',
-    tip: 'Wait for the Cockatrice to BITE or SLASH, then shatter his Gold Crown 3 times!',
+    tip: 'Wait for the Cockatrice to BITE his jaws or SLASH his claws — ONE clean hit defeats him!',
     accentColor: '#facc15',
     borderColor: '#e11d48',
     iconType: 'crown',

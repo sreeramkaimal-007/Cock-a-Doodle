@@ -100,6 +100,20 @@ export default function App() {
   const [isMenuIntroPlaying, setIsMenuIntroPlaying] = useState<boolean>(false);
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const [lastDeathMessage, setLastDeathMessage] = useState<DeathMessage>(() => pickDeathMessage('generic'));
+  // Smooth black fade & un-fade transition (Post-Boss -> Sam's Shop, and Level 40 completion -> Farmer Jed's Shed)
+  const [blackFadePhase, setBlackFadePhase] = useState<'idle' | 'fading_out' | 'holding' | 'fading_in'>('idle');
+  const [pendingPostBossNextLevel, setPendingPostBossNextLevel] = useState<number | null>(null);
+  const blackFadeTimersRef = useRef<number[]>([]);
+  const blackFadeActiveRef = useRef<boolean>(false);
+  const transitionToPostBossShopRef = useRef<(nextLvl: number) => void>(() => {});
+  const transitionToFarmerJedShedRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    return () => {
+      blackFadeTimersRef.current.forEach(t => window.clearTimeout(t));
+      blackFadeTimersRef.current = [];
+    };
+  }, []);
 
   // Trigger the cinematic opening intro + epic fanfare once upon entering Main Menu after login
   useEffect(() => {
@@ -717,6 +731,11 @@ export default function App() {
           // If the Cockatrice boss (Level 30) was already defeated in this run, skip straight past Level 30 to Level 31!
           if (isSeamlessAdultReplay && completedLevelId < 40) {
             const nextLvl = (completedLevelId === 29 && latestSave.hasCompletedGame) ? 31 : completedLevelId + 1;
+            if (completedLevelId === 30) {
+              // After defeating the Cockatrice boss, fade to black and automatically visit Sam's Shop before entering Level 31!
+              transitionToPostBossShopRef.current(nextLvl);
+              return;
+            }
             queueMicrotask(() => {
               initLevelEngineRef.current(nextLvl);
               setScreen('PLAYING');
@@ -789,7 +808,8 @@ export default function App() {
           }));
           setCoinsEarned(earnedCoins);
           if (levelId >= 40) {
-            setScreen('VICTORY');
+            // Done with all 40 levels -> fade to black and return to Farmer Jed's Shed (Level 1), then un-fade!
+            transitionToFarmerJedShedRef.current();
           } else {
             setScreen('LEVEL_CLEAR');
           }
@@ -968,6 +988,88 @@ export default function App() {
     audio.playChest();
   }, [updateSaveData]);
 
+  // Reusable smooth black fade-to-black -> switch scene -> un-fade transition
+  const runBlackFadeTransition = useCallback((onAtBlack: () => void, onFadeInStart?: () => void) => {
+    if (blackFadeActiveRef.current) return;
+    blackFadeActiveRef.current = true;
+    blackFadeTimersRef.current.forEach(t => window.clearTimeout(t));
+    blackFadeTimersRef.current = [];
+
+    setBlackFadePhase('fading_out');
+
+    const t1 = window.setTimeout(() => {
+      setBlackFadePhase('holding');
+      onAtBlack();
+    }, 620);
+
+    const t2 = window.setTimeout(() => {
+      setBlackFadePhase('fading_in');
+      onFadeInStart?.();
+    }, 880);
+
+    const t3 = window.setTimeout(() => {
+      setBlackFadePhase('idle');
+      blackFadeActiveRef.current = false;
+    }, 1680);
+
+    blackFadeTimersRef.current = [t1, t2, t3];
+  }, []);
+
+  // Smoothly fade to solid black, open Sam's Shop, then smoothly un-fade once already inside the shop
+  const transitionToPostBossShop = useCallback((nextLvl: number) => {
+    runBlackFadeTransition(() => {
+      setPendingPostBossNextLevel(nextLvl);
+      setScreen('SHOP');
+    });
+  }, [runBlackFadeTransition]);
+
+  transitionToPostBossShopRef.current = transitionToPostBossShop;
+
+  // Smoothly fade to solid black, return to Farmer Jed's Shed (Level 1), then smoothly un-fade once back!
+  const transitionToFarmerJedShed = useCallback(() => {
+    runBlackFadeTransition(
+      () => {
+        setPendingPostBossNextLevel(null);
+        initLevelEngineRef.current(1);
+        if (engineRef.current) {
+          engineRef.current.isPaused = true;
+        }
+        setScreen('PLAYING');
+      },
+      () => {
+        if (engineRef.current) {
+          engineRef.current.isPaused = false;
+          engineRef.current.addFloatingText(
+            "★ ALL 40 LEVELS COMPLETE! BACK AT FARMER JED'S SHED! ★",
+            engineRef.current.player.x + engineRef.current.player.width / 2 + 60,
+            engineRef.current.player.y - 34,
+            '#fde047'
+          );
+        }
+      }
+    );
+  }, [runBlackFadeTransition]);
+
+  transitionToFarmerJedShedRef.current = transitionToFarmerJedShed;
+
+  // Continue from Sam's Shop into the next level after the post-boss shop visit
+  const handleContinueFromPostBossShop = useCallback(() => {
+    const targetLvl = pendingPostBossNextLevel;
+    setPendingPostBossNextLevel(null);
+    if (!targetLvl) {
+      setScreen('MENU');
+      return;
+    }
+    const latestSave = loadSaveData();
+    if (latestSave.hasFinishedEntireGame) {
+      initLevelEngine(targetLvl);
+      setScreen('PLAYING');
+    } else {
+      setActiveLevelId(targetLvl);
+      setScreen('WORLD_LOADING');
+    }
+  }, [pendingPostBossNextLevel, initLevelEngine]);
+
   // Next level handler
   const handleNextLevel = useCallback(() => {
     const latestSave = loadSaveData();
@@ -993,8 +1095,16 @@ export default function App() {
     const rawNextLvl = activeLevelId + 1;
     // If the Cockatrice boss (Level 30) was already defeated in this run, skip Level 30 unless the player presses New Run!
     const nextLvl = (rawNextLvl === 30 && latestSave.hasCompletedGame) ? 31 : rawNextLvl;
+
+    // After defeating the Boss (Level 30) and heading to the next level (Level 31),
+    // automatically fade to black -> enter Sam's Shop -> un-fade before entering Level 31!
+    if (activeLevelId === 30 && nextLvl === 31) {
+      transitionToPostBossShop(nextLvl);
+      return;
+    }
+
     if (nextLvl > 40) {
-      setScreen('VICTORY');
+      transitionToFarmerJedShed();
     } else if (isSeamlessAdultReplay) {
       // Skip Evolution and Next World Loading screens when repeating as an adult!
       initLevelEngine(nextLvl);
@@ -1020,7 +1130,7 @@ export default function App() {
         setScreen('PLAYING');
       }
     }
-  }, [screen, activeLevelId, initLevelEngine]);
+  }, [screen, activeLevelId, initLevelEngine, transitionToPostBossShop, transitionToFarmerJedShed]);
 
   const handleFinishWorldLoading = useCallback(() => {
     initLevelEngine(activeLevelId);
@@ -2005,12 +2115,18 @@ export default function App() {
         onRespawn={handleRespawn}
         onNextLevel={handleNextLevel}
         onSelectLevel={handleSelectLevel}
-        onReturnToMenu={() => setScreen('MENU')}
+        onReturnToMenu={() => {
+          setPendingPostBossNextLevel(null);
+          setScreen('MENU');
+        }}
+        pendingNextLevelAfterShop={pendingPostBossNextLevel}
+        onContinueNextLevelFromShop={handleContinueFromPostBossShop}
         onOpenScreen={(s) => {
           if (s === 'SHOP' && !saveData.hasCompletedGame && saveData.shopClosedUntil && Date.now() < saveData.shopClosedUntil) {
             audio.playHurt();
             return;
           }
+          setPendingPostBossNextLevel(null);
           setScreen(s);
         }}
         onToggleSound={handleToggleSound}
@@ -2078,7 +2194,10 @@ export default function App() {
           {screen !== 'MENU' && (
             <button
               type="button"
-              onClick={() => setScreen('MENU')}
+              onClick={() => {
+                setPendingPostBossNextLevel(null);
+                setScreen('MENU');
+              }}
               className="px-2.5 py-1.5 bg-slate-900/95 hover:bg-slate-800 border-2 border-amber-400 text-yellow-300 font-pixel text-[8px] sm:text-[9px] shadow-[2px_2px_0_#000] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer flex items-center gap-1.5"
               title="Back to Main Menu"
             >
@@ -2134,6 +2253,20 @@ export default function App() {
           onContinueWithoutVerification={currentUser ? () => setAllowUnverifiedLocalPlay(true) : undefined}
         />
       ) : null}
+
+      {/* Cinematic Black Fade & Un-Fade Curtain (Post-Boss Sam's Shop & Post-40 Return to Farmer Jed's Shed) */}
+      <div
+        aria-hidden="true"
+        className={`fixed inset-0 z-[120] bg-black transition-opacity ${
+          blackFadePhase === 'fading_out'
+            ? 'opacity-100 duration-[600ms] ease-in-out pointer-events-auto'
+            : blackFadePhase === 'holding'
+              ? 'opacity-100 duration-150 pointer-events-auto'
+              : blackFadePhase === 'fading_in'
+                ? 'opacity-0 duration-[750ms] ease-out pointer-events-none'
+                : 'opacity-0 duration-0 pointer-events-none'
+        }`}
+      />
     </main>
   );
 }
