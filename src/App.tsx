@@ -309,7 +309,7 @@ export default function App() {
     const height = Math.max(1, Math.round(rect.height));
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
     if (ctx) {
       ctx.imageSmoothingEnabled = false;
     }
@@ -1845,7 +1845,6 @@ export default function App() {
         const engine = engineRef.current;
         engine.update(dt);
 
-        renderer.clear();
         const cockatrice = engine.level.cockatrice;
         const isBossNormalized = Boolean(
           cockatrice && cockatrice.state === 'defeated' &&

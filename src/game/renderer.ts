@@ -23,10 +23,8 @@ export class GameRenderer {
   private outlineSmallTintCtx: CanvasRenderingContext2D | null = null;
   private coinStampCanvas: HTMLCanvasElement | null = null;
   private spriteStampCache: Map<string, { canvas: HTMLCanvasElement; anchorX: number; anchorY: number }> = new Map();
-  private livePlantStampCache: Map<
-    string,
-    { lastAnimKey: number; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; anchorX: number; anchorY: number }
-  > = new Map();
+  private platformPatterns: Map<string, CanvasPattern | null> = new Map();
+  private stampsBuiltThisFrame: number = 0;
   private isInsideOutline: boolean = false;
   private lastRenderTime: number = 0;
 
@@ -39,8 +37,91 @@ export class GameRenderer {
   }
 
   public clear() {
+    this.stampsBuiltThisFrame = 0;
     this.ctx.imageSmoothingEnabled = false;
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+
+  private getPlatformPattern(
+    key: 'grass_pebbles' | 'grass_teeth' | 'snow_drifts' | 'snow_icicles'
+  ): CanvasPattern | null {
+    if (this.platformPatterns.has(key)) {
+      return this.platformPatterns.get(key) ?? null;
+    }
+    if (typeof document === 'undefined' || typeof this.ctx.createPattern !== 'function') {
+      this.platformPatterns.set(key, null);
+      return null;
+    }
+    const tile = document.createElement('canvas');
+    let pctx: CanvasRenderingContext2D | null = null;
+    if (key === 'grass_pebbles') {
+      tile.width = 52;
+      tile.height = 40;
+      pctx = tile.getContext('2d');
+      if (pctx) {
+        // Row 0: offset 8 and 34
+        pctx.fillStyle = '#543009';
+        pctx.fillRect(8, 0, 5, 4);
+        pctx.fillRect(34, 0, 5, 4);
+        pctx.fillRect(21, 20, 5, 4);
+        pctx.fillRect(47, 20, 5, 4);
+        pctx.fillStyle = '#b45309';
+        pctx.fillRect(9, 0, 2, 2);
+        pctx.fillRect(35, 0, 2, 2);
+        pctx.fillRect(22, 20, 2, 2);
+        pctx.fillRect(48, 20, 2, 2);
+      }
+    } else if (key === 'grass_teeth') {
+      tile.width = 8;
+      tile.height = 7;
+      pctx = tile.getContext('2d');
+      if (pctx) {
+        pctx.fillStyle = '#15803d';
+        pctx.fillRect(4, 0, 4, 5);
+        pctx.fillRect(5, 4, 2, 3);
+      }
+    } else if (key === 'snow_drifts') {
+      tile.width = 14;
+      tile.height = 8;
+      pctx = tile.getContext('2d');
+      if (pctx) {
+        pctx.fillStyle = '#ffffff';
+        pctx.beginPath();
+        pctx.arc(6, 4, 3.5, 0, Math.PI * 2);
+        pctx.fill();
+      }
+    } else if (key === 'snow_icicles') {
+      tile.width = 98;
+      tile.height = 22;
+      pctx = tile.getContext('2d');
+      if (pctx) {
+        for (let i = 0; i < 7; i++) {
+          const ix = i * 14 + 4;
+          const iLen = 8 + ((i * 7) % 11);
+          pctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+          pctx.beginPath();
+          pctx.moveTo(ix, 0);
+          pctx.lineTo(ix + 3, iLen);
+          pctx.lineTo(ix + 6, 0);
+          pctx.closePath();
+          pctx.fill();
+          pctx.strokeStyle = '#09090b';
+          pctx.lineWidth = 1.6;
+          pctx.stroke();
+
+          pctx.fillStyle = '#ffffff';
+          pctx.beginPath();
+          pctx.moveTo(ix + 1.5, 0);
+          pctx.lineTo(ix + 3, iLen - 1);
+          pctx.lineTo(ix + 4, 0);
+          pctx.closePath();
+          pctx.fill();
+        }
+      }
+    }
+    const pattern = pctx ? this.ctx.createPattern(tile, 'repeat') : null;
+    this.platformPatterns.set(key, pattern);
+    return pattern;
   }
 
   private ensureOutlineCanvases(w: number, h: number): {
@@ -149,7 +230,7 @@ export class GameRenderer {
       this.drawCartoonOutlined(stampCtx, bw, bh, anchorX, anchorY, drawFn, thickness);
       stampCtx.restore();
 
-      if (this.spriteStampCache.size >= 360) {
+      if (this.spriteStampCache.size >= 640) {
         const oldestKey = this.spriteStampCache.keys().next().value;
         if (oldestKey !== undefined) {
           this.spriteStampCache.delete(oldestKey);
@@ -169,15 +250,15 @@ export class GameRenderer {
   }
 
   /**
-   * Renders animated background wildlife stamps at a quantized frame cadence:
-   * - Bestiary Log (lastRenderTime === 0): renders live directly every frame.
-   * - Gameplay (lastRenderTime > 0): updates each cached sprite only when its quantized
-   *   frameAnimTime advances, and blits all instances in 1 fast drawImage call!
+   * Renders a cyclic animated sprite using a permanent frame-bank in spriteStampCache.
+   * Caps new stamp builds to 2 per frame (falling back to an already-cached neighbor frame
+   * while warming up) so neither startup nor steady-state gameplay ever drops frames!
    */
-  private drawLiveOutlinedStamp(
+  private drawCyclicOutlinedStamp(
     targetCtx: CanvasRenderingContext2D,
-    cacheKey: string,
-    frameAnimTime: number,
+    baseKey: string,
+    frameIdx: number,
+    frameCount: number,
     boxW: number,
     boxH: number,
     anchorX: number,
@@ -189,57 +270,24 @@ export class GameRenderer {
       drawFn(targetCtx);
       return;
     }
-    if (this.lastRenderTime === 0) {
-      this.drawCartoonOutlined(targetCtx, boxW, boxH, anchorX, anchorY, drawFn, thickness);
+    const cacheKey = `${baseKey}_f${frameIdx}`;
+    const existing = this.spriteStampCache.get(cacheKey);
+    if (existing) {
+      targetCtx.drawImage(existing.canvas, Math.round(-existing.anchorX), Math.round(-existing.anchorY));
       return;
     }
-    const pad = Math.ceil(thickness) + 2;
-    const bw = Math.max(16, Math.ceil(boxW));
-    const bh = Math.max(16, Math.ceil(boxH));
-    const cw = bw + pad * 2;
-    const ch = bh + pad * 2;
-    let entry = this.livePlantStampCache.get(cacheKey);
-    if (!entry) {
-      const stampCanvas = document.createElement('canvas');
-      stampCanvas.width = cw;
-      stampCanvas.height = ch;
-      const stampCtx = stampCanvas.getContext('2d');
-      if (!stampCtx) {
-        this.drawCartoonOutlined(targetCtx, bw, bh, anchorX, anchorY, drawFn, thickness);
-        return;
+    if (this.stampsBuiltThisFrame >= 2) {
+      // Reuse nearest already-cached frame this frame to avoid any frame-time spike
+      for (let off = 1; off < frameCount; off++) {
+        const alt = this.spriteStampCache.get(`${baseKey}_f${(frameIdx - off + frameCount) % frameCount}`);
+        if (alt) {
+          targetCtx.drawImage(alt.canvas, Math.round(-alt.anchorX), Math.round(-alt.anchorY));
+          return;
+        }
       }
-      stampCtx.imageSmoothingEnabled = false;
-      if (this.livePlantStampCache.size >= 128) {
-        const oldestKey = this.livePlantStampCache.keys().next().value;
-        if (oldestKey !== undefined) this.livePlantStampCache.delete(oldestKey);
-      }
-      entry = {
-        lastAnimKey: NaN,
-        canvas: stampCanvas,
-        ctx: stampCtx,
-        anchorX: anchorX + pad,
-        anchorY: anchorY + pad,
-      };
-      this.livePlantStampCache.set(cacheKey, entry);
-    } else if (entry.canvas.width !== cw || entry.canvas.height !== ch) {
-      entry.canvas.width = cw;
-      entry.canvas.height = ch;
-      entry.ctx.imageSmoothingEnabled = false;
-      entry.anchorX = anchorX + pad;
-      entry.anchorY = anchorY + pad;
-      entry.lastAnimKey = NaN;
     }
-
-    if (entry.lastAnimKey !== frameAnimTime) {
-      entry.ctx.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
-      entry.ctx.save();
-      entry.ctx.translate(entry.anchorX, entry.anchorY);
-      this.drawCartoonOutlined(entry.ctx, bw, bh, anchorX, anchorY, drawFn, thickness);
-      entry.ctx.restore();
-      entry.lastAnimKey = frameAnimTime;
-    }
-
-    targetCtx.drawImage(entry.canvas, Math.round(-entry.anchorX), Math.round(-entry.anchorY));
+    this.stampsBuiltThisFrame++;
+    this.drawCachedOutlinedStamp(targetCtx, cacheKey, boxW, boxH, anchorX, anchorY, drawFn, thickness);
   }
 
   /**
@@ -312,6 +360,8 @@ export class GameRenderer {
     isBossDefeated: boolean = false,
     isCheering: boolean = isBossDefeated
   ) {
+    this.stampsBuiltThisFrame = 0;
+    this.ctx.imageSmoothingEnabled = false;
     this.lastRenderTime = time;
     if (theme === 'fields' || levelId === 30) {
       this.renderLevel30SanctuaryBackground(camera, time, isBossDefeated);
@@ -628,13 +678,15 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(tx, ty);
     if (this.lastRenderTime > 0) {
-      const qTime = Math.floor(time * 8) / 8;
+      const frameIdx = Math.floor((((this.lastRenderTime % 2.4) + 2.4) % 2.4) / 0.4);
+      const qTime = frameIdx * 0.4;
       const vKey = variantIndex !== undefined ? Math.abs(variantIndex) % 4 : Math.abs(treeIndex) % 4;
-      const cacheKey = `monkey_${options?.isBaby ? 1 : 0}_${options?.activity || 'squeak'}_${options?.facingDir || 1}_${isScared ? 1 : 0}_${isCheering ? 1 : 0}_${vKey}_${Math.round(s * 6)}_${options?.skipBranchOffset ? 1 : 0}`;
-      this.drawLiveOutlinedStamp(
+      const baseKey = `monkey_${options?.isBaby ? 1 : 0}_${options?.activity || 'squeak'}_${options?.facingDir || 1}_${isScared ? 1 : 0}_${isCheering ? 1 : 0}_${vKey}_${Math.round(s * 6)}_${options?.skipBranchOffset ? 1 : 0}`;
+      this.drawCyclicOutlinedStamp(
         ctx,
-        cacheKey,
-        qTime,
+        baseKey,
+        frameIdx,
+        6,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -2885,26 +2937,25 @@ export class GameRenderer {
       }
     }
 
-    // Swaying Grass Blades & Wildflowers
+    // Swaying Grass Blades & Wildflowers (batched into 1 single stroke path + crisp pixel flowers!)
+    ctx.strokeStyle = '#16a34a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
     for (let x = 0; x < w + 60; x += 22) {
       const worldX = x + camera.x * 0.45;
       const hillY = h - 85 + Math.sin(worldX * 0.0055 + 2.4) * 24;
       const sway = Math.sin(time * 4 + x) * 2.5;
-
-      ctx.strokeStyle = '#16a34a';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
       ctx.moveTo(x, hillY);
       ctx.lineTo(x + sway, hillY - 8);
-      ctx.stroke();
+    }
+    ctx.stroke();
 
-      if (x % 44 === 0) {
-        const flowerColor = (x % 88 === 0) ? '#f43f5e' : (x % 66 === 0 ? '#facc15' : '#38bdf8');
-        ctx.fillStyle = flowerColor;
-        ctx.beginPath();
-        ctx.arc(x + sway, hillY - 9, 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    for (let x = 0; x < w + 60; x += 44) {
+      const worldX = x + camera.x * 0.45;
+      const hillY = h - 85 + Math.sin(worldX * 0.0055 + 2.4) * 24;
+      const sway = Math.sin(time * 4 + x) * 2.5;
+      ctx.fillStyle = (x % 88 === 0) ? '#f43f5e' : (x % 66 === 0 ? '#facc15' : '#38bdf8');
+      ctx.fillRect(Math.round(x + sway - 2), Math.round(hillY - 11), 5, 5);
     }
 
     // Floating Petals
@@ -3221,13 +3272,15 @@ export class GameRenderer {
     const thickness = Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(sc)));
     if (this.lastRenderTime > 0) {
       const phaseBucket = Math.abs(Math.round((options?.animOffset || 0) * 2)) % 2;
-      const qTime = Math.floor((time + phaseBucket * 0.65) * 8) / 8;
+      const frameIdx = Math.floor(((((this.lastRenderTime + phaseBucket * 0.8) % 2.4) + 2.4) % 2.4) / 0.4);
+      const qTime = frameIdx * 0.4;
       const vKey = Math.abs(options?.variantIndex ?? 0) % 4;
-      const cacheKey = `sheep_${options?.facing || 'left'}_${options?.isLamb ? 1 : 0}_${options?.isCheering ? 1 : 0}_${options?.activity || 'graze'}_${vKey}_${phaseBucket}_${Math.round(sc * 6)}`;
-      this.drawLiveOutlinedStamp(
+      const baseKey = `sheep_${options?.facing || 'left'}_${options?.isLamb ? 1 : 0}_${options?.isCheering ? 1 : 0}_${options?.activity || 'graze'}_${vKey}_${Math.round(sc * 6)}`;
+      this.drawCyclicOutlinedStamp(
         ctx,
-        cacheKey,
-        qTime,
+        baseKey,
+        frameIdx,
+        6,
         padW,
         padH,
         Math.ceil(padW / 2),
@@ -3236,7 +3289,7 @@ export class GameRenderer {
           const prevCtx = this.ctx;
           this.ctx = octx;
           try {
-            this._renderGrazingSheep(0, 0, qTime, options ? { ...options, animOffset: phaseBucket * 1.1 } : undefined);
+            this._renderGrazingSheep(0, 0, qTime, options ? { ...options, animOffset: 0 } : undefined);
           } finally {
             this.ctx = prevCtx;
           }
@@ -4215,13 +4268,13 @@ export class GameRenderer {
       ctx.fillText(nameplate, textX + 5, plaqueY + 11);
 
       ctx.font = '700 9.5px "Silkscreen", monospace';
-      ctx.fillStyle = '#fef08a';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-      ctx.shadowBlur = 3;
       wrappedLines.forEach((line, idx) => {
-        ctx.fillText(line, textX, by + 40 + idx * lineHeight);
+        const ly = by + 40 + idx * lineHeight;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+        ctx.fillText(line, textX + 1, ly + 1);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(line, textX, ly);
       });
-      ctx.shadowBlur = 0;
 
       ctx.font = '700 7.5px "Silkscreen", monospace';
       ctx.fillStyle = isShopClosed ? '#fda4af' : '#4ade80';
@@ -5090,12 +5143,23 @@ export class GameRenderer {
       ctx.fillStyle = '#86efac';
       ctx.fillRect(sx, sy, plat.width, 1.5);
 
-      // Hanging roots & grass tufts over the dirt
-      ctx.fillStyle = '#15803d';
-      const foxGrassEnd = Math.min(sx + plat.width - 4, visRight);
-      for (let gx = alignedStart(sx + 4, 8); gx < foxGrassEnd; gx += 8) {
-        ctx.fillRect(gx, sy + 7, 4, 5);
-        ctx.fillRect(gx + 1, sy + 11, 2, 3);
+      // Hanging roots & grass tufts over the dirt (cached repeating pattern -> 1 fillRect!)
+      const foxTeethPat = this.getPlatformPattern('grass_teeth');
+      const foxGrassStart = Math.max(sx, visLeft);
+      const foxGrassW = Math.min(sx + plat.width, visRight) - foxGrassStart;
+      if (foxTeethPat && foxGrassW > 0) {
+        ctx.save();
+        ctx.translate(sx, sy + 7);
+        ctx.fillStyle = foxTeethPat;
+        ctx.fillRect(foxGrassStart - sx, 0, foxGrassW, 7);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#15803d';
+        const foxGrassEnd = Math.min(sx + plat.width - 4, visRight);
+        for (let gx = alignedStart(sx + 4, 8); gx < foxGrassEnd; gx += 8) {
+          ctx.fillRect(gx, sy + 7, 4, 5);
+          ctx.fillRect(gx + 1, sy + 11, 2, 3);
+        }
       }
 
       // Grass Wildflower Clusters (exact 1:1 match with Plants Bestiary!)
@@ -5133,43 +5197,47 @@ export class GameRenderer {
       ctx.fillStyle = '#ffffff'; // sunlit snow edge
       ctx.fillRect(sx, sy, plat.width, 2.5);
 
-      // Fluffy rounded snowdrifts along surface
-      ctx.fillStyle = '#ffffff';
-      const driftEnd = Math.min(sx + plat.width - 4, visRight);
-      for (let sxPos = alignedStart(sx + 2, 14); sxPos < driftEnd; sxPos += 14) {
-        ctx.beginPath();
-        ctx.arc(sxPos + 4, sy + 2, 3.5, 0, Math.PI * 2);
-        ctx.fill();
+      // Fluffy rounded snowdrifts along surface (cached repeating pattern -> 1 fillRect!)
+      const snowVisStart = Math.max(sx, visLeft);
+      const snowVisW = Math.min(sx + plat.width, visRight) - snowVisStart;
+      const driftPat = this.getPlatformPattern('snow_drifts');
+      if (driftPat && snowVisW > 0) {
+        ctx.save();
+        ctx.translate(sx, sy - 2);
+        ctx.fillStyle = driftPat;
+        ctx.fillRect(snowVisStart - sx, 0, snowVisW, 8);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#ffffff';
+        const driftEnd = Math.min(sx + plat.width - 4, visRight);
+        for (let sxPos = alignedStart(sx + 2, 14); sxPos < driftEnd; sxPos += 14) {
+          ctx.fillRect(sxPos + 1, sy - 1, 6, 6);
+        }
       }
 
-      // Hanging Crystalline Icicles on the underside of the dirt with crisp black cartoon outlines!
-      const icicleCount = Math.max(2, Math.floor(plat.width / 14));
-      const firstIcicle = Math.max(0, Math.floor((visLeft - sx - 4) / 14));
-      const lastIcicle = Math.min(icicleCount - 1, Math.ceil((visRight - sx - 4) / 14));
-      for (let i = firstIcicle; i <= lastIcicle; i++) {
-        const ix = sx + i * 14 + 4;
-        const iLen = 8 + ((i * 7) % 11); // varied icicle lengths
-
-        // Translucent cyan ice
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
-        ctx.beginPath();
-        ctx.moveTo(ix, sy + plat.height);
-        ctx.lineTo(ix + 3, sy + plat.height + iLen);
-        ctx.lineTo(ix + 6, sy + plat.height);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = '#09090b';
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-
-        // White core & sparkling light tip
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(ix + 1.5, sy + plat.height);
-        ctx.lineTo(ix + 3, sy + plat.height + iLen - 1);
-        ctx.lineTo(ix + 4, sy + plat.height);
-        ctx.closePath();
-        ctx.fill();
+      // Hanging Crystalline Icicles on the underside of the dirt (cached repeating pattern -> 1 fillRect!)
+      const iciclePat = this.getPlatformPattern('snow_icicles');
+      if (iciclePat && snowVisW > 0) {
+        ctx.save();
+        ctx.translate(sx, sy + plat.height);
+        ctx.fillStyle = iciclePat;
+        ctx.fillRect(snowVisStart - sx, 0, snowVisW, 22);
+        ctx.restore();
+      } else {
+        const icicleCount = Math.max(2, Math.floor(plat.width / 14));
+        const firstIcicle = Math.max(0, Math.floor((visLeft - sx - 4) / 14));
+        const lastIcicle = Math.min(icicleCount - 1, Math.ceil((visRight - sx - 4) / 14));
+        for (let i = firstIcicle; i <= lastIcicle; i++) {
+          const ix = sx + i * 14 + 4;
+          const iLen = 8 + ((i * 7) % 11);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+          ctx.beginPath();
+          ctx.moveTo(ix, sy + plat.height);
+          ctx.lineTo(ix + 3, sy + plat.height + iLen);
+          ctx.lineTo(ix + 6, sy + plat.height);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
 
     } else if (plat.type === 'grass') {
@@ -5187,15 +5255,27 @@ export class GameRenderer {
         ctx.fillRect(sx, sy + 72, plat.width, Math.max(0, plat.height - 72));
       }
 
-      // Earthy dirt clods & small pebbles scattered through the soil (viewport-culled!)
-      const pebbleEnd = Math.min(sx + plat.width - 8, visRight);
-      for (let py = sy + 15; py < sy + plat.height - 8; py += 20) {
-        const rowShift = ((Math.floor((py - sy) / 20)) % 2) * 13;
-        for (let px = alignedStart(sx + 8 + rowShift, 26); px < pebbleEnd; px += 26) {
-          ctx.fillStyle = '#543009';
-          ctx.fillRect(px, py, 5, 4);
-          ctx.fillStyle = '#b45309';
-          ctx.fillRect(px + 1, py, 2, 2);
+      // Earthy dirt clods & small pebbles scattered through the soil (cached repeating pattern -> 1 fillRect!)
+      const grassVisStart = Math.max(sx, visLeft);
+      const grassVisW = Math.min(sx + plat.width, visRight) - grassVisStart;
+      const pebbleH = Math.max(0, plat.height - 23);
+      const pebblePat = this.getPlatformPattern('grass_pebbles');
+      if (pebblePat && grassVisW > 0 && pebbleH > 0) {
+        ctx.save();
+        ctx.translate(sx, sy + 15);
+        ctx.fillStyle = pebblePat;
+        ctx.fillRect(grassVisStart - sx, 0, grassVisW, pebbleH);
+        ctx.restore();
+      } else {
+        const pebbleEnd = Math.min(sx + plat.width - 8, visRight);
+        for (let py = sy + 15; py < sy + plat.height - 8; py += 20) {
+          const rowShift = ((Math.floor((py - sy) / 20)) % 2) * 13;
+          for (let px = alignedStart(sx + 8 + rowShift, 26); px < pebbleEnd; px += 26) {
+            ctx.fillStyle = '#543009';
+            ctx.fillRect(px, py, 5, 4);
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(px + 1, py, 2, 2);
+          }
         }
       }
 
@@ -5207,11 +5287,20 @@ export class GameRenderer {
       ctx.fillStyle = '#86efac';
       ctx.fillRect(sx, sy, plat.width, 1.5);
 
-      ctx.fillStyle = '#15803d';
-      const grassEnd = Math.min(sx + plat.width - 4, visRight);
-      for (let gx = alignedStart(sx + 4, 8); gx < grassEnd; gx += 8) {
-        ctx.fillRect(gx, sy + 7, 4, 5);
-        ctx.fillRect(gx + 1, sy + 11, 2, 3);
+      const teethPat = this.getPlatformPattern('grass_teeth');
+      if (teethPat && grassVisW > 0) {
+        ctx.save();
+        ctx.translate(sx, sy + 7);
+        ctx.fillStyle = teethPat;
+        ctx.fillRect(grassVisStart - sx, 0, grassVisW, 7);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#15803d';
+        const grassEnd = Math.min(sx + plat.width - 4, visRight);
+        for (let gx = alignedStart(sx + 4, 8); gx < grassEnd; gx += 8) {
+          ctx.fillRect(gx, sy + 7, 4, 5);
+          ctx.fillRect(gx + 1, sy + 11, 2, 3);
+        }
       }
 
       // Grass Wildflower Clusters (exact 1:1 match with Plants Bestiary!)
@@ -6354,12 +6443,12 @@ export class GameRenderer {
       ctx.fillRect(-1.5, -6, 3, 3);
       ctx.fillRect(-1, -1, 2, 6);
 
-      // Floating Tag Label
+      // Floating Tag Label (zero shadowBlur)
       ctx.textAlign = 'center';
       ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.fillStyle = '#09090b';
+      ctx.fillText("★ ROYAL SHIELD ★", 1, -17);
       ctx.fillStyle = '#fde047';
-      ctx.shadowColor = '#000000';
-      ctx.shadowBlur = 6;
       ctx.fillText("★ ROYAL SHIELD ★", 0, -18);
       ctx.restore();
     }
@@ -6757,13 +6846,13 @@ export class GameRenderer {
       ctx.fillText(plaqueLabel, textX + 4, plaqueY + 10);
 
       ctx.font = '700 10px "Silkscreen", monospace';
-      ctx.fillStyle = '#fef08a';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-      ctx.shadowBlur = 3;
       wrappedSamLines.forEach((line, idx) => {
-        ctx.fillText(line, textX, by + 39 + idx * 13);
+        const ly = by + 39 + idx * 13;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+        ctx.fillText(line, textX + 1, ly + 1);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(line, textX, ly);
       });
-      ctx.shadowBlur = 0;
 
       ctx.restore();
     }
@@ -6801,14 +6890,16 @@ export class GameRenderer {
     // Draw the Royal Shield Model
     this.drawShieldSprite(ctx, 1.2);
 
-    // Floating item badge tag
+    // Floating item badge tag (zero shadowBlur)
     ctx.textAlign = 'center';
     ctx.font = '700 10px "Silkscreen", monospace';
+    ctx.fillStyle = '#09090b';
+    ctx.fillText('★ ROYAL SHIELD ★', 1, -21);
     ctx.fillStyle = '#fde047';
-    ctx.shadowColor = '#000000';
-    ctx.shadowBlur = 6;
     ctx.fillText('★ ROYAL SHIELD ★', 0, -22);
     ctx.font = '700 8px monospace';
+    ctx.fillStyle = '#09090b';
+    ctx.fillText('WALK OVER TO EQUIP', 1, -10);
     ctx.fillStyle = '#38bdf8';
     ctx.fillText('WALK OVER TO EQUIP', 0, -11);
 
@@ -8417,6 +8508,25 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(92 * s);
     const bh = Math.ceil(96 * s);
+    const thickness = Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const frameIdx = Math.floor((((this.lastRenderTime % 1.8) + 1.8) % 1.8) / 0.3);
+      const qTime = frameIdx * 0.3;
+      const baseKey = `hare_${Math.abs(variantIndex) % 3}_${isCheering ? 1 : 0}_${isBaby ? 1 : 0}_${activity}_${Math.round(s * 6)}`;
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        baseKey,
+        frameIdx,
+        6,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh * 0.64),
+        (octx) => this._drawSnowshoeHareSprite(octx, qTime, scale, isCheering, variantIndex, isBaby, activity),
+        thickness
+      );
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -8424,7 +8534,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh * 0.64),
       (octx) => this._drawSnowshoeHareSprite(octx, time, scale, isCheering, variantIndex, isBaby, activity),
-      Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -9886,14 +9996,14 @@ export class GameRenderer {
       ctx.fillStyle = '#fef3c7';
       ctx.fillText(plaqueLabel, textX + 5, plaqueY + 10);
 
-      ctx.fillStyle = '#fef08a';
       ctx.font = '700 9.5px "Silkscreen", monospace';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-      ctx.shadowBlur = 3;
       lines.forEach((line, idx) => {
-        ctx.fillText(line, textX, boxY + 39 + idx * lineH);
+        const ly = boxY + 39 + idx * lineH;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+        ctx.fillText(line, textX + 1, ly + 1);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(line, textX, ly);
       });
-      ctx.shadowBlur = 0;
 
       ctx.restore();
     }
@@ -11499,19 +11609,19 @@ export class GameRenderer {
       ctx.fillRect(sx + 3, sy + 3, 3, 3);
     });
 
-    // Boss Name: ★ THE ANCIENT COCKATRICE ★
+    // Boss Name: ★ THE ANCIENT COCKATRICE ★ (zero shadowBlur)
     ctx.textAlign = 'center';
     ctx.font = '800 14px "Silkscreen", monospace';
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillText("⚡ ★ THE ANCIENT COCKATRICE ★ ⚡", w / 2 + 1.5, cardY + 24.5);
     ctx.fillStyle = '#fef08a';
-    ctx.shadowColor = '#ef4444';
-    ctx.shadowBlur = 10;
     ctx.fillText("⚡ ★ THE ANCIENT COCKATRICE ★ ⚡", w / 2, cardY + 23);
 
     // Subtitle: APEX SKY PREDATOR • FINAL BOSS
     ctx.font = '700 9px "Silkscreen", monospace';
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fillText("👑 APEX SKY PREDATOR • LEVEL 30 FINAL SUMMIT 👑", w / 2 + 1, cardY + 43);
     ctx.fillStyle = '#38bdf8';
-    ctx.shadowColor = '#0284c7';
-    ctx.shadowBlur = 6;
     ctx.fillText("👑 APEX SKY PREDATOR • LEVEL 30 FINAL SUMMIT 👑", w / 2, cardY + 42);
 
     ctx.restore();
@@ -11882,15 +11992,15 @@ export class GameRenderer {
     ctx.fillStyle = '#fef08a';
     ctx.fillText(nameplateTitle, textStartX + 5, plaqueY + 11);
 
-    // 7. Spoken Dialogue Text with High Contrast & Rich Pixel Font (wrapped cleanly inside bubble)
-    ctx.fillStyle = isDefeatTalk ? '#fca5a5' : '#fef08a';
+    // 7. Spoken Dialogue Text with High Contrast & Rich Pixel Font (zero shadowBlur)
     ctx.font = isDefeatTalk ? '700 9.5px "Press Start 2P", monospace' : '700 9.5px "Silkscreen", monospace';
-    ctx.shadowColor = isDefeatTalk ? '#7f1d1d' : '#000000';
-    ctx.shadowBlur = isDefeatTalk ? 6 : 3;
     bossLines.forEach((line, idx) => {
-      ctx.fillText(line, textStartX + 1, bubbleY + 41 + idx * 14);
+      const ly = bubbleY + 41 + idx * 14;
+      ctx.fillStyle = isDefeatTalk ? '#7f1d1d' : '#000000';
+      ctx.fillText(line, textStartX + 2, ly + 1);
+      ctx.fillStyle = isDefeatTalk ? '#fca5a5' : '#fef08a';
+      ctx.fillText(line, textStartX + 1, ly);
     });
-    ctx.shadowBlur = 0;
 
     // 8. Action Advance Prompt Badge (Rounded Gold Button at Bottom Right)
     const promptW = 128;
@@ -16773,8 +16883,9 @@ export class GameRenderer {
     const s = Math.max(0.65, Math.abs(scale));
     ctx.save();
     ctx.translate(sx, sy);
-    this.drawCartoonOutlined(
+    this.drawCachedOutlinedStamp(
       ctx,
+      `desert_bone_${hasMeat ? 1 : 0}_${Math.round(s * 6)}`,
       Math.ceil(56 * s),
       Math.ceil(36 * s),
       Math.ceil(28 * s),
@@ -17551,12 +17662,14 @@ export class GameRenderer {
     const bh = Math.ceil(78 * s);
     const thickness = Math.max(1.3, Math.min(2.2, 1.5 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const qTime = Math.floor(this.lastRenderTime * 8) / 8;
-      const cacheKey = `sandcat_${Math.abs(variantIndex) % 4}_${flipLeft ? 1 : 0}_${isBaby ? 1 : 0}_${activity}_${Math.round(s * 6)}`;
-      this.drawLiveOutlinedStamp(
+      const frameIdx = Math.floor((((this.lastRenderTime % 1.8) + 1.8) % 1.8) / 0.3);
+      const qTime = frameIdx * 0.3;
+      const baseKey = `sandcat_${Math.abs(variantIndex) % 4}_${flipLeft ? 1 : 0}_${isBaby ? 1 : 0}_${activity}_${Math.round(s * 6)}`;
+      this.drawCyclicOutlinedStamp(
         ctx,
-        cacheKey,
-        qTime,
+        baseKey,
+        frameIdx,
+        6,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -18965,12 +19078,14 @@ export class GameRenderer {
     const bh = Math.ceil(84 * s);
     const thickness = Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const qTime = Math.floor(this.lastRenderTime * 10) / 10;
-      const cacheKey = `gull_${Math.abs(variantIndex) % 4}_${flipLeft ? 1 : 0}_${activity}_${hasFish ? caughtFishSpecies : '0'}_${Math.round(s * 6)}`;
-      this.drawLiveOutlinedStamp(
+      const frameIdx = Math.floor((((this.lastRenderTime % 1.2) + 1.2) % 1.2) / 0.2);
+      const qTime = frameIdx * 0.2;
+      const baseKey = `gull_${Math.abs(variantIndex) % 4}_${flipLeft ? 1 : 0}_${activity}_${hasFish ? caughtFishSpecies : '0'}_${Math.round(s * 6)}`;
+      this.drawCyclicOutlinedStamp(
         ctx,
-        cacheKey,
-        qTime,
+        baseKey,
+        frameIdx,
+        6,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -19702,12 +19817,14 @@ export class GameRenderer {
     const bh = Math.ceil(42 * s);
     const thickness = Math.max(1.25, Math.min(2.2, 1.45 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const qTime = Math.floor(this.lastRenderTime * 10) / 10;
-      const cacheKey = `fish_${species}_${flipLeft ? 1 : 0}_${Math.round(s * 6)}`;
-      this.drawLiveOutlinedStamp(
+      const frameIdx = Math.floor((((this.lastRenderTime % 1.2) + 1.2) % 1.2) / 0.2);
+      const qTime = frameIdx * 0.2;
+      const baseKey = `fish_${species}_${flipLeft ? 1 : 0}_${Math.round(s * 6)}`;
+      this.drawCyclicOutlinedStamp(
         ctx,
-        cacheKey,
-        qTime,
+        baseKey,
+        frameIdx,
+        6,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -19772,12 +19889,14 @@ export class GameRenderer {
     const bh = Math.ceil(36 * s);
     const thickness = Math.max(1.3, Math.min(2.2, 1.55 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const qTime = Math.floor(this.lastRenderTime * 10) / 10;
-      const cacheKey = `crab_${Math.abs(variantIndex) % 3}_${Math.round(s * 6)}`;
-      this.drawLiveOutlinedStamp(
+      const frameIdx = Math.floor((((this.lastRenderTime % 1.2) + 1.2) % 1.2) / 0.2);
+      const qTime = frameIdx * 0.2;
+      const baseKey = `crab_${Math.abs(variantIndex) % 3}_${Math.round(s * 6)}`;
+      this.drawCyclicOutlinedStamp(
         ctx,
-        cacheKey,
-        qTime,
+        baseKey,
+        frameIdx,
+        6,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -20054,10 +20173,12 @@ export class GameRenderer {
     const scaleBucket = Math.round(s * 6);
     const frameIdx = animTime === 0 ? 0 : Math.floor((((this.lastRenderTime + variant * 0.8) % 2.4 + 2.4) % 2.4) / 0.4);
     const quantTime = animTime === 0 ? 0 : frameIdx * 0.4;
-    const cacheKey = `cactus_cyc_${variant}_${hasFlower ? 1 : 0}_${scaleBucket}_f${frameIdx}`;
-    this.drawCachedOutlinedStamp(
+    const baseKey = `cactus_cyc_${variant}_${hasFlower ? 1 : 0}_${scaleBucket}`;
+    this.drawCyclicOutlinedStamp(
       ctx,
-      cacheKey,
+      baseKey,
+      frameIdx,
+      6,
       bw,
       bh,
       Math.ceil(bw / 2),
@@ -20409,11 +20530,13 @@ export class GameRenderer {
     const vBucket = Math.abs(variantIndex) % 2;
     const frameIdx = animTime === 0 ? 0 : Math.floor((((this.lastRenderTime + vBucket * 0.8) % 2.4 + 2.4) % 2.4) / 0.4);
     const quantTime = animTime === 0 ? 0 : frameIdx * 0.4;
-    const cacheKey = `plant_cyc_${plantId}_${vBucket}_${scaleBucket}_f${frameIdx}`;
+    const baseKey = `plant_cyc_${plantId}_${vBucket}_${scaleBucket}`;
 
-    this.drawCachedOutlinedStamp(
+    this.drawCyclicOutlinedStamp(
       ctx,
-      cacheKey,
+      baseKey,
+      frameIdx,
+      6,
       bw,
       bh,
       Math.ceil(bw / 2),
