@@ -24,6 +24,7 @@ export class GameRenderer {
   private coinStampCanvas: HTMLCanvasElement | null = null;
   private spriteStampCache: Map<string, { canvas: HTMLCanvasElement; anchorX: number; anchorY: number }> = new Map();
   private platformPatterns: Map<string, CanvasPattern | null> = new Map();
+  private gradientCache: Map<string, CanvasGradient> = new Map();
   private stampsBuiltThisFrame: number = 0;
   private isInsideOutline: boolean = false;
   private lastRenderTime: number = 0;
@@ -34,6 +35,24 @@ export class GameRenderer {
     if (!context) throw new Error('Failed to get 2D canvas context');
     this.ctx = context;
     this.ctx.imageSmoothingEnabled = false;
+  }
+
+  private getCachedLinearGrad(
+    key: string,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    stops: ReadonlyArray<readonly [number, string]>
+  ): CanvasGradient {
+    let g = this.gradientCache.get(key);
+    if (!g) {
+      if (this.gradientCache.size > 64) this.gradientCache.clear();
+      g = this.ctx.createLinearGradient(x0, y0, x1, y1);
+      for (let i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]);
+      this.gradientCache.set(key, g);
+    }
+    return g;
   }
 
   public clear() {
@@ -230,7 +249,7 @@ export class GameRenderer {
       this.drawCartoonOutlined(stampCtx, bw, bh, anchorX, anchorY, drawFn, thickness);
       stampCtx.restore();
 
-      if (this.spriteStampCache.size >= 640) {
+      if (this.spriteStampCache.size >= 1600) {
         const oldestKey = this.spriteStampCache.keys().next().value;
         if (oldestKey !== undefined) {
           this.spriteStampCache.delete(oldestKey);
@@ -276,7 +295,7 @@ export class GameRenderer {
       targetCtx.drawImage(existing.canvas, Math.round(-existing.anchorX), Math.round(-existing.anchorY));
       return;
     }
-    if (this.stampsBuiltThisFrame >= 2) {
+    if (this.stampsBuiltThisFrame >= 3) {
       // Reuse nearest already-cached frame this frame to avoid any frame-time spike
       for (let off = 1; off < frameCount; off++) {
         const alt = this.spriteStampCache.get(`${baseKey}_f${(frameIdx - off + frameCount) % frameCount}`);
@@ -384,21 +403,14 @@ export class GameRenderer {
     const w = this.canvas.width;
     const h = this.canvas.height;
 
-    // 1. Sky Gradient: Turns Blue & Bright when the boss is defeated!
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-    if (isBossDefeated) {
-      skyGrad.addColorStop(0, '#0284c7');    // Sky blue
-      skyGrad.addColorStop(0.35, '#38bdf8'); // Clear radiant azure
-      skyGrad.addColorStop(0.68, '#7dd3fc'); // Soft cyan
-      skyGrad.addColorStop(0.9, '#bae6fd');  // Bright sunlit atmosphere
-      skyGrad.addColorStop(1, '#e0f2fe');    // Warm bright horizon
-    } else {
-      skyGrad.addColorStop(0, '#064e3b');   // Deep rainforest emerald
-      skyGrad.addColorStop(0.35, '#065f46'); // Rich jungle green
-      skyGrad.addColorStop(0.65, '#047857'); // Vibrant jade
-      skyGrad.addColorStop(0.88, '#d97706'); // Warm tropical horizon glow
-      skyGrad.addColorStop(1, '#92400e');
-    }
+    // 1. Sky Gradient (cached by height & boss-defeated state — zero per-frame alloc)
+    const skyGrad = this.getCachedLinearGrad(
+      `sky_jungle_${isBossDefeated ? 1 : 0}_${h}`,
+      0, 0, 0, h,
+      isBossDefeated
+        ? [[0, '#0284c7'], [0.35, '#38bdf8'], [0.68, '#7dd3fc'], [0.9, '#bae6fd'], [1, '#e0f2fe']]
+        : [[0, '#064e3b'], [0.35, '#065f46'], [0.65, '#047857'], [0.88, '#d97706'], [1, '#92400e']]
+    );
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, h);
 
@@ -678,15 +690,18 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(tx, ty);
     if (this.lastRenderTime > 0) {
-      const frameIdx = Math.floor((((this.lastRenderTime % 2.4) + 2.4) % 2.4) / 0.4);
-      const qTime = frameIdx * 0.4;
+      const cycleTime = time + treeIndex * 0.25;
+      const frameIdx = Math.floor((((cycleTime % 1.2) + 1.2) % 1.2) / 0.1);
+      const qTime = frameIdx * 0.1;
       const vKey = variantIndex !== undefined ? Math.abs(variantIndex) % 4 : Math.abs(treeIndex) % 4;
       const baseKey = `monkey_${options?.isBaby ? 1 : 0}_${options?.activity || 'squeak'}_${options?.facingDir || 1}_${isScared ? 1 : 0}_${isCheering ? 1 : 0}_${vKey}_${Math.round(s * 6)}_${options?.skipBranchOffset ? 1 : 0}`;
+      const bobY = Math.sin(time * (isScared ? 14 : 5.5) + treeIndex * 1.7) * (isScared ? 1.8 : 1.0);
+      ctx.translate(0, bobY);
       this.drawCyclicOutlinedStamp(
         ctx,
         baseKey,
         frameIdx,
-        6,
+        12,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -1374,21 +1389,14 @@ export class GameRenderer {
     const w = this.canvas.width;
     const h = this.canvas.height;
 
-    // 1. Sky Gradient: Turns Blue & Bright when the boss is defeated!
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-    if (isBossDefeated) {
-      skyGrad.addColorStop(0, '#0284c7');   // Sky blue
-      skyGrad.addColorStop(0.35, '#38bdf8'); // Clear radiant azure
-      skyGrad.addColorStop(0.68, '#7dd3fc'); // Soft icy cyan
-      skyGrad.addColorStop(0.9, '#bae6fd');  // Crisp sunlit atmosphere
-      skyGrad.addColorStop(1, '#e0f2fe');    // Bright snowy horizon
-    } else {
-      skyGrad.addColorStop(0, '#020617');   // Dark polar night
-      skyGrad.addColorStop(0.35, '#0f172a'); // Deep slate
-      skyGrad.addColorStop(0.68, '#1e293b'); // Cold twilight
-      skyGrad.addColorStop(0.88, '#0e7490'); // Icy cyan glow
-      skyGrad.addColorStop(1, '#38bdf8');
-    }
+    // 1. Sky Gradient (cached by height & boss-defeated state)
+    const skyGrad = this.getCachedLinearGrad(
+      `sky_snowy_${isBossDefeated ? 1 : 0}_${h}`,
+      0, 0, 0, h,
+      isBossDefeated
+        ? [[0, '#0284c7'], [0.35, '#38bdf8'], [0.68, '#7dd3fc'], [0.9, '#bae6fd'], [1, '#e0f2fe']]
+        : [[0, '#020617'], [0.35, '#0f172a'], [0.68, '#1e293b'], [0.88, '#0e7490'], [1, '#38bdf8']]
+    );
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, h);
 
@@ -1414,24 +1422,22 @@ export class GameRenderer {
       ctx.arc(sunX, sunY, 18, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // 2. Animated Aurora Borealis (Northern Lights) Shimmering Bands (during twilight/night)
+      // 2. Animated Aurora Borealis Shimmering Bands (cached gradients — zero per-frame alloc)
       ctx.save();
+      const auroraColors: ReadonlyArray<readonly [string, string]> = [
+        ['rgba(56, 189, 248, 0.28)', 'rgba(56, 189, 248, 0)'],
+        ['rgba(52, 211, 153, 0.24)', 'rgba(52, 211, 153, 0)'],
+        ['rgba(168, 85, 247, 0.2)', 'rgba(168, 85, 247, 0)'],
+      ];
       for (let b = 0; b < 3; b++) {
-        const grad = ctx.createLinearGradient(0, 20 + b * 35, 0, 160 + b * 40);
-        if (b === 0) {
-          grad.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
-          grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-        } else if (b === 1) {
-          grad.addColorStop(0, 'rgba(52, 211, 153, 0.24)');
-          grad.addColorStop(1, 'rgba(52, 211, 153, 0)');
-        } else {
-          grad.addColorStop(0, 'rgba(168, 85, 247, 0.2)');
-          grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
-        }
-        ctx.fillStyle = grad;
+        ctx.fillStyle = this.getCachedLinearGrad(
+          `aurora_${b}`,
+          0, 20 + b * 35, 0, 160 + b * 40,
+          [[0, auroraColors[b][0]], [1, auroraColors[b][1]]]
+        );
         ctx.beginPath();
         ctx.moveTo(0, 160);
-        for (let x = 0; x <= w; x += 30) {
+        for (let x = 0; x <= w; x += 36) {
           const ay = 40 + b * 30 + Math.sin(time * 1.5 + x * 0.005 + b * 2) * 28 + Math.cos(time * 0.8 + x * 0.009) * 16;
           ctx.lineTo(x, ay);
         }
@@ -1696,8 +1702,11 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(hx, hy);
 
-      this.drawCartoonOutlined(
+      const coatIdx = (i + cycleNum) % hareCoats.length;
+      ctx.rotate(Math.sin(time * 12 + i * 2) * 0.14);
+      this.drawCachedOutlinedStamp(
         ctx,
+        `chase_hare_${coatIdx}`,
         64,
         52,
         34,
@@ -1875,14 +1884,12 @@ export class GameRenderer {
       // STAGE 30: TERRIFYING BLOOD-RED NIGHTMARE REALM (BEFORE BOSS DEFEAT)
       // =========================================================================
 
-      // 1. Abyssal Blood-Crimson Nightmare Sky
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-      skyGrad.addColorStop(0, '#070102');     // Void pitch-crimson zenith
-      skyGrad.addColorStop(0.22, '#2a0307');  // Deep arterial blood
-      skyGrad.addColorStop(0.50, '#5c070e');  // Sinister dark scarlet
-      skyGrad.addColorStop(0.76, '#991b1b');  // Blazing blood red
-      skyGrad.addColorStop(1, '#dc2626');     // Burning crimson horizon
-      ctx.fillStyle = skyGrad;
+      // 1. Abyssal Blood-Crimson Nightmare Sky (cached)
+      ctx.fillStyle = this.getCachedLinearGrad(
+        `sky_fields_boss_${h}`,
+        0, 0, 0, h,
+        [[0, '#070102'], [0.22, '#2a0307'], [0.5, '#5c070e'], [0.76, '#991b1b'], [1, '#dc2626']]
+      );
       ctx.fillRect(0, 0, w, h);
 
       // Periodic Eerie Crimson Lightning Flash tearing across the nightmare sky
@@ -1932,15 +1939,18 @@ export class GameRenderer {
       }
       ctx.restore();
 
-      // Outer crimson blood aura
-      const coronaGrad = ctx.createRadialGradient(sunX, sunY, 32, sunX, sunY, 130 + pulse);
-      coronaGrad.addColorStop(0, 'rgba(239, 68, 68, 0.95)');
-      coronaGrad.addColorStop(0.32, 'rgba(185, 28, 28, 0.72)');
-      coronaGrad.addColorStop(0.68, 'rgba(127, 29, 29, 0.34)');
-      coronaGrad.addColorStop(1, 'rgba(30, 4, 6, 0)');
-      ctx.fillStyle = coronaGrad;
+      // Outer crimson blood aura (3 crisp layered rings, zero radial gradient)
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.28)';
       ctx.beginPath();
-      ctx.arc(sunX, sunY, 130 + pulse, 0, Math.PI * 2);
+      ctx.arc(sunX, sunY, 122 + pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(185, 28, 28, 0.45)';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 84 + pulse * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.68)';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 58 + pulse * 0.35, 0, Math.PI * 2);
       ctx.fill();
 
       // Blazing red eclipse ring with crisp black cartoon outline
@@ -2197,26 +2207,22 @@ export class GameRenderer {
         ctx.fillRect(emberX, emberY, eSize, eSize);
       }
 
-      // 9. Oppressive Blood-Red Atmospheric Edge Vignette
-      const vig = ctx.createRadialGradient(w / 2, h / 2, h * 0.28, w / 2, h / 2, w * 0.72);
-      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vig.addColorStop(0.72, 'rgba(80, 4, 10, 0.24)');
-      vig.addColorStop(1, 'rgba(20, 1, 4, 0.62)');
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, w, h);
+      // 9. Oppressive Blood-Red Atmospheric Edge Framing (zero full-screen radial gradient!)
+      ctx.fillStyle = 'rgba(20, 1, 4, 0.36)';
+      ctx.fillRect(0, 0, w, 24);
+      ctx.fillRect(0, h - 24, w, 24);
+      ctx.fillRect(0, 24, 24, h - 48);
+      ctx.fillRect(w - 24, 24, 24, h - 48);
 
       return;
     }
 
-    // 1. SKY & PARADISE SANCTUARY RESTORED AFTER BOSS DEFEAT!
-    // Serene radiant daylight paradise sky gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-    skyGrad.addColorStop(0, '#0284c7');    // Sky blue
-    skyGrad.addColorStop(0.32, '#38bdf8'); // Clear azure
-    skyGrad.addColorStop(0.65, '#7dd3fc'); // Soft cyan
-    skyGrad.addColorStop(0.85, '#bae6fd'); // Sunlit atmospheric glow
-    skyGrad.addColorStop(1, '#e0f2fe');    // Warm horizon
-    ctx.fillStyle = skyGrad;
+    // 1. SKY & PARADISE SANCTUARY RESTORED AFTER BOSS DEFEAT (cached)
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `sky_fields_clear_${h}`,
+      0, 0, 0, h,
+      [[0, '#0284c7'], [0.32, '#38bdf8'], [0.65, '#7dd3fc'], [0.85, '#bae6fd'], [1, '#e0f2fe']]
+    );
     ctx.fillRect(0, 0, w, h);
 
     // Warm Radiant Golden Sun
@@ -2685,20 +2691,14 @@ export class GameRenderer {
     const w = this.canvas.width;
     const h = this.canvas.height;
 
-    // 1. Radiant Sunny Blue Sky Gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-    if (theme === 'fields') {
-      skyGrad.addColorStop(0, '#38bdf8');
-      skyGrad.addColorStop(0.5, '#fde047');
-      skyGrad.addColorStop(1, '#fed7aa');
-    } else {
-      skyGrad.addColorStop(0, '#0284c7');
-      skyGrad.addColorStop(0.35, '#38bdf8');
-      skyGrad.addColorStop(0.68, '#7dd3fc');
-      skyGrad.addColorStop(0.9, '#bae6fd');
-      skyGrad.addColorStop(1, '#e0f2fe');
-    }
-    ctx.fillStyle = skyGrad;
+    // 1. Radiant Sunny Blue Sky Gradient (cached)
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `sky_meadow_${theme === 'fields' ? 'f' : 'm'}_${h}`,
+      0, 0, 0, h,
+      theme === 'fields'
+        ? [[0, '#38bdf8'], [0.5, '#fde047'], [1, '#fed7aa']]
+        : [[0, '#0284c7'], [0.35, '#38bdf8'], [0.68, '#7dd3fc'], [0.9, '#bae6fd'], [1, '#e0f2fe']]
+    );
     ctx.fillRect(0, 0, w, h);
 
     // 2. Warm Radiant Sun
@@ -3001,9 +3001,16 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(sx, sy);
 
-      const legStride = Math.sin(time * 26 + i) * 12;
-      this.drawCartoonOutlined(
+      const coatIdx = (i + cycleNum) % sheepCoats.length;
+      const runPhase = time + i * 0.14;
+      const runFrame = Math.floor((((runPhase % 0.48) + 0.48) % 0.48) / 0.04);
+      const qRunTime = runFrame * 0.04;
+      const legStride = Math.sin((runFrame / 12) * Math.PI * 2) * 12;
+      this.drawCyclicOutlinedStamp(
         ctx,
+        `chase_sheep_${coatIdx}`,
+        runFrame,
+        12,
         92,
         76,
         46,
@@ -3048,8 +3055,8 @@ export class GameRenderer {
 
           // Kicked up turf and grass clods
           octx.fillStyle = '#15803d';
-          octx.fillRect(16 + Math.sin(time * 30) * 4, 18, 3, 2.5);
-          octx.fillRect(20 + Math.cos(time * 25) * 5, 16, 2.5, 2.5);
+          octx.fillRect(16 + Math.sin(qRunTime * 30) * 4, 18, 3, 2.5);
+          octx.fillRect(20 + Math.cos(qRunTime * 25) * 5, 16, 2.5, 2.5);
 
           // Sheep Head (stretched forward in terror)
           octx.fillStyle = coat.face;
@@ -3271,16 +3278,18 @@ export class GameRenderer {
     ctx.translate(x, y);
     const thickness = Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(sc)));
     if (this.lastRenderTime > 0) {
-      const phaseBucket = Math.abs(Math.round((options?.animOffset || 0) * 2)) % 2;
-      const frameIdx = Math.floor(((((this.lastRenderTime + phaseBucket * 0.8) % 2.4) + 2.4) % 2.4) / 0.4);
-      const qTime = frameIdx * 0.4;
+      const sheepPhase = time + (options?.animOffset || 0);
+      const frameIdx = Math.floor((((sheepPhase % 1.2) + 1.2) % 1.2) / 0.1);
+      const qTime = frameIdx * 0.1;
       const vKey = Math.abs(options?.variantIndex ?? 0) % 4;
       const baseKey = `sheep_${options?.facing || 'left'}_${options?.isLamb ? 1 : 0}_${options?.isCheering ? 1 : 0}_${options?.activity || 'graze'}_${vKey}_${Math.round(sc * 6)}`;
+      const breath = 1 + Math.sin(sheepPhase * 3.2) * 0.018;
+      ctx.scale(1, breath);
       this.drawCyclicOutlinedStamp(
         ctx,
         baseKey,
         frameIdx,
-        6,
+        12,
         padW,
         padH,
         Math.ceil(padW / 2),
@@ -6976,15 +6985,26 @@ export class GameRenderer {
     ctx.fillRect(-1, -3, 2, 2);
   }
 
-  // Draw Royal Shield Kite Sprite
+  // Draw Royal Shield Kite Sprite (cached static stamp — 1 blit forever!)
   private drawShieldSprite(ctx: CanvasRenderingContext2D, scale: number = 1) {
     const s = Math.max(0.5, Math.abs(scale));
-    this.drawCartoonOutlined(ctx, Math.ceil(36 * s), Math.ceil(42 * s), Math.ceil(18 * s), Math.ceil(20 * s), (octx) => {
-      octx.save();
-      octx.scale(scale, scale);
-      this._drawRoyalShieldBody(octx);
-      octx.restore();
-    }, 1.7);
+    const bw = Math.ceil(36 * s);
+    const bh = Math.ceil(42 * s);
+    this.drawCachedOutlinedStamp(
+      ctx,
+      `shield_kite_${Math.round(s * 10)}`,
+      bw,
+      bh,
+      Math.ceil(18 * s),
+      Math.ceil(20 * s),
+      (octx) => {
+        octx.save();
+        octx.scale(scale, scale);
+        this._drawRoyalShieldBody(octx);
+        octx.restore();
+      },
+      1.7
+    );
   }
 
   // Render Dropped Iron Sword on the platform (delivered by Silkie Sam!)
@@ -7114,12 +7134,12 @@ export class GameRenderer {
     ctx.fillRect(-2, -bladeLen + 21, 2, 2);
   }
 
-  // Draw Handcrafted 8-Bit Iron Sword Sprite (Forged steel silver blade, white edge shine, leather hilt)
+  // Draw Handcrafted 8-Bit Iron Sword Sprite (cached static stamp — 1 blit forever!)
   private drawDroppedNetheriteSwordSprite(ctx: CanvasRenderingContext2D, scale: number = 1) {
     ctx.save();
     ctx.scale(scale, scale);
 
-    this.drawCartoonOutlined(ctx, 36, 76, 18, 46, (octx) => {
+    this.drawCachedOutlinedStamp(ctx, 'iron_sword_prop', 36, 76, 18, 46, (octx) => {
       this._drawIronSwordBody(octx);
     }, 1.8);
 
@@ -7790,6 +7810,30 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil((width + 48) * s);
     const bh = Math.ceil((height + 44) * s);
+    const thickness = Math.max(1.5, Math.min(2.5, 1.65 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const period = (Math.PI * 2) / 12; // Exact walk cycle period (0.5236s -> 22.9 FPS)
+      const norm = ((animTimer % period) + period) % period;
+      const frameIdx = Math.floor((norm / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
+      const baseKey = `wolf_${Math.round(width)}_${Math.round(height)}_${facingLeft ? 1 : 0}_${((variantIndex % 4) + 4) % 4}_${isInfected ? 1 : 0}_${Math.round(s * 6)}`;
+      ctx.save();
+      ctx.translate(0, -Math.abs(Math.sin(animTimer * 12)) * 0.9);
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        baseKey,
+        frameIdx,
+        12,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => this._drawWolfSprite(octx, width, height, facingLeft, qTime, scale, variantIndex, isInfected),
+        thickness
+      );
+      ctx.restore();
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -7797,7 +7841,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
       (octx) => this._drawWolfSprite(octx, width, height, facingLeft, animTimer, scale, variantIndex, isInfected),
-      Math.max(1.5, Math.min(2.5, 1.65 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -8065,6 +8109,30 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil((width + 52) * s);
     const bh = Math.ceil((height + 44) * s);
+    const thickness = Math.max(1.5, Math.min(2.5, 1.65 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const period = (Math.PI * 2) / 16; // Exact fox sprint cycle (0.3927s -> 30.5 FPS)
+      const norm = ((animTimer % period) + period) % period;
+      const frameIdx = Math.floor((norm / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
+      const baseKey = `fox_${Math.round(width)}_${Math.round(height)}_${facingLeft ? 1 : 0}_${((variantIndex % 4) + 4) % 4}_${isInfected ? 1 : 0}_${Math.round(s * 6)}`;
+      ctx.save();
+      ctx.translate(0, -Math.abs(Math.sin(animTimer * 16)) * 1.0);
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        baseKey,
+        frameIdx,
+        12,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => this._drawFoxSprite(octx, width, height, facingLeft, qTime, scale, variantIndex, isInfected),
+        thickness
+      );
+      ctx.restore();
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -8072,7 +8140,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
       (octx) => this._drawFoxSprite(octx, width, height, facingLeft, animTimer, scale, variantIndex, isInfected),
-      Math.max(1.5, Math.min(2.5, 1.65 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -8289,6 +8357,30 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil((width + 48) * s);
     const bh = Math.ceil((height + 44) * s);
+    const thickness = Math.max(1.6, Math.min(2.6, 1.75 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const period = (Math.PI * 2) / 8; // Exact bear lumber cycle (0.7854s -> 15.3 FPS)
+      const norm = ((animTimer % period) + period) % period;
+      const frameIdx = Math.floor((norm / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
+      const baseKey = `bear_${Math.round(width)}_${Math.round(height)}_${facingLeft ? 1 : 0}_${((variantIndex % 4) + 4) % 4}_${isInfected ? 1 : 0}_${Math.round(s * 6)}`;
+      ctx.save();
+      ctx.translate(0, -Math.abs(Math.sin(animTimer * 8)) * 0.9);
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        baseKey,
+        frameIdx,
+        12,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => this._drawBearSprite(octx, width, height, facingLeft, qTime, scale, variantIndex, isInfected),
+        thickness
+      );
+      ctx.restore();
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -8296,7 +8388,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
       (octx) => this._drawBearSprite(octx, width, height, facingLeft, animTimer, scale, variantIndex, isInfected),
-      Math.max(1.6, Math.min(2.6, 1.75 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -8510,14 +8602,17 @@ export class GameRenderer {
     const bh = Math.ceil(96 * s);
     const thickness = Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const frameIdx = Math.floor((((this.lastRenderTime % 1.8) + 1.8) % 1.8) / 0.3);
-      const qTime = frameIdx * 0.3;
+      const frameIdx = Math.floor((((time % 0.96) + 0.96) % 0.96) / 0.08);
+      const qTime = frameIdx * 0.08;
       const baseKey = `hare_${Math.abs(variantIndex) % 3}_${isCheering ? 1 : 0}_${isBaby ? 1 : 0}_${activity}_${Math.round(s * 6)}`;
+      ctx.save();
+      const hopBob = activity === 'hop' || isCheering ? -Math.abs(Math.sin(time * 6.5)) * 2.2 : Math.sin(time * 3.5) * 0.6;
+      ctx.translate(0, hopBob);
       this.drawCyclicOutlinedStamp(
         ctx,
         baseKey,
         frameIdx,
-        6,
+        12,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -8525,6 +8620,7 @@ export class GameRenderer {
         (octx) => this._drawSnowshoeHareSprite(octx, qTime, scale, isCheering, variantIndex, isBaby, activity),
         thickness
       );
+      ctx.restore();
       return;
     }
     this.drawCartoonOutlined(
@@ -8810,6 +8906,28 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(68 * s);
     const bh = Math.ceil(68 * s);
+    const thickness = Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const period = Math.PI / 10; // Wing flap half-period (0.314s -> 25 FPS!)
+      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 8) % 8;
+      const qTime = (frameIdx / 8) * period;
+      ctx.save();
+      ctx.translate(0, Math.sin(time * 4.5) * 3.5 * s);
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        `bfly_${((variantIndex % 4) + 4) % 4}_${Math.round(s * 6)}`,
+        frameIdx,
+        8,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => this._drawButterflySprite(octx, qTime, scale, variantIndex),
+        thickness
+      );
+      ctx.restore();
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -8817,7 +8935,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
       (octx) => this._drawButterflySprite(octx, time, scale, variantIndex),
-      Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -8901,6 +9019,28 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(74 * s);
     const bh = Math.ceil(64 * s);
+    const thickness = Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const period = 0.24;
+      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 6) % 6;
+      const qTime = (frameIdx / 6) * period;
+      ctx.save();
+      ctx.translate(Math.sin(time * 3.2) * 3 * s, Math.cos(time * 4.2) * 3 * s);
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        `dfly_${((variantIndex % 3) + 3) % 3}_${Math.round(s * 6)}`,
+        frameIdx,
+        6,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => this._drawDragonflySprite(octx, qTime, scale, variantIndex),
+        thickness
+      );
+      ctx.restore();
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -8908,7 +9048,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
       (octx) => this._drawDragonflySprite(octx, time, scale, variantIndex),
-      Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -8990,6 +9130,28 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(64 * s);
     const bh = Math.ceil(64 * s);
+    const thickness = Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const period = 0.24;
+      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 6) % 6;
+      const qTime = (frameIdx / 6) * period;
+      ctx.save();
+      ctx.translate(0, Math.sin(time * 7.5) * 3.5 * s);
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        `bee_${((variantIndex % 3) + 3) % 3}_${Math.round(s * 6)}`,
+        frameIdx,
+        6,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => this._drawHoneybeeSprite(octx, qTime, scale, variantIndex),
+        thickness
+      );
+      ctx.restore();
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -8997,7 +9159,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
       (octx) => this._drawHoneybeeSprite(octx, time, scale, variantIndex),
-      Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -9090,6 +9252,23 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(64 * s);
     const bh = Math.ceil(64 * s);
+    const thickness = Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      ctx.save();
+      ctx.translate(Math.sin(time * 4) * 1.5 * s, 0);
+      this.drawCachedOutlinedStamp(
+        ctx,
+        `ladybug_${((variantIndex % 3) + 3) % 3}_${Math.round(s * 6)}`,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => this._drawLadybugSprite(octx, 0, scale, variantIndex),
+        thickness
+      );
+      ctx.restore();
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -9097,7 +9276,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
       (octx) => this._drawLadybugSprite(octx, time, scale, variantIndex),
-      Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -9191,6 +9370,30 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil((width + 56) * s);
     const bh = Math.ceil((height + 48) * s);
+    const thickness = Math.max(1.45, Math.min(2.4, 1.6 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const period = (Math.PI * 2) / 6.5; // Smooth slither & rattle cycle (0.967s -> 12.4 FPS)
+      const norm = ((animTimer % period) + period) % period;
+      const frameIdx = Math.floor((norm / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
+      const baseKey = `snake_${Math.round(width)}_${Math.round(height)}_${facingLeft ? 1 : 0}_${((variantIndex % 5) + 5) % 5}_${isInfected ? 1 : 0}_${isDesert ? 1 : 0}_${Math.round(s * 6)}`;
+      ctx.save();
+      ctx.translate(Math.sin(animTimer * 6.5) * 1.1, 0);
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        baseKey,
+        frameIdx,
+        12,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => this._drawSnakeSprite(octx, width, height, facingLeft, qTime, scale, variantIndex, isInfected, isDesert),
+        thickness
+      );
+      ctx.restore();
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -9198,7 +9401,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
       (octx) => this._drawSnakeSprite(octx, width, height, facingLeft, animTimer, scale, variantIndex, isInfected, isDesert),
-      Math.max(1.45, Math.min(2.4, 1.6 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -9563,18 +9766,20 @@ export class GameRenderer {
     isSpeaking: boolean = false,
     hasPitchfork: boolean = true
   ) {
-    const s = Math.max(0.75, Math.abs(scale));
-    const bw = Math.ceil((width + 96) * s);
-    const bh = Math.ceil((height + 70) * s);
+    ctx.save();
+    if (scale !== 1) ctx.scale(scale, scale);
+    const bw = Math.max(136, Math.ceil(width + 88));
+    const bh = Math.max(116, Math.ceil(height + 60));
     this.drawCartoonOutlined(
       ctx,
       bw,
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh * 0.56),
-      (octx) => this._drawFarmerSprite(octx, width, height, facingLeft, animTimer, scale, state, isSpeaking, hasPitchfork),
-      Math.max(1.5, Math.min(2.5, 1.65 * Math.sqrt(s)))
+      (octx) => this._drawFarmerSprite(octx, width, height, facingLeft, animTimer, 1, state, isSpeaking, hasPitchfork),
+      1.6
     );
+    ctx.restore();
   }
 
   private _drawFarmerSprite(
@@ -10122,13 +10327,11 @@ export class GameRenderer {
         const pulse = 0.55 + Math.sin(time * 18) * 0.45;
         const warningW = 220;
 
-        // Pulsating crimson hazard beacon over the targeted land platform
-        const zoneGrad = ctx.createLinearGradient(0, ty - 60, 0, ty + 20);
-        zoneGrad.addColorStop(0, `rgba(239, 68, 68, 0)`);
-        zoneGrad.addColorStop(0.5, `rgba(239, 68, 68, ${pulse * 0.35})`);
-        zoneGrad.addColorStop(1, `rgba(220, 38, 38, ${pulse * 0.75})`);
-        ctx.fillStyle = zoneGrad;
-        ctx.fillRect(tx - warningW / 2, ty - 50, warningW, 70);
+        // Pulsating crimson hazard beacon over the targeted land platform (2 crisp layered bands, zero gradient alloc)
+        ctx.fillStyle = `rgba(239, 68, 68, ${(pulse * 0.24).toFixed(2)})`;
+        ctx.fillRect(tx - warningW / 2, ty - 50, warningW, 38);
+        ctx.fillStyle = `rgba(220, 38, 38, ${(pulse * 0.62).toFixed(2)})`;
+        ctx.fillRect(tx - warningW / 2, ty - 12, warningW, 32);
 
         // Flashing razor teeth outline across land platform
         ctx.strokeStyle = `rgba(254, 240, 138, ${pulse})`;
@@ -10209,8 +10412,9 @@ export class GameRenderer {
         ctx.globalAlpha = 0.45;
       }
 
-      this.drawCartoonOutlined(ctx, 460, 410, 230, 220, (ctx) => {
+      // Scale OUTSIDE drawCartoonOutlined so the offscreen outline buffer is 2.76x smaller (276x248 vs 460x410)
       ctx.scale(bossScale, bossScale);
+      this.drawCartoonOutlined(ctx, 276, 248, 138, 130, (ctx) => {
 
       const isLeft = boss.facing === 'left';
       if (isLeft) ctx.scale(-1, 1);
@@ -10247,18 +10451,19 @@ export class GameRenderer {
       spinAngle = progress * Math.PI * 2; // Full 360 degree spin!
       ctx.rotate(spinAngle);
 
-      // 360 Degree Whirlwind Slash Vortex Ring
+      // 360 Degree Whirlwind Slash Vortex Ring (layered translucent bands, zero radial gradient)
       ctx.save();
       ctx.rotate(-spinAngle);
-      const ringGrad = ctx.createRadialGradient(0, 0, 35, 0, 0, 95);
-      ringGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-      ringGrad.addColorStop(0.65, 'rgba(56, 189, 248, 0.45)');
-      ringGrad.addColorStop(0.85, 'rgba(250, 204, 21, 0.65)');
-      ringGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = ringGrad;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+      ctx.lineWidth = 22;
       ctx.beginPath();
-      ctx.arc(0, 0, 95, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.52)';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(0, 0, 82, 0, Math.PI * 2);
+      ctx.stroke();
 
       // Spiraling 360 wind slash arcs
       for (let a = 0; a < 4; a++) {
@@ -10296,11 +10501,7 @@ export class GameRenderer {
     ctx.rotate(tailAngle);
 
     // Tapered serpentine tail silhouette
-    const tailGrad = ctx.createLinearGradient(-4, -10, -68, 8);
-    tailGrad.addColorStop(0, '#065f46');
-    tailGrad.addColorStop(0.55, '#047857');
-    tailGrad.addColorStop(1, '#022c22');
-    ctx.fillStyle = tailGrad;
+    ctx.fillStyle = '#047857';
     ctx.beginPath();
     ctx.moveTo(4, -9);
     ctx.quadraticCurveTo(-24, -13, -58, -9);
@@ -10397,29 +10598,30 @@ export class GameRenderer {
     const bodyBob = isSlumpedLookingDown ? 8 : (isStunned ? 0 : Math.sin(time * 6) * 3.5);
     const emberPulse = 0.65 + Math.sin(time * 8) * 0.35;
 
-    const torsoGrad = ctx.createRadialGradient(-6, -2 + bodyBob, 8, 2, 12 + bodyBob, 50);
-    torsoGrad.addColorStop(0, '#10b981');
-    torsoGrad.addColorStop(0.55, '#047857');
-    torsoGrad.addColorStop(1, '#022c22');
-    ctx.fillStyle = torsoGrad;
+    ctx.fillStyle = '#047857';
     ctx.beginPath();
     ctx.ellipse(0, 10 + bodyBob, 47, 33, -0.06, 0, Math.PI * 2);
     ctx.fill();
+    // Deep emerald lower belly shading
+    ctx.fillStyle = '#064e3b';
+    ctx.beginPath();
+    ctx.ellipse(2, 20 + bodyBob, 40, 18, -0.04, 0, Math.PI * 2);
+    ctx.fill();
 
     // Sculpted dorsal shoulder ridge highlight
-    ctx.fillStyle = 'rgba(52, 211, 153, 0.38)';
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.42)';
     ctx.beginPath();
     ctx.ellipse(-10, -6 + bodyBob, 30, 13, 0.08, 0, Math.PI * 2);
     ctx.fill();
 
     // Royal Dragon Breastplate with Ribbed Crimson Plates & Glowing Furnace Core
-    const chestGrad = ctx.createLinearGradient(8, -10 + bodyBob, 36, 32 + bodyBob);
-    chestGrad.addColorStop(0, '#b91c1c');
-    chestGrad.addColorStop(0.5, '#991b1b');
-    chestGrad.addColorStop(1, '#450a0a');
-    ctx.fillStyle = chestGrad;
+    ctx.fillStyle = '#991b1b';
     ctx.beginPath();
     ctx.ellipse(21, 11 + bodyBob, 21, 25, 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b91c1c';
+    ctx.beginPath();
+    ctx.ellipse(20, 4 + bodyBob, 16, 14, 0.24, 0, Math.PI * 2);
     ctx.fill();
 
     // Ribbed armored breast scutes with ember glow seams
@@ -10550,12 +10752,7 @@ export class GameRenderer {
     ctx.rotate(wingFlap);
 
     // Sculpted fiery dragon wing membrane web
-    const wingGrad = ctx.createLinearGradient(-22, -24, 24, 34);
-    wingGrad.addColorStop(0, '#7f1d1d');
-    wingGrad.addColorStop(0.42, '#ea580c');
-    wingGrad.addColorStop(0.75, '#b45309');
-    wingGrad.addColorStop(1, '#065f46');
-    ctx.fillStyle = wingGrad;
+    ctx.fillStyle = '#c2410c';
     ctx.beginPath();
     ctx.moveTo(-28, -20);
     ctx.quadraticCurveTo(8, -32, 39, -20);
@@ -10724,13 +10921,13 @@ export class GameRenderer {
     ctx.fill();
 
     // Sculpted Emerald Dragon-Rooster Skull
-    const headGrad = ctx.createRadialGradient(headX - 3, headY - 5, 3, headX, headY, 22);
-    headGrad.addColorStop(0, '#10b981');
-    headGrad.addColorStop(0.6, '#047857');
-    headGrad.addColorStop(1, '#022c22');
-    ctx.fillStyle = headGrad;
+    ctx.fillStyle = '#047857';
     ctx.beginPath();
     ctx.ellipse(headX, headY, 20, 15.5, isSlumpedLookingDown ? 0.35 : 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.ellipse(headX - 3, headY - 4, 13, 8, 0.08, 0, Math.PI * 2);
     ctx.fill();
 
     // Cheek scale armor highlight
@@ -10757,21 +10954,20 @@ export class GameRenderer {
         boss.state !== 'defeated';
       const crownPulse = 0.55 + Math.sin(time * (isCrownVulnerable ? 15 : 7)) * 0.38;
 
-      // Radiant golden aura (intense pulsing target ring when biting/slashing, subtle shield shimmer otherwise)
+      // Radiant golden aura (layered translucent discs, zero radial gradient)
       ctx.save();
       const glowRadius = isCrownVulnerable ? 36 + Math.sin(time * 16) * 4 : 26;
-      const crownGlow = ctx.createRadialGradient(headX, headY - 26, 3, headX, headY - 26, glowRadius);
-      if (isCrownVulnerable) {
-        crownGlow.addColorStop(0, `rgba(255, 255, 255, ${(0.8 * crownPulse).toFixed(2)})`);
-        crownGlow.addColorStop(0.45, `rgba(250, 204, 21, ${(0.65 * crownPulse).toFixed(2)})`);
-        crownGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
-      } else {
-        crownGlow.addColorStop(0, `rgba(254, 240, 138, ${(0.45 * crownPulse).toFixed(2)})`);
-        crownGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
-      }
-      ctx.fillStyle = crownGlow;
+      ctx.fillStyle = isCrownVulnerable
+        ? `rgba(250, 204, 21, ${(0.36 * crownPulse).toFixed(2)})`
+        : `rgba(250, 204, 21, ${(0.22 * crownPulse).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(headX, headY - 26, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isCrownVulnerable
+        ? `rgba(255, 255, 255, ${(0.52 * crownPulse).toFixed(2)})`
+        : `rgba(254, 240, 138, ${(0.34 * crownPulse).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(headX, headY - 26, glowRadius * 0.52, 0, Math.PI * 2);
       ctx.fill();
 
       if (isCrownVulnerable) {
@@ -10787,11 +10983,7 @@ export class GameRenderer {
       ctx.restore();
 
       // Royal 5-Point Solid Gold Crown Spires (progressively chips away at 1 and 2 breaks!)
-      const goldGrad = ctx.createLinearGradient(headX - 18, headY - 46, headX + 18, headY - 12);
-      goldGrad.addColorStop(0, crownFlash || (isCrownVulnerable && Math.floor(time * 12) % 2 === 0) ? '#ffffff' : '#fef08a');
-      goldGrad.addColorStop(0.45, crownFlash ? '#fef08a' : '#facc15');
-      goldGrad.addColorStop(1, crownFlash ? '#fde047' : '#d97706');
-      ctx.fillStyle = goldGrad;
+      ctx.fillStyle = crownFlash || (isCrownVulnerable && Math.floor(time * 12) % 2 === 0) ? '#fef08a' : '#facc15';
       ctx.beginPath();
       ctx.moveTo(headX - 17, headY - 13);
       if (crownHits < 2) {
@@ -10902,11 +11094,7 @@ export class GameRenderer {
     ctx.fill();
 
     // Upper Razor Hooked Dragon-Raptor Beak
-    const beakGrad = ctx.createLinearGradient(headX + 10, headY - 8, headX + 36, headY + 6);
-    beakGrad.addColorStop(0, '#fbbf24');
-    beakGrad.addColorStop(0.65, '#f59e0b');
-    beakGrad.addColorStop(1, '#b45309');
-    ctx.fillStyle = beakGrad;
+    ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
     ctx.moveTo(headX + 10, headY - 8);
     ctx.quadraticCurveTo(headX + 36, headY - 4, headX + 37, headY + 6);
@@ -10936,13 +11124,13 @@ export class GameRenderer {
 
     // Molten furnace glow inside open maw + sharp ivory dragon fangs!
     if (jawDrop > 3) {
-      const mawGlow = ctx.createRadialGradient(headX + 18, headY + 5 + jawDrop * 0.4, 1, headX + 18, headY + 5 + jawDrop * 0.4, 15);
-      mawGlow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
-      mawGlow.addColorStop(0.55, 'rgba(249, 115, 22, 0.72)');
-      mawGlow.addColorStop(1, 'rgba(185, 28, 28, 0)');
-      ctx.fillStyle = mawGlow;
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.72)';
       ctx.beginPath();
       ctx.ellipse(headX + 18, headY + 5 + jawDrop * 0.45, 11.5, 5 + jawDrop * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.92)';
+      ctx.beginPath();
+      ctx.ellipse(headX + 18, headY + 5 + jawDrop * 0.42, 6.5, 2.8 + jawDrop * 0.16, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#ffffff';
@@ -11003,13 +11191,17 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.arc(headX + 6, headY - 3, eyeR, 0, Math.PI * 2);
       ctx.fill();
-      const irisGrad = ctx.createRadialGradient(headX + 6, headY - 3, 1, headX + 6, headY - 3, eyeR - 1);
-      irisGrad.addColorStop(0, '#fef08a');
-      irisGrad.addColorStop(0.5, '#f97316');
-      irisGrad.addColorStop(1, '#dc2626');
-      ctx.fillStyle = irisGrad;
+      ctx.fillStyle = '#dc2626';
       ctx.beginPath();
       ctx.arc(headX + 6, headY - 3, eyeR - 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(headX + 6, headY - 3, eyeR - 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(headX + 6, headY - 3, eyeR - 3.6, 0, Math.PI * 2);
       ctx.fill();
       // Sharp vertical dragon slit pupil
       ctx.fillStyle = '#0f172a';
@@ -11066,7 +11258,7 @@ export class GameRenderer {
       }
     }
 
-      }, 2.4);
+      }, 1.45);
       ctx.restore();
     }
 
@@ -11078,15 +11270,17 @@ export class GameRenderer {
         if (swX < -40 || swX > this.canvas.width + 40) return;
 
         ctx.save();
-        const swGrad = ctx.createRadialGradient(swX, swY, 2, swX, swY, sw.radius);
-        swGrad.addColorStop(0, '#fef08a');
-        swGrad.addColorStop(0.4, '#f97316');
-        swGrad.addColorStop(0.85, '#ef4444');
-        swGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
-
-        ctx.fillStyle = swGrad;
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.72)';
         ctx.beginPath();
         ctx.ellipse(swX, swY, sw.radius * 1.3, sw.radius * 0.9, 0, Math.PI, 0, false);
+        ctx.fill();
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.ellipse(swX, swY, sw.radius * 0.92, sw.radius * 0.62, 0, Math.PI, 0, false);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.ellipse(swX, swY, sw.radius * 0.45, sw.radius * 0.32, 0, Math.PI, 0, false);
         ctx.fill();
 
         ctx.strokeStyle = '#fef08a';
@@ -11139,14 +11333,17 @@ export class GameRenderer {
       if (burstAlpha > 0) {
         ctx.save();
         const blastR = 65 + t * 295;
-        const ashGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, blastR);
-        ashGrad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(1, burstAlpha * 1.25)})`);
-        ashGrad.addColorStop(0.32, `rgba(253, 224, 71, ${burstAlpha * 0.9})`);
-        ashGrad.addColorStop(0.65, `rgba(203, 213, 225, ${burstAlpha * 0.55})`);
-        ashGrad.addColorStop(1, 'rgba(148, 163, 184, 0)');
-        ctx.fillStyle = ashGrad;
+        ctx.fillStyle = `rgba(203, 213, 225, ${(burstAlpha * 0.42).toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(cx, cy, blastR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(253, 224, 71, ${(burstAlpha * 0.68).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, blastR * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, burstAlpha * 0.95).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, blastR * 0.3, 0, Math.PI * 2);
         ctx.fill();
 
         // Crisp 8-bit expanding shockwave rings
@@ -11220,21 +11417,15 @@ export class GameRenderer {
         const baseRadius = proj.radius * (1.1 + progress * 1.4);
         const smokeOffsetY = -progress * 18; // Smoke rises
 
-        // Core residual spark fading out rapidly
+        // Core residual spark fading out rapidly (layered discs, zero radial gradient)
         if (fadeRatio > 0.4) {
-          const coreGrad = ctx.createRadialGradient(0, smokeOffsetY * 0.3, 0, 0, smokeOffsetY * 0.3, baseRadius * 0.6);
-          if (isDeflected) {
-            coreGrad.addColorStop(0, 'rgba(224, 242, 254, 0.9)');
-            coreGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.4)');
-            coreGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          } else {
-            coreGrad.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
-            coreGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.4)');
-            coreGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
-          }
-          ctx.fillStyle = coreGrad;
+          ctx.fillStyle = isDeflected ? 'rgba(56, 189, 248, 0.42)' : 'rgba(249, 115, 22, 0.42)';
           ctx.beginPath();
           ctx.arc(0, smokeOffsetY * 0.3, baseRadius * 0.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = isDeflected ? 'rgba(224, 242, 254, 0.85)' : 'rgba(254, 240, 138, 0.85)';
+          ctx.beginPath();
+          ctx.arc(0, smokeOffsetY * 0.3, baseRadius * 0.32, 0, Math.PI * 2);
           ctx.fill();
         }
 
@@ -11283,19 +11474,13 @@ export class GameRenderer {
       const pulse = Math.sin(time * 18) * 3;
       const r = proj.radius + pulse;
 
-      const haloGrad = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r + 12);
-      if (isDeflected) {
-        haloGrad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
-        haloGrad.addColorStop(0.6, 'rgba(2, 132, 199, 0.45)');
-        haloGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      } else {
-        haloGrad.addColorStop(0, 'rgba(249, 115, 22, 0.9)');
-        haloGrad.addColorStop(0.6, 'rgba(220, 38, 38, 0.5)');
-        haloGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
-      }
-      ctx.fillStyle = haloGrad;
+      ctx.fillStyle = isDeflected ? 'rgba(56, 189, 248, 0.32)' : 'rgba(249, 115, 22, 0.34)';
       ctx.beginPath();
-      ctx.arc(0, 0, r + 12, 0, Math.PI * 2);
+      ctx.arc(0, 0, r + 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isDeflected ? 'rgba(2, 132, 199, 0.52)' : 'rgba(220, 38, 38, 0.52)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = isDeflected ? '#38bdf8' : '#ea580c';
@@ -11344,15 +11529,18 @@ export class GameRenderer {
 
     ctx.save();
 
-    // 1. Mouth ignition flash & flare at Cockatrice's beak
-    const flareGrad = ctx.createRadialGradient(smx, smy, 4, smx, smy, 52);
-    flareGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
-    flareGrad.addColorStop(0.25, 'rgba(254, 240, 138, 0.9)');
-    flareGrad.addColorStop(0.65, 'rgba(249, 115, 22, 0.65)');
-    flareGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
-    ctx.fillStyle = flareGrad;
+    // 1. Mouth ignition flash & flare at Cockatrice's beak (layered discs, zero radial gradient)
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.45)';
     ctx.beginPath();
-    ctx.arc(smx, smy, 52, 0, Math.PI * 2);
+    ctx.arc(smx, smy, 50, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.82)';
+    ctx.beginPath();
+    ctx.arc(smx, smy, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(smx, smy, 13, 0, Math.PI * 2);
     ctx.fill();
 
     // 2. Continuous Directional Inferno Beam pointed directly at player / shield
@@ -11360,7 +11548,7 @@ export class GameRenderer {
     ctx.translate(smx, smy);
     ctx.rotate(flameAngle);
 
-    const segments = 20;
+    const segments = 12;
     const stepDist = flameReach / segments;
 
     // A. Outer Roaring Crimson & Orange Heat Cone
@@ -11479,15 +11667,18 @@ export class GameRenderer {
 
     // 3. Shield Deflection Climax: Flame crashes right into the player's shield!
     if (isBlocking) {
-      // A. Shield Energy Dome Aura (centered at the player)
-      const barrierGrad = ctx.createRadialGradient(impactDist + 10, 0, 8, impactDist + 10, 0, 52);
-      barrierGrad.addColorStop(0, 'rgba(56, 189, 248, 0.95)');
-      barrierGrad.addColorStop(0.4, 'rgba(14, 165, 233, 0.65)');
-      barrierGrad.addColorStop(0.75, 'rgba(250, 204, 21, 0.7)');
-      barrierGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = barrierGrad;
+      // A. Shield Energy Dome Aura (layered translucent discs, zero radial gradient)
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.34)';
       ctx.beginPath();
-      ctx.arc(impactDist + 10, 0, 52, 0, Math.PI * 2);
+      ctx.arc(impactDist + 10, 0, 50, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.52)';
+      ctx.beginPath();
+      ctx.arc(impactDist + 10, 0, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+      ctx.beginPath();
+      ctx.arc(impactDist + 10, 0, 18, 0, Math.PI * 2);
       ctx.fill();
 
       // B. Curved Deflection Barrier Shockwave (facing back against the flame!)
@@ -11523,15 +11714,18 @@ export class GameRenderer {
         ctx.fillRect(sparkX, sparkY, 3.5, 3.5);
       }
     } else {
-      // Not blocking: Fiery explosion engulfing the player!
-      const burstGrad = ctx.createRadialGradient(distToPlayer, 0, 6, distToPlayer, 0, 48);
-      burstGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-      burstGrad.addColorStop(0.35, 'rgba(249, 115, 22, 0.85)');
-      burstGrad.addColorStop(0.7, 'rgba(239, 68, 68, 0.6)');
-      burstGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = burstGrad;
+      // Not blocking: Fiery explosion engulfing the player (layered discs, zero radial gradient)
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
       ctx.beginPath();
       ctx.arc(distToPlayer, 0, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.72)';
+      ctx.beginPath();
+      ctx.arc(distToPlayer, 0, 30, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+      ctx.beginPath();
+      ctx.arc(distToPlayer, 0, 14, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -12144,13 +12338,11 @@ export class GameRenderer {
 
     ctx.save();
 
-    // 1. Radiant Outer Glow (Golden & Crimson Cock a Doodle Aura)
-    const auraGrad = ctx.createRadialGradient(w / 2, barY + barH / 2, barW * 0.2, w / 2, barY + barH / 2, barW * 0.6);
-    auraGrad.addColorStop(0, 'rgba(250, 204, 21, 0.45)');
-    auraGrad.addColorStop(0.6, 'rgba(239, 68, 68, 0.25)');
-    auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = auraGrad;
-    ctx.fillRect(barX - 40, barY - 32, barW + 80, barH + 74);
+    // 1. Radiant Outer Glow (layered translucent frame, zero radial gradient)
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+    ctx.fillRect(barX - 24, barY - 18, barW + 48, barH + 36);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+    ctx.fillRect(barX - 15, barY - 11, barW + 30, barH + 22);
 
     // 2. Heavy Obsidian & Yellow Gold Frame
     ctx.fillStyle = '#090d16';
@@ -12183,37 +12375,16 @@ export class GameRenderer {
     ctx.font = '700 13px "Silkscreen", monospace';
 
     const titleText = "The Cockatrice";
-    const textGrad = ctx.createLinearGradient(w / 2 - 100, 0, w / 2 + 100, 0);
-    if (boss.phase === 3) {
-      // Max Rage colorful gradient (Ruby, Magenta, Gold, Amber)
-      textGrad.addColorStop(0, '#fde047');
-      textGrad.addColorStop(0.25, '#f43f5e');
-      textGrad.addColorStop(0.5, '#ec4899');
-      textGrad.addColorStop(0.75, '#a855f7');
-      textGrad.addColorStop(1, '#38bdf8');
-    } else if (boss.phase === 2) {
-      // Inferno Rage colorful gradient (Gold, Orange, Crimson, Flame)
-      textGrad.addColorStop(0, '#facc15');
-      textGrad.addColorStop(0.3, '#f97316');
-      textGrad.addColorStop(0.7, '#ef4444');
-      textGrad.addColorStop(1, '#fbbf24');
-    } else {
-      // Sky Rage colorful gradient (Cyan, Amber, Emerald, Gold)
-      textGrad.addColorStop(0, '#38bdf8');
-      textGrad.addColorStop(0.35, '#fde047');
-      textGrad.addColorStop(0.7, '#f59e0b');
-      textGrad.addColorStop(1, '#4ade80');
-    }
+    const titleFill = boss.phase === 3 ? '#f43f5e' : (boss.phase === 2 ? '#f97316' : '#fde047');
 
-    // Outer dark stroke & crisp pixel drop shadow (zero shadowBlur lag)
+    // Outer dark stroke & crisp pixel drop shadow (zero shadowBlur or gradient alloc)
     ctx.strokeStyle = '#090d16';
     ctx.lineWidth = 3.5;
     ctx.strokeText(titleText, w / 2, barY - 14);
     ctx.fillStyle = '#090d16';
     ctx.fillText(titleText, w / 2 + 2, barY - 12);
 
-    // Colorful phase gradient fill
-    ctx.fillStyle = textGrad;
+    ctx.fillStyle = titleFill;
     ctx.fillText(titleText, w / 2, barY - 14);
 
     // Colorful gem accents flanking his title
@@ -12264,27 +12435,12 @@ export class GameRenderer {
 
       if (cubeFraction > 0) {
         const fillCubeW = cubeW * cubeFraction;
-        const cubeGrad = ctx.createLinearGradient(cx, cubeStartY, cx, cubeStartY + cubeH);
-
-        if (boss.phase === 3) {
-          cubeGrad.addColorStop(0, '#fde047');
-          cubeGrad.addColorStop(0.3, '#f43f5e');
-          cubeGrad.addColorStop(0.7, '#9333ea');
-          cubeGrad.addColorStop(1, '#4c0519');
-        } else if (boss.phase === 2) {
-          cubeGrad.addColorStop(0, '#fef08a');
-          cubeGrad.addColorStop(0.3, '#ea580c');
-          cubeGrad.addColorStop(0.7, '#dc2626');
-          cubeGrad.addColorStop(1, '#7f1d1d');
-        } else {
-          cubeGrad.addColorStop(0, '#fef08a');
-          cubeGrad.addColorStop(0.35, '#facc15');
-          cubeGrad.addColorStop(0.7, '#ca8a04');
-          cubeGrad.addColorStop(1, '#78350f');
-        }
-
-        ctx.fillStyle = cubeGrad;
+        const topColor = boss.phase === 3 ? '#f43f5e' : (boss.phase === 2 ? '#ea580c' : '#facc15');
+        const botColor = boss.phase === 3 ? '#9333ea' : (boss.phase === 2 ? '#dc2626' : '#ca8a04');
+        ctx.fillStyle = botColor;
         ctx.fillRect(cx, cubeStartY, fillCubeW, cubeH);
+        ctx.fillStyle = topColor;
+        ctx.fillRect(cx, cubeStartY, fillCubeW, Math.ceil(cubeH * 0.55));
 
         // 3D Bevel Highlight across top & left edge of health cube
         ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
@@ -12692,18 +12848,19 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Subtle toxic-emerald venom shimmer around the chicken while poisoned
+    // Subtle toxic-emerald venom shimmer around the chicken while poisoned (layered discs, zero radial gradient)
     if ((player.poisonTimer ?? 0) > 0) {
       const ctx = this.ctx;
       const pulse = 0.25 + Math.sin(time * 9) * 0.14;
+      const pr = Math.max(player.width, player.height) * 0.82;
       ctx.save();
-      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(player.width, player.height) * 0.85);
-      grad.addColorStop(0, `rgba(74, 222, 128, ${pulse})`);
-      grad.addColorStop(0.65, `rgba(22, 163, 74, ${pulse * 0.55})`);
-      grad.addColorStop(1, 'rgba(22, 163, 74, 0)');
-      ctx.fillStyle = grad;
+      ctx.fillStyle = `rgba(22, 163, 74, ${(pulse * 0.45).toFixed(2)})`;
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(player.width, player.height) * 0.85, 0, Math.PI * 2);
+      ctx.arc(cx, cy, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(74, 222, 128, ${(pulse * 0.72).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, pr * 0.55, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -12744,14 +12901,14 @@ export class GameRenderer {
     ctx.translate(cx, cy);
     ctx.scale(dir * scale, scale);
 
-    // Glowing electric cyan-yellow X-ray silhouette aura
-    const auraGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-    auraGrad.addColorStop(0, 'rgba(56, 189, 248, 0.72)');
-    auraGrad.addColorStop(0.65, 'rgba(254, 240, 138, 0.42)');
-    auraGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    ctx.fillStyle = auraGrad;
+    // Glowing electric cyan-yellow X-ray silhouette aura (layered discs, zero radial gradient)
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.32)';
     ctx.beginPath();
     ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.58)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
     ctx.fill();
 
     // Dark X-ray chicken silhouette body + spiky shocked comb/tail
@@ -14537,22 +14694,7 @@ export class GameRenderer {
     // Roast color gradient:
     // Rooster: Fiery roasted paprika, dark bronzed molasses, golden crispy crust
     // Hen: Sweet honey-butter basting glaze, rich golden-amber, delicate caramelized edges
-    const bodyGrad = ctx.createRadialGradient(-3, walkBounce - 3, 2, 0, walkBounce, bodyW + 4);
-    if (isRooster) {
-      bodyGrad.addColorStop(0, '#fef08a'); // Sizzling butter highlight
-      bodyGrad.addColorStop(0.2, '#f59e0b'); // Golden crispy roast
-      bodyGrad.addColorStop(0.55, '#d97706'); // Deep amber
-      bodyGrad.addColorStop(0.85, '#92400e'); // Roasted mahogany
-      bodyGrad.addColorStop(1, '#451a03'); // Charred crispy edge
-    } else {
-      bodyGrad.addColorStop(0, '#fffbeb'); // Creamy honey butter
-      bodyGrad.addColorStop(0.25, '#fbbf24'); // Honey glaze
-      bodyGrad.addColorStop(0.65, '#d97706'); // Warm cinnamon roast
-      bodyGrad.addColorStop(0.9, '#b45309'); // Golden brown
-      bodyGrad.addColorStop(1, '#78350f'); // Delicate roasted crust
-    }
-
-    ctx.fillStyle = bodyGrad;
+    ctx.fillStyle = isRooster ? '#d97706' : '#f59e0b';
     ctx.beginPath();
     if (isBaby) {
       // Cute bite-sized golden-crispy tender / nugget
@@ -14635,12 +14777,8 @@ export class GameRenderer {
     ctx.translate(-bodyW * 0.1, 1 + walkBounce);
     ctx.rotate(wingRot);
 
-    // Roasted wing drumette gradient
-    const wingGrad = ctx.createLinearGradient(0, -4, 0, 8);
-    wingGrad.addColorStop(0, '#f59e0b');
-    wingGrad.addColorStop(0.6, '#b45309');
-    wingGrad.addColorStop(1, '#78350f');
-    ctx.fillStyle = wingGrad;
+    // Roasted wing drumette (flat crisp 8-bit shade, zero gradient alloc)
+    ctx.fillStyle = '#b45309';
     ctx.beginPath();
     ctx.ellipse(0, 0, isBaby ? 5.5 : (isAdult ? 11 : 8), isBaby ? 4 : (isAdult ? 7 : 5.5), -0.2, 0, Math.PI * 2);
     ctx.fill();
@@ -15975,19 +16113,24 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Intro story banner text
+    // Intro story banner text (crisp 8-bit drop shadow — zero shadowBlur lag)
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#fef08a';
     ctx.font = '700 20px "Silkscreen", monospace';
-    ctx.shadowColor = '#000000';
-    ctx.shadowBlur = 8;
     if (hasCompletedGame) {
+      ctx.fillStyle = '#000000';
+      ctx.fillText("★ THE REBORN ROYAL CHAMPION ★", w / 2 + 2, h * 0.20 + 2);
+      ctx.fillStyle = '#fef08a';
       ctx.fillText("★ THE REBORN ROYAL CHAMPION ★", w / 2, h * 0.20);
       ctx.font = '700 13px "Silkscreen", monospace';
+      ctx.fillStyle = '#000000';
+      ctx.fillText("Crowned Victor of the Cockatrice Summit", w / 2 + 2, h * 0.25 + 2);
       ctx.fillStyle = '#facc15';
       ctx.fillText("Crowned Victor of the Cockatrice Summit", w / 2, h * 0.25);
     } else {
+      ctx.fillStyle = '#000000';
+      ctx.fillText("A Little Chick's Big Adventure Begins!", w / 2 + 2, h * 0.22 + 2);
+      ctx.fillStyle = '#fef08a';
       ctx.fillText("A Little Chick's Big Adventure Begins!", w / 2, h * 0.22);
     }
 
@@ -16011,10 +16154,11 @@ export class GameRenderer {
     ctx.fillRect(barX + 2, barY + 2, fillW, 4);
 
     ctx.font = '700 10px "Silkscreen", monospace';
+    const loadLabel = pct >= 100 ? "READY! 100%" : `LOADING WORLD 1... ${pct}%`;
+    ctx.fillStyle = '#000000';
+    ctx.fillText(loadLabel, w / 2 + 1, barY + 14);
     ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = '#000000';
-    ctx.shadowBlur = 4;
-    ctx.fillText(pct >= 100 ? "READY! 100%" : `LOADING WORLD 1... ${pct}%`, w / 2, barY + 13);
+    ctx.fillText(loadLabel, w / 2, barY + 13);
 
     if (pct >= 100) {
       const btnW = Math.min(320, w - 36);
@@ -16033,7 +16177,6 @@ export class GameRenderer {
 
       ctx.font = '700 11px "Silkscreen", monospace';
       ctx.fillStyle = '#0f172a';
-      ctx.shadowBlur = 0;
       ctx.fillText("▶ TAP SCREEN TO PLAY ◀", w / 2, btnY + 21);
     }
     ctx.restore();
@@ -16360,11 +16503,11 @@ export class GameRenderer {
     ctx.save();
     ctx.textAlign = 'center';
 
-    // Title banner: "★ VICTORY OF THE ROOST ★"
-    ctx.fillStyle = '#fef08a';
+    // Title banner: "★ VICTORY OF THE ROOST ★" (crisp pixel drop shadow, zero shadowBlur)
     ctx.font = '900 24px "Silkscreen", monospace';
-    ctx.shadowColor = '#000000';
-    ctx.shadowBlur = 12;
+    ctx.fillStyle = '#000000';
+    ctx.fillText("★ VICTORY OF THE ROOST ★", w / 2 + 2, Math.max(30, h * 0.105) + 2);
+    ctx.fillStyle = '#fef08a';
     ctx.fillText("★ VICTORY OF THE ROOST ★", w / 2, Math.max(30, h * 0.105));
 
     // Sign replacing "All 30 Stages...": "You Did It!"
@@ -16397,10 +16540,10 @@ export class GameRenderer {
     ctx.fillRect(didItX + didItW - 9, didItY + didItH - 9, 3, 3);
 
     // "You Did It!" text
-    ctx.fillStyle = '#fde047';
     ctx.font = '700 15px "Silkscreen", monospace';
-    ctx.shadowColor = '#000000';
-    ctx.shadowBlur = 6;
+    ctx.fillStyle = '#000000';
+    ctx.fillText("You Did It!", w / 2 + 1, didItY + 24);
+    ctx.fillStyle = '#fde047';
     ctx.fillText("You Did It!", w / 2, didItY + 23);
 
     // Down sign: "Thanks for Playing" (Epilogue removed)
@@ -16433,10 +16576,10 @@ export class GameRenderer {
     ctx.fillRect(thanksX + thanksW - 10, thanksY + thanksH - 10, 3, 3);
 
     // "Thanks for Playing" text
-    ctx.fillStyle = '#38bdf8';
     ctx.font = '700 14px "Silkscreen", monospace';
-    ctx.shadowColor = '#0284c7';
-    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#0284c7';
+    ctx.fillText("★ Thanks for Playing ★", w / 2 + 1, thanksY + 25);
+    ctx.fillStyle = '#38bdf8';
     ctx.fillText("★ Thanks for Playing ★", w / 2, thanksY + 24);
 
     // Sign button right below: "TAP SCREEN TO RETURN TO MENU" (only once celebration has finished!)
@@ -16471,10 +16614,10 @@ export class GameRenderer {
       ctx.fillRect(btnX + 5, btnY + 5, btnW - 10, btnH - 10);
 
       // Button text
-      ctx.fillStyle = '#fef08a';
       ctx.font = '700 11px "Silkscreen", monospace';
-      ctx.shadowColor = '#000000';
-      ctx.shadowBlur = 6;
+      ctx.fillStyle = '#000000';
+      ctx.fillText("▶ TAP SCREEN TO RETURN TO MENU ◀", w / 2 + 1, btnY + 25 + pulse * 0.4);
+      ctx.fillStyle = '#fef08a';
       ctx.fillText("▶ TAP SCREEN TO RETURN TO MENU ◀", w / 2, btnY + 24 + pulse * 0.4);
     }
 
@@ -16716,14 +16859,12 @@ export class GameRenderer {
     const w = this.canvas.width;
     const h = this.canvas.height;
 
-    // 1. Sun-drenched Sahara Sky Gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-    skyGrad.addColorStop(0, '#0284c7');
-    skyGrad.addColorStop(0.28, '#38bdf8');
-    skyGrad.addColorStop(0.58, '#fcd34d');
-    skyGrad.addColorStop(0.84, '#fb923c');
-    skyGrad.addColorStop(1, '#ea580c');
-    ctx.fillStyle = skyGrad;
+    // 1. Sun-drenched Sahara Sky Gradient (cached)
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `sky_desert_${h}`,
+      0, 0, 0, h,
+      [[0, '#0284c7'], [0.28, '#38bdf8'], [0.58, '#fcd34d'], [0.84, '#fb923c'], [1, '#ea580c']]
+    );
     ctx.fillRect(0, 0, w, h);
 
     // 2. Blazing Desert Sun with pulsing mirage halo
@@ -17079,14 +17220,40 @@ export class GameRenderer {
     const hasLoot = carryingShield || carryingSword;
     const bw = Math.ceil((hasLoot ? 142 : 116) * s);
     const bh = Math.ceil((hasLoot ? 132 : 96) * s);
+    const anchorY = Math.ceil(bh * (hasLoot ? 0.42 : 0.5));
+    const thickness = Math.max(1.45, Math.min(2.4, 1.65 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const fCount = isPerched ? 6 : 12;
+      const period = isPerched ? (Math.PI * 2) / 2.2 : (Math.PI * 2) / 10.5;
+      const norm = ((animTime % period) + period) % period;
+      const frameIdx = Math.floor((norm / period) * fCount) % fCount;
+      const qTime = (frameIdx / fCount) * period;
+      const baseKey = `falcon_${flipLeft ? 1 : 0}_${((variantIndex % 4) + 4) % 4}_${carryingShield ? 1 : 0}_${carryingSword ? 1 : 0}_${isPerched ? 1 : 0}_${Math.round(s * 6)}`;
+      ctx.save();
+      if (!isPerched) ctx.translate(0, Math.sin(animTime * 10.5) * 1.4);
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        baseKey,
+        frameIdx,
+        fCount,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        anchorY,
+        (octx) => this._drawFalconSprite(octx, _width, _height, flipLeft, qTime, scale, variantIndex, carryingShield, carryingSword, isPerched),
+        thickness
+      );
+      ctx.restore();
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
       bh,
       Math.ceil(bw / 2),
-      Math.ceil(bh * (hasLoot ? 0.42 : 0.5)),
+      anchorY,
       (octx) => this._drawFalconSprite(octx, _width, _height, flipLeft, animTime, scale, variantIndex, carryingShield, carryingSword, isPerched),
-      Math.max(1.45, Math.min(2.4, 1.65 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -17662,14 +17829,17 @@ export class GameRenderer {
     const bh = Math.ceil(78 * s);
     const thickness = Math.max(1.3, Math.min(2.2, 1.5 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const frameIdx = Math.floor((((this.lastRenderTime % 1.8) + 1.8) % 1.8) / 0.3);
-      const qTime = frameIdx * 0.3;
+      const frameIdx = Math.floor((((animTime % 1.2) + 1.2) % 1.2) / 0.1);
+      const qTime = frameIdx * 0.1;
       const baseKey = `sandcat_${Math.abs(variantIndex) % 4}_${flipLeft ? 1 : 0}_${isBaby ? 1 : 0}_${activity}_${Math.round(s * 6)}`;
+      ctx.save();
+      const strideBob = activity === 'walk' ? -Math.abs(Math.sin(animTime * 6)) * 1.2 : Math.sin(animTime * 2.6) * 0.4;
+      ctx.translate(0, strideBob);
       this.drawCyclicOutlinedStamp(
         ctx,
         baseKey,
         frameIdx,
-        6,
+        12,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -17677,6 +17847,7 @@ export class GameRenderer {
         (octx) => this._drawSandCatSprite(octx, qTime, scale, flipLeft, variantIndex, isBaby, activity),
         thickness
       );
+      ctx.restore();
       return;
     }
     this.drawCartoonOutlined(
@@ -18006,29 +18177,32 @@ export class GameRenderer {
     // Spacious wide sea horizon starting at y = 240 so the boat has over 2x vertical steering room!
     const seaTopY = Math.round(240 - camera.y);
 
-    // 1. Clean Open Coastal Azure Sky (background islands, cliffs & lighthouse removed)
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, Math.max(1, seaTopY));
-    skyGrad.addColorStop(0, '#0369a1');
-    skyGrad.addColorStop(0.52, '#38bdf8');
-    skyGrad.addColorStop(1, '#bae6fd');
-    ctx.fillStyle = skyGrad;
+    // 1. Clean Open Coastal Azure Sky (cached)
+    const skyH = Math.max(1, seaTopY);
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `sky_coast_${skyH}`,
+      0, 0, 0, skyH,
+      [[0, '#0369a1'], [0.52, '#38bdf8'], [1, '#bae6fd']]
+    );
     ctx.fillRect(0, 0, w, seaTopY + 4);
 
-    // 2. Identical Sea-Like Ocean Texture Seamlessly Extending Underneath!
-    const seaGrad = ctx.createLinearGradient(0, seaTopY, 0, h);
-    seaGrad.addColorStop(0, '#0ea5e9');
-    seaGrad.addColorStop(0.28, '#0284c7');
-    seaGrad.addColorStop(0.7, '#0369a1');
-    seaGrad.addColorStop(1, '#0c4a6e');
-    ctx.fillStyle = seaGrad;
+    // 2. Identical Sea-Like Ocean Texture Seamlessly Extending Underneath (cached)
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `sea_coast_${seaTopY}_${h}`,
+      0, seaTopY, 0, h,
+      [[0, '#0ea5e9'], [0.28, '#0284c7'], [0.7, '#0369a1'], [1, '#0c4a6e']]
+    );
     ctx.fillRect(0, seaTopY, w, Math.max(0, h - seaTopY + 40));
 
-    // Exact same animated whitecap wave crest ribbon along water surface with crisp black cartoon outline
+    // Animated whitecap wave crest ribbon (batched into 2 fillStyle passes!)
+    ctx.fillStyle = '#09090b';
     for (let x = 0; x < w; x += 22) {
       const waveY = Math.sin((x + camera.x) * 0.045 + time * 4.2) * 3.5;
-      ctx.fillStyle = '#09090b';
       ctx.fillRect(Math.round(x) - 1, Math.round(seaTopY + waveY - 3), 18, 6);
-      ctx.fillStyle = '#e0f2fe';
+    }
+    ctx.fillStyle = '#e0f2fe';
+    for (let x = 0; x < w; x += 22) {
+      const waveY = Math.sin((x + camera.x) * 0.045 + time * 4.2) * 3.5;
       ctx.fillRect(Math.round(x), Math.round(seaTopY + waveY - 2), 16, 4);
     }
 
@@ -18056,17 +18230,16 @@ export class GameRenderer {
     if (endSX <= startSX) return;
 
     // Wide open sea top surface sits 145px above the center sailing lane (y = 240 for waterLevelY = 385)
-    const topY = (waterLevelY - 145) - camera.y;
+    const topY = Math.round((waterLevelY - 145) - camera.y);
     const waterH = Math.max(0, this.canvas.height - topY + 40);
 
     ctx.save();
-    // Main turquoise-to-deep-cobalt ocean body
-    const grad = ctx.createLinearGradient(0, topY, 0, this.canvas.height);
-    grad.addColorStop(0, 'rgba(14, 165, 233, 0.86)');
-    grad.addColorStop(0.28, 'rgba(2, 132, 199, 0.92)');
-    grad.addColorStop(0.7, 'rgba(3, 105, 161, 0.96)');
-    grad.addColorStop(1, 'rgba(12, 74, 110, 0.98)');
-    ctx.fillStyle = grad;
+    // Main turquoise-to-deep-cobalt ocean body (cached gradient)
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `water_coast_${topY}_${this.canvas.height}`,
+      0, topY, 0, this.canvas.height,
+      [[0, 'rgba(14, 165, 233, 0.86)'], [0.28, 'rgba(2, 132, 199, 0.92)'], [0.7, 'rgba(3, 105, 161, 0.96)'], [1, 'rgba(12, 74, 110, 0.98)']]
+    );
     ctx.fillRect(startSX, topY, endSX - startSX, waterH);
 
     // Animated whitecap wave crest ribbon along water surface (batched into 2 fillStyle passes!)
@@ -18766,6 +18939,31 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(110 * s);
     const bh = Math.ceil(86 * s);
+    const thickness = Math.max(1.5, Math.min(2.5, 1.7 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const freq = isLunging ? 15 : 6.2;
+      const period = (Math.PI * 2) / freq;
+      const norm = ((animTime % period) + period) % period;
+      const frameIdx = Math.floor((norm / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
+      const baseKey = `shark_${flipLeft ? 1 : 0}_${((variantIndex % 4) + 4) % 4}_${isLunging ? 1 : 0}_${Math.round(s * 6)}`;
+      ctx.save();
+      ctx.rotate(Math.sin(animTime * freq) * 0.035);
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        baseKey,
+        frameIdx,
+        12,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh * 0.56),
+        (octx) => this._drawSharkSprite(octx, qTime, scale, flipLeft, variantIndex, isLunging),
+        thickness
+      );
+      ctx.restore();
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -18773,7 +18971,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh * 0.56),
       (octx) => this._drawSharkSprite(octx, animTime, scale, flipLeft, variantIndex, isLunging),
-      Math.max(1.5, Math.min(2.5, 1.7 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -19078,14 +19276,18 @@ export class GameRenderer {
     const bh = Math.ceil(84 * s);
     const thickness = Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const frameIdx = Math.floor((((this.lastRenderTime % 1.2) + 1.2) % 1.2) / 0.2);
-      const qTime = frameIdx * 0.2;
+      const frameIdx = Math.floor((((animTime % 0.72) + 0.72) % 0.72) / 0.06);
+      const qTime = frameIdx * 0.06;
       const baseKey = `gull_${Math.abs(variantIndex) % 4}_${flipLeft ? 1 : 0}_${activity}_${hasFish ? caughtFishSpecies : '0'}_${Math.round(s * 6)}`;
+      ctx.save();
+      if (activity !== 'resting_on_raft' && activity !== 'resting_on_rock' && activity !== 'eaten') {
+        ctx.translate(0, Math.sin(animTime * 8.5) * 1.6);
+      }
       this.drawCyclicOutlinedStamp(
         ctx,
         baseKey,
         frameIdx,
-        6,
+        12,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -19093,6 +19295,7 @@ export class GameRenderer {
         (octx) => this._drawSeagullSprite(octx, qTime, scale, flipLeft, variantIndex, activity, hasFish, caughtFishSpecies),
         thickness
       );
+      ctx.restore();
       return;
     }
     this.drawCartoonOutlined(
@@ -19817,14 +20020,17 @@ export class GameRenderer {
     const bh = Math.ceil(42 * s);
     const thickness = Math.max(1.25, Math.min(2.2, 1.45 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const frameIdx = Math.floor((((this.lastRenderTime % 1.2) + 1.2) % 1.2) / 0.2);
-      const qTime = frameIdx * 0.2;
+      const frameIdx = Math.floor((((animTime % 0.72) + 0.72) % 0.72) / 0.06);
+      const qTime = frameIdx * 0.06;
       const baseKey = `fish_${species}_${flipLeft ? 1 : 0}_${Math.round(s * 6)}`;
+      ctx.save();
+      ctx.translate(0, Math.sin(animTime * 5.2) * 1.2);
+      ctx.rotate(Math.sin(animTime * 6.4) * 0.045);
       this.drawCyclicOutlinedStamp(
         ctx,
         baseKey,
         frameIdx,
-        6,
+        12,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -19837,6 +20043,7 @@ export class GameRenderer {
         },
         thickness
       );
+      ctx.restore();
       return;
     }
     this.drawCartoonOutlined(
@@ -19889,14 +20096,16 @@ export class GameRenderer {
     const bh = Math.ceil(36 * s);
     const thickness = Math.max(1.3, Math.min(2.2, 1.55 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const frameIdx = Math.floor((((this.lastRenderTime % 1.2) + 1.2) % 1.2) / 0.2);
-      const qTime = frameIdx * 0.2;
+      const frameIdx = Math.floor((((animTime % 0.72) + 0.72) % 0.72) / 0.06);
+      const qTime = frameIdx * 0.06;
       const baseKey = `crab_${Math.abs(variantIndex) % 3}_${Math.round(s * 6)}`;
+      ctx.save();
+      ctx.translate(0, Math.sin(animTime * 9.5) * 0.7);
       this.drawCyclicOutlinedStamp(
         ctx,
         baseKey,
         frameIdx,
-        6,
+        12,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -19904,6 +20113,7 @@ export class GameRenderer {
         (octx) => this._drawRockCrabBody(octx, qTime, scale, variantIndex),
         thickness
       );
+      ctx.restore();
       return;
     }
     this.drawCartoonOutlined(
@@ -20171,21 +20381,24 @@ export class GameRenderer {
       return;
     }
     const scaleBucket = Math.round(s * 6);
-    const frameIdx = animTime === 0 ? 0 : Math.floor((((this.lastRenderTime + variant * 0.8) % 2.4 + 2.4) % 2.4) / 0.4);
-    const quantTime = animTime === 0 ? 0 : frameIdx * 0.4;
-    const baseKey = `cactus_cyc_${variant}_${hasFlower ? 1 : 0}_${scaleBucket}`;
-    this.drawCyclicOutlinedStamp(
+    const cacheKey = `cactus_s_${variant}_${hasFlower ? 1 : 0}_${scaleBucket}`;
+    ctx.save();
+    if (animTime !== 0) {
+      const phase = (animTime - this.lastRenderTime) * 1.4 + variant * 1.7;
+      const sway = Math.sin(this.lastRenderTime * 2.1 + phase) * 0.022;
+      ctx.transform(1, 0, sway, 1, 0, 0);
+    }
+    this.drawCachedOutlinedStamp(
       ctx,
-      baseKey,
-      frameIdx,
-      6,
+      cacheKey,
       bw,
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh - 14 * s),
-      (octx) => this._drawCactusSprite(octx, quantTime, scale, variant, hasFlower),
+      (octx) => this._drawCactusSprite(octx, 0, scale, variant, hasFlower),
       thickness
     );
+    ctx.restore();
   }
 
   private _drawCactusSprite(
@@ -20528,22 +20741,29 @@ export class GameRenderer {
     }
     const scaleBucket = Math.round(s * 6);
     const vBucket = Math.abs(variantIndex) % 2;
-    const frameIdx = animTime === 0 ? 0 : Math.floor((((this.lastRenderTime + vBucket * 0.8) % 2.4 + 2.4) % 2.4) / 0.4);
-    const quantTime = animTime === 0 ? 0 : frameIdx * 0.4;
-    const baseKey = `plant_cyc_${plantId}_${vBucket}_${scaleBucket}`;
-
-    this.drawCyclicOutlinedStamp(
+    const cacheKey = `plant_s_${plantId}_${vBucket}_${scaleBucket}`;
+    ctx.save();
+    if (animTime !== 0) {
+      const phase = (animTime - this.lastRenderTime) * 1.25 + vBucket * 2.1;
+      const isTree = plantId === 'meadow_oak_tree' || plantId === 'pine_evergreen' || plantId === 'coastal_tree';
+      const isKelp = plantId === 'sea_kelp_coral';
+      const speed = isKelp ? 2.6 : isTree ? 1.85 : 2.35;
+      const amp = isKelp ? 0.105 : isTree ? 0.028 : 0.062;
+      const sway = Math.sin(this.lastRenderTime * speed + phase) * amp;
+      const stretchY = 1 + Math.cos(this.lastRenderTime * (speed * 0.85) + phase) * (isKelp ? 0.022 : 0.01);
+      ctx.transform(1, 0, sway, stretchY, 0, 0);
+    }
+    this.drawCachedOutlinedStamp(
       ctx,
-      baseKey,
-      frameIdx,
-      6,
+      cacheKey,
       bw,
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh - 16 * s),
-      (octx) => this._drawPlantSprite(octx, plantId, quantTime, scale, vBucket),
+      (octx) => this._drawPlantSprite(octx, plantId, 0, scale, vBucket),
       thickness
     );
+    ctx.restore();
   }
 
   private _drawPlantSprite(
