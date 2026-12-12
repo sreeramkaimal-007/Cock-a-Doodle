@@ -403,7 +403,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[75] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[75] bg-slate-950/94 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Customize Adventurer Profile"
@@ -684,10 +684,10 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                           }}
                           title={`${color.name} (${color.row})`}
                           aria-label={`Color ${color.index}: ${color.name}`}
-                          className={`h-6 sm:h-7 w-full cursor-pointer transition-transform ${
+                          className={`no-pixel-btn h-6 sm:h-7 w-full cursor-pointer transition-transform ${
                             isSelected
-                              ? 'ring-2 ring-white outline outline-2 outline-black scale-110 z-10 relative'
-                              : 'border border-black/60 hover:scale-110 hover:z-10'
+                              ? 'border-2 border-white outline outline-2 outline-black scale-110 z-10 relative shadow-[0_0_0_1px_#000,inset_0_0_0_1px_#000]'
+                              : 'border border-black/75 hover:scale-110 hover:z-10 hover:border-white shadow-[inset_1px_1px_0_rgba(255,255,255,0.28),inset_-1px_-1px_0_rgba(0,0,0,0.35)]'
                           }`}
                           style={{ backgroundColor: color.hex }}
                         />

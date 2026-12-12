@@ -17,6 +17,11 @@ export class GameRenderer {
   private outlineSrcCtx: CanvasRenderingContext2D | null = null;
   private outlineTintCanvas: HTMLCanvasElement | null = null;
   private outlineTintCtx: CanvasRenderingContext2D | null = null;
+  private outlineSmallSrcCanvas: HTMLCanvasElement | null = null;
+  private outlineSmallSrcCtx: CanvasRenderingContext2D | null = null;
+  private outlineSmallTintCanvas: HTMLCanvasElement | null = null;
+  private outlineSmallTintCtx: CanvasRenderingContext2D | null = null;
+  private coinStampCanvas: HTMLCanvasElement | null = null;
   private spriteStampCache: Map<string, { canvas: HTMLCanvasElement; anchorX: number; anchorY: number }> = new Map();
   private livePlantStampCache: Map<
     string,
@@ -27,7 +32,7 @@ export class GameRenderer {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    const context = canvas.getContext('2d');
+    const context = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
     if (!context) throw new Error('Failed to get 2D canvas context');
     this.ctx = context;
     this.ctx.imageSmoothingEnabled = false;
@@ -45,6 +50,33 @@ export class GameRenderer {
     tintCtx: CanvasRenderingContext2D;
   } | null {
     if (typeof document === 'undefined') return null;
+
+    // Use a compact 160x160 buffer pool for regular sprites so small entities
+    // never stall on giant 460x410 boss-sized GPU surfaces!
+    if (w <= 160 && h <= 160) {
+      if (!this.outlineSmallSrcCanvas) {
+        this.outlineSmallSrcCanvas = document.createElement('canvas');
+        this.outlineSmallSrcCanvas.width = 160;
+        this.outlineSmallSrcCanvas.height = 160;
+        this.outlineSmallSrcCtx = this.outlineSmallSrcCanvas.getContext('2d');
+        if (this.outlineSmallSrcCtx) this.outlineSmallSrcCtx.imageSmoothingEnabled = false;
+      }
+      if (!this.outlineSmallTintCanvas) {
+        this.outlineSmallTintCanvas = document.createElement('canvas');
+        this.outlineSmallTintCanvas.width = 160;
+        this.outlineSmallTintCanvas.height = 160;
+        this.outlineSmallTintCtx = this.outlineSmallTintCanvas.getContext('2d');
+        if (this.outlineSmallTintCtx) this.outlineSmallTintCtx.imageSmoothingEnabled = false;
+      }
+      if (!this.outlineSmallSrcCtx || !this.outlineSmallTintCtx) return null;
+      return {
+        srcCanvas: this.outlineSmallSrcCanvas,
+        srcCtx: this.outlineSmallSrcCtx,
+        tintCanvas: this.outlineSmallTintCanvas,
+        tintCtx: this.outlineSmallTintCtx,
+      };
+    }
+
     if (!this.outlineSrcCanvas) {
       this.outlineSrcCanvas = document.createElement('canvas');
       this.outlineSrcCanvas.width = Math.max(256, w);
@@ -79,7 +111,7 @@ export class GameRenderer {
   }
 
   /**
-   * Renders & caches a pre-outlined sprite stamp so repeated animated plants & starfish draw in 1 blit instead of 10!
+   * Renders & caches a pre-outlined sprite stamp so repeated animated plants & starfish draw in 1 blit instead of 6!
    */
   private drawCachedOutlinedStamp(
     targetCtx: CanvasRenderingContext2D,
@@ -117,7 +149,7 @@ export class GameRenderer {
       this.drawCartoonOutlined(stampCtx, bw, bh, anchorX, anchorY, drawFn, thickness);
       stampCtx.restore();
 
-      if (this.spriteStampCache.size >= 180) {
+      if (this.spriteStampCache.size >= 360) {
         const oldestKey = this.spriteStampCache.keys().next().value;
         if (oldestKey !== undefined) {
           this.spriteStampCache.delete(oldestKey);
@@ -137,11 +169,10 @@ export class GameRenderer {
   }
 
   /**
-   * Renders full bespoke 60fps plant animations with zero lag:
+   * Renders animated background wildlife stamps at a quantized frame cadence:
    * - Bestiary Log (lastRenderTime === 0): renders live directly every frame.
-   * - Gameplay (lastRenderTime > 0): updates each (plant, variant, scale) at most ONCE per frame
-   *   in a reused offscreen canvas (zero per-frame allocations & zero choppy frame snapping) and
-   *   blits all other matching instances in 1 drawImage call.
+   * - Gameplay (lastRenderTime > 0): updates each cached sprite only when its quantized
+   *   frameAnimTime advances, and blits all instances in 1 fast drawImage call!
    */
   private drawLiveOutlinedStamp(
     targetCtx: CanvasRenderingContext2D,
@@ -178,7 +209,7 @@ export class GameRenderer {
         return;
       }
       stampCtx.imageSmoothingEnabled = false;
-      if (this.livePlantStampCache.size >= 64) {
+      if (this.livePlantStampCache.size >= 128) {
         const oldestKey = this.livePlantStampCache.keys().next().value;
         if (oldestKey !== undefined) this.livePlantStampCache.delete(oldestKey);
       }
@@ -213,7 +244,7 @@ export class GameRenderer {
 
   /**
    * Wraps any world sprite (enemy, wildlife, plant, tree, flower, hero, or prop) in a
-   * crisp 8-direction ink-black (#09090b) cartoon outline without touching UI buttons/HUD.
+   * crisp 4-direction cardinal 8-bit ink-black (#09090b) cartoon outline (cuts GPU blits in half!).
    */
   private drawCartoonOutlined(
     targetCtx: CanvasRenderingContext2D,
@@ -262,17 +293,12 @@ export class GameRenderer {
     tintCtx.globalCompositeOperation = 'source-over';
 
     const t = Math.max(1, Math.round(thickness));
-    const d = Math.max(1, Math.round(thickness * 0.72));
     const ox = Math.round(-anchorX);
     const oy = Math.round(-anchorY);
     targetCtx.drawImage(tintCanvas, 0, 0, bw, bh, ox - t, oy, bw, bh);
     targetCtx.drawImage(tintCanvas, 0, 0, bw, bh, ox + t, oy, bw, bh);
     targetCtx.drawImage(tintCanvas, 0, 0, bw, bh, ox, oy - t, bw, bh);
     targetCtx.drawImage(tintCanvas, 0, 0, bw, bh, ox, oy + t, bw, bh);
-    targetCtx.drawImage(tintCanvas, 0, 0, bw, bh, ox - d, oy - d, bw, bh);
-    targetCtx.drawImage(tintCanvas, 0, 0, bw, bh, ox + d, oy - d, bw, bh);
-    targetCtx.drawImage(tintCanvas, 0, 0, bw, bh, ox - d, oy + d, bw, bh);
-    targetCtx.drawImage(tintCanvas, 0, 0, bw, bh, ox + d, oy + d, bw, bh);
     targetCtx.drawImage(srcCanvas, 0, 0, bw, bh, ox, oy, bw, bh);
   }
 
@@ -601,20 +627,48 @@ export class GameRenderer {
     const outlineThickness = isScared ? Math.max(2.1, baseOutline + 0.5) : baseOutline;
     ctx.save();
     ctx.translate(tx, ty);
-    this.drawCartoonOutlined(
-      ctx,
-      bw,
-      bh,
-      Math.ceil(bw / 2),
-      Math.ceil(bh * 0.54),
-      (octx) => {
-        octx.save();
-        if (scale !== 1) octx.scale(scale, scale);
-        this._renderJungleMonkey(0, 0, time, isScared, treeIndex, isCheering, variantIndex, options);
-        octx.restore();
-      },
-      outlineThickness
-    );
+    if (this.lastRenderTime > 0) {
+      const qTime = Math.floor(time * 8) / 8;
+      const vKey = variantIndex !== undefined ? Math.abs(variantIndex) % 4 : Math.abs(treeIndex) % 4;
+      const cacheKey = `monkey_${options?.isBaby ? 1 : 0}_${options?.activity || 'squeak'}_${options?.facingDir || 1}_${isScared ? 1 : 0}_${isCheering ? 1 : 0}_${vKey}_${Math.round(s * 6)}_${options?.skipBranchOffset ? 1 : 0}`;
+      this.drawLiveOutlinedStamp(
+        ctx,
+        cacheKey,
+        qTime,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh * 0.54),
+        (octx) => {
+          octx.save();
+          if (scale !== 1) octx.scale(scale, scale);
+          const prevCtx = this.ctx;
+          this.ctx = octx;
+          try {
+            this._renderJungleMonkey(0, 0, qTime, isScared, vKey, isCheering, variantIndex, options);
+          } finally {
+            this.ctx = prevCtx;
+          }
+          octx.restore();
+        },
+        outlineThickness
+      );
+    } else {
+      this.drawCartoonOutlined(
+        ctx,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh * 0.54),
+        (octx) => {
+          octx.save();
+          if (scale !== 1) octx.scale(scale, scale);
+          this._renderJungleMonkey(0, 0, time, isScared, treeIndex, isCheering, variantIndex, options);
+          octx.restore();
+        },
+        outlineThickness
+      );
+    }
     ctx.restore();
   }
 
@@ -3164,15 +3218,42 @@ export class GameRenderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.translate(x, y);
-    this.drawCartoonOutlined(
-      ctx,
-      padW,
-      padH,
-      Math.ceil(padW / 2),
-      Math.ceil(padH * 0.62),
-      () => this._renderGrazingSheep(0, 0, time, options),
-      Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(sc)))
-    );
+    const thickness = Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(sc)));
+    if (this.lastRenderTime > 0) {
+      const phaseBucket = Math.abs(Math.round((options?.animOffset || 0) * 2)) % 2;
+      const qTime = Math.floor((time + phaseBucket * 0.65) * 8) / 8;
+      const vKey = Math.abs(options?.variantIndex ?? 0) % 4;
+      const cacheKey = `sheep_${options?.facing || 'left'}_${options?.isLamb ? 1 : 0}_${options?.isCheering ? 1 : 0}_${options?.activity || 'graze'}_${vKey}_${phaseBucket}_${Math.round(sc * 6)}`;
+      this.drawLiveOutlinedStamp(
+        ctx,
+        cacheKey,
+        qTime,
+        padW,
+        padH,
+        Math.ceil(padW / 2),
+        Math.ceil(padH * 0.62),
+        (octx) => {
+          const prevCtx = this.ctx;
+          this.ctx = octx;
+          try {
+            this._renderGrazingSheep(0, 0, qTime, options ? { ...options, animOffset: phaseBucket * 1.1 } : undefined);
+          } finally {
+            this.ctx = prevCtx;
+          }
+        },
+        thickness
+      );
+    } else {
+      this.drawCartoonOutlined(
+        ctx,
+        padW,
+        padH,
+        Math.ceil(padW / 2),
+        Math.ceil(padH * 0.62),
+        () => this._renderGrazingSheep(0, 0, time, options),
+        thickness
+      );
+    }
     ctx.restore();
   }
 
@@ -3752,10 +3833,10 @@ export class GameRenderer {
     player: PlayerState,
     camera: Camera,
     time: number,
-    hasCompletedGame: boolean = false,
-    hasRewardSkin: boolean = false,
+    _hasCompletedGame: boolean = false,
+    _hasRewardSkin: boolean = false,
     isShopClosed: boolean = false,
-    hasVisitedShop: boolean = false,
+    _hasVisitedShop: boolean = false,
     level1SpeechText: string | null = null
   ) {
     const ctx = this.ctx;
@@ -4093,8 +4174,8 @@ export class GameRenderer {
       const fullDialogue = level1SpeechText;
       const nowSec = Date.now() / 1000;
       const cursor = Math.floor(Date.now() / 250) % 2 === 0 ? '▮' : '';
-      const bubbleW = Math.min(410, this.canvas.width - 24);
-      const maxTextW = bubbleW - 88;
+      const bubbleW = Math.max(180, Math.min(410, this.canvas.width - 24));
+      const maxTextW = Math.max(84, bubbleW - 88);
 
       ctx.save();
       ctx.font = '700 9.5px "Silkscreen", monospace';
@@ -4118,7 +4199,7 @@ export class GameRenderer {
       const textX = bx + 74;
       const nameplate = 'SILKIE SAM • COOP MERCHANT';
       ctx.font = '700 8px "Silkscreen", monospace';
-      const plaqueW = Math.min(bubbleW - 86, ctx.measureText(nameplate).width + 14);
+      const plaqueW = Math.max(40, Math.min(bubbleW - 86, ctx.measureText(nameplate).width + 14));
       const plaqueY = by + 10;
 
       ctx.fillStyle = '#0c4a6e';
@@ -4164,6 +4245,8 @@ export class GameRenderer {
     theme: 'sam' | 'boss' | 'farmer',
     tail?: { side: 'bottom' | 'left' | 'right'; pos: number }
   ) {
+    bw = Math.max(60, bw);
+    bh = Math.max(40, bh);
     const r = 10;
     const palettes = {
       sam: {
@@ -4807,8 +4890,15 @@ export class GameRenderer {
     const ctx = this.ctx;
     const sx = plat.x - camera.x;
     const sy = plat.y - camera.y;
+    const cw = this.canvas.width;
 
-    if (sx + plat.width < -50 || sx > this.canvas.width + 50) return;
+    if (sx + plat.width < -50 || sx > cw + 50) return;
+
+    // Phase-preserving visible horizontal span so wide ground platforms never draw thousands of off-screen details
+    const visLeft = Math.max(sx, -48);
+    const visRight = Math.min(sx + plat.width, cw + 48);
+    const alignedStart = (origin: number, step: number) =>
+      visLeft <= origin ? origin : origin + Math.floor((visLeft - origin) / step) * step;
 
     // Stage 30 Crimson Nightmare Obsidian Ground (transforms back to lush sanctuary grass once Cockatrice is defeated!)
     if (levelTheme === 'fields' && !isBossDefeated) {
@@ -4821,7 +4911,8 @@ export class GameRenderer {
       // Glowing crimson magma cracks slicing down into the obsidian floor
       ctx.strokeStyle = '#dc2626';
       ctx.lineWidth = 2;
-      for (let cx = sx + 28; cx < sx + plat.width - 20; cx += 72) {
+      const crackEnd = Math.min(sx + plat.width - 20, visRight);
+      for (let cx = alignedStart(sx + 28, 72); cx < crackEnd; cx += 72) {
         ctx.beginPath();
         ctx.moveTo(cx, sy + 9);
         ctx.lineTo(cx - 8, sy + 32);
@@ -4842,7 +4933,8 @@ export class GameRenderer {
       ctx.fillRect(sx, sy, plat.width, 1.5);
 
       // Dripping crimson rock teeth along top lip
-      for (let gx = sx + 6; gx < sx + plat.width - 6; gx += 14) {
+      const toothEnd = Math.min(sx + plat.width - 6, visRight);
+      for (let gx = alignedStart(sx + 6, 14); gx < toothEnd; gx += 14) {
         ctx.fillStyle = '#7f1d1d';
         ctx.fillRect(gx, sy + 8, 5, 5);
         ctx.fillStyle = '#450a0a';
@@ -4869,7 +4961,8 @@ export class GameRenderer {
       }
       // Subtle sandstone brick blocks / cracks
       ctx.fillStyle = '#c26921';
-      for (let bx = sx + 12; bx < sx + plat.width - 14; bx += 38) {
+      const brickEnd = Math.min(sx + plat.width - 14, visRight);
+      for (let bx = alignedStart(sx + 12, 38); bx < brickEnd; bx += 38) {
         ctx.fillRect(bx, sy + 14, 16, 6);
         if (plat.height > 40) {
           ctx.fillRect(bx + 10, sy + 32, 18, 6);
@@ -4888,7 +4981,8 @@ export class GameRenderer {
       ctx.fillRect(sx, sy, plat.width, 2);
 
       // Occasional desert scrub / sand pebbles on top edge
-      for (let px = sx + 18; px < sx + plat.width - 18; px += 52) {
+      const scrubEnd = Math.min(sx + plat.width - 18, visRight);
+      for (let px = alignedStart(sx + 18, 52); px < scrubEnd; px += 52) {
         ctx.fillStyle = '#92400e';
         ctx.fillRect(px, sy + 6, 4, 2);
         ctx.fillStyle = '#fef3c7';
@@ -4923,7 +5017,8 @@ export class GameRenderer {
       ctx.fillRect(sx, sy, plat.width, 2);
 
       // Seashells & coastal pebbles
-      for (let px = sx + 14; px < sx + plat.width - 14; px += 44) {
+      const shellEnd = Math.min(sx + plat.width - 14, visRight);
+      for (let px = alignedStart(sx + 14, 44); px < shellEnd; px += 44) {
         ctx.fillStyle = '#fda4af';
         ctx.fillRect(px, sy + 3, 4, 3);
         ctx.fillStyle = '#f8fafc';
@@ -4932,7 +5027,8 @@ export class GameRenderer {
         ctx.fillRect(px + 22, sy + 5, 3, 2);
       }
       // Subtle sea grass tufts along top with crisp black cartoon outlines
-      for (let gx = sx + 30; gx < sx + plat.width - 30; gx += 76) {
+      const seaGrassEnd = Math.min(sx + plat.width - 30, visRight);
+      for (let gx = alignedStart(sx + 30, 76); gx < seaGrassEnd; gx += 76) {
         ctx.fillStyle = '#09090b';
         ctx.fillRect(gx - 1, sy - 5, 4, 5);
         ctx.fillRect(gx + 2, sy - 7, 4, 7);
@@ -4977,8 +5073,11 @@ export class GameRenderer {
       ctx.fillStyle = '#92400e';
       ctx.fillRect(sx, sy + 10, plat.width, plat.height - 10);
       ctx.fillStyle = '#543009';
-      for (let px = sx + 8; px < sx + plat.width - 8; px += 22) {
-        ctx.fillRect(px, sy + 14 + ((px * 5) % (Math.max(4, plat.height - 20))), 5, 4);
+      const dirtSpan = Math.max(4, plat.height - 20);
+      const foxDirtEnd = Math.min(sx + plat.width - 8, visRight);
+      for (let px = alignedStart(sx + 8, 22); px < foxDirtEnd; px += 22) {
+        const worldPx = Math.round(px - sx + plat.x);
+        ctx.fillRect(px, sy + 14 + (Math.abs(worldPx * 5) % dirtSpan), 5, 4);
       }
       ctx.fillStyle = '#3f1e03';
       ctx.fillRect(sx, sy + plat.height - 3, plat.width, 3); // dark bottom edge
@@ -4992,16 +5091,18 @@ export class GameRenderer {
       ctx.fillRect(sx, sy, plat.width, 1.5);
 
       // Hanging roots & grass tufts over the dirt
-      for (let gx = sx + 4; gx < sx + plat.width - 4; gx += 8) {
-        ctx.fillStyle = '#15803d';
+      ctx.fillStyle = '#15803d';
+      const foxGrassEnd = Math.min(sx + plat.width - 4, visRight);
+      for (let gx = alignedStart(sx + 4, 8); gx < foxGrassEnd; gx += 8) {
         ctx.fillRect(gx, sy + 7, 4, 5);
         ctx.fillRect(gx + 1, sy + 11, 2, 3);
       }
 
       // Grass Wildflower Clusters (exact 1:1 match with Plants Bestiary!)
-      for (let lx = 26; lx < plat.width - 26; lx += 76) {
+      const foxFlowerStart = Math.max(26, 26 + Math.floor((visLeft - sx - 26) / 76) * 76);
+      const foxFlowerEnd = Math.min(plat.width - 26, visRight - sx);
+      for (let lx = foxFlowerStart; lx < foxFlowerEnd; lx += 76) {
         const fx = sx + lx;
-        if (fx < -40 || fx > this.canvas.width + 40) continue;
         const fIdx = Math.abs(Math.floor((plat.x + lx) / 76)) % 3;
         ctx.save();
         ctx.translate(fx, sy + 1);
@@ -5017,7 +5118,8 @@ export class GameRenderer {
       ctx.fillStyle = '#4c3528';
       ctx.fillRect(sx, sy + 9, plat.width, plat.height - 9);
       ctx.fillStyle = '#271911';
-      for (let px = sx + 6; px < sx + plat.width - 6; px += 24) {
+      const snowDirtEnd = Math.min(sx + plat.width - 6, visRight);
+      for (let px = alignedStart(sx + 6, 24); px < snowDirtEnd; px += 24) {
         ctx.fillRect(px, sy + 14, 4, 4);
       }
       ctx.fillStyle = '#1c1917';
@@ -5032,8 +5134,9 @@ export class GameRenderer {
       ctx.fillRect(sx, sy, plat.width, 2.5);
 
       // Fluffy rounded snowdrifts along surface
-      for (let sxPos = sx + 2; sxPos < sx + plat.width - 4; sxPos += 14) {
-        ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#ffffff';
+      const driftEnd = Math.min(sx + plat.width - 4, visRight);
+      for (let sxPos = alignedStart(sx + 2, 14); sxPos < driftEnd; sxPos += 14) {
         ctx.beginPath();
         ctx.arc(sxPos + 4, sy + 2, 3.5, 0, Math.PI * 2);
         ctx.fill();
@@ -5041,7 +5144,9 @@ export class GameRenderer {
 
       // Hanging Crystalline Icicles on the underside of the dirt with crisp black cartoon outlines!
       const icicleCount = Math.max(2, Math.floor(plat.width / 14));
-      for (let i = 0; i < icicleCount; i++) {
+      const firstIcicle = Math.max(0, Math.floor((visLeft - sx - 4) / 14));
+      const lastIcicle = Math.min(icicleCount - 1, Math.ceil((visRight - sx - 4) / 14));
+      for (let i = firstIcicle; i <= lastIcicle; i++) {
         const ix = sx + i * 14 + 4;
         const iLen = 8 + ((i * 7) % 11); // varied icicle lengths
 
@@ -5082,10 +5187,11 @@ export class GameRenderer {
         ctx.fillRect(sx, sy + 72, plat.width, Math.max(0, plat.height - 72));
       }
 
-      // Earthy dirt clods & small pebbles scattered through the soil
+      // Earthy dirt clods & small pebbles scattered through the soil (viewport-culled!)
+      const pebbleEnd = Math.min(sx + plat.width - 8, visRight);
       for (let py = sy + 15; py < sy + plat.height - 8; py += 20) {
         const rowShift = ((Math.floor((py - sy) / 20)) % 2) * 13;
-        for (let px = sx + 8 + rowShift; px < sx + plat.width - 8; px += 26) {
+        for (let px = alignedStart(sx + 8 + rowShift, 26); px < pebbleEnd; px += 26) {
           ctx.fillStyle = '#543009';
           ctx.fillRect(px, py, 5, 4);
           ctx.fillStyle = '#b45309';
@@ -5101,16 +5207,18 @@ export class GameRenderer {
       ctx.fillStyle = '#86efac';
       ctx.fillRect(sx, sy, plat.width, 1.5);
 
-      for (let gx = sx + 4; gx < sx + plat.width - 4; gx += 8) {
-        ctx.fillStyle = '#15803d';
+      ctx.fillStyle = '#15803d';
+      const grassEnd = Math.min(sx + plat.width - 4, visRight);
+      for (let gx = alignedStart(sx + 4, 8); gx < grassEnd; gx += 8) {
         ctx.fillRect(gx, sy + 7, 4, 5);
         ctx.fillRect(gx + 1, sy + 11, 2, 3);
       }
 
       // Grass Wildflower Clusters (exact 1:1 match with Plants Bestiary!)
-      for (let lx = 26; lx < plat.width - 26; lx += 76) {
+      const flowerStart = Math.max(26, 26 + Math.floor((visLeft - sx - 26) / 76) * 76);
+      const flowerEnd = Math.min(plat.width - 26, visRight - sx);
+      for (let lx = flowerStart; lx < flowerEnd; lx += 76) {
         const fx = sx + lx;
-        if (fx < -40 || fx > this.canvas.width + 40) continue;
         const fIdx = Math.abs(Math.floor((plat.x + lx) / 76)) % 3;
         ctx.save();
         ctx.translate(fx, sy + 1);
@@ -5129,7 +5237,8 @@ export class GameRenderer {
 
       ctx.strokeStyle = '#451a03';
       ctx.lineWidth = 2;
-      for (let px = sx + 28; px < sx + plat.width; px += 28) {
+      const woodEnd = Math.min(sx + plat.width, visRight);
+      for (let px = alignedStart(sx + 28, 28); px < woodEnd; px += 28) {
         ctx.beginPath();
         ctx.moveTo(px, sy);
         ctx.lineTo(px, sy + plat.height);
@@ -5145,7 +5254,7 @@ export class GameRenderer {
       ctx.fillRect(sx + plat.width - 4, sy + 2, 4, plat.height - 4);
 
     } else if (plat.type === 'fence') {
-      // 5. Realistic Weathered Cedar & Oak Real-Life Wooden Farm Fence (Multi-Picket + Recessed Back Rails)
+      // 5. Realistic Weathered Cedar & Oak Real-Life Wooden Farm Fence (Multi-Picket + Recessed Back Rails, fast clip-free rendering)
       const railYs: number[] = [];
       const railSpacing = Math.max(15, Math.floor(plat.height / 2.35));
       for (let ry = sy + 9; ry < sy + plat.height - 6; ry += railSpacing) {
@@ -5173,90 +5282,80 @@ export class GameRenderer {
       const slatCount = Math.max(3, Math.round(plat.width / 8));
       const gap = 1.4;
       const slatW = (plat.width - gap * (slatCount - 1)) / slatCount;
+      const slatStep = slatW + gap;
       const woodBasePalette = ['#9a7b5c', '#8b6d50', '#a68768', '#836549'];
       const woodLightPalette = ['#bea182', '#b09172', '#c8ab8c', '#a88a6c'];
       const woodDarkPalette = ['#684e38', '#5e4531', '#71553c', '#573f2c'];
       const seedBase = Math.abs(Math.round(plat.x * 3 + plat.y * 7));
+      const botY = sy + plat.height;
+      const bevel = Math.min(2.2, slatW * 0.3);
+      const lightW = Math.max(1.5, slatW * 0.34);
+      const darkW = Math.max(1.4, slatW * 0.26);
 
-      for (let i = 0; i < slatCount; i++) {
-        const px = sx + i * (slatW + gap);
+      // Single shared ground-moisture gradient for the whole fence (instead of allocating one per picket!)
+      const dampGrad = ctx.createLinearGradient(0, botY - 8, 0, botY);
+      dampGrad.addColorStop(0, 'rgba(42, 33, 22, 0)');
+      dampGrad.addColorStop(1, 'rgba(38, 48, 28, 0.45)');
+
+      const firstSlat = Math.max(0, Math.floor((visLeft - sx) / slatStep));
+      const lastSlat = Math.min(slatCount - 1, Math.ceil((visRight - sx) / slatStep));
+
+      for (let i = firstSlat; i <= lastSlat; i++) {
+        const px = sx + i * slatStep;
         const palIdx = (seedBase + i) % woodBasePalette.length;
-        const heightJitter = ((seedBase + i * 5) % 3) - 1; // subtle realistic hand-cut board height variance (-1..+1px)
+        const heightJitter = ((seedBase + i * 5) % 3) - 1;
         const topY = sy - 3 + heightJitter;
-        const botY = sy + plat.height;
-        const bevel = Math.min(2.2, slatW * 0.3);
+        const bodyTop = topY + bevel + 1.2;
+        const bodyH = Math.max(1, botY - bodyTop);
 
         // Dog-ear cedar picket silhouette (chamfered corners like a real-life wood fence!)
         ctx.beginPath();
         ctx.moveTo(px + bevel, topY);
         ctx.lineTo(px + slatW - bevel, topY);
-        ctx.lineTo(px + slatW, topY + bevel + 1.2);
+        ctx.lineTo(px + slatW, bodyTop);
         ctx.lineTo(px + slatW, botY);
         ctx.lineTo(px, botY);
-        ctx.lineTo(px, topY + bevel + 1.2);
+        ctx.lineTo(px, bodyTop);
         ctx.closePath();
 
         // Natural weathered cedar base coat
         ctx.fillStyle = woodBasePalette[palIdx];
         ctx.fill();
 
-        // Clip interior details strictly inside this individual wooden board
-        ctx.save();
-        ctx.clip();
-
-        // Left sunlit grain sheen & right weathered edge shadow
+        // Left sunlit grain sheen & right weathered edge shadow (fitted cleanly below bevel, zero ctx.clip needed!)
         ctx.fillStyle = woodLightPalette[palIdx];
-        ctx.fillRect(px, topY, Math.max(1.5, slatW * 0.34), botY - topY);
+        ctx.fillRect(px, bodyTop, lightW, bodyH);
         ctx.fillStyle = woodDarkPalette[palIdx];
-        ctx.fillRect(px + slatW - Math.max(1.4, slatW * 0.26), topY, Math.max(1.4, slatW * 0.26), botY - topY);
+        ctx.fillRect(px + slatW - darkW, bodyTop, darkW, bodyH);
 
         // Fine vertical wood grain fibers
-        ctx.strokeStyle = 'rgba(51, 35, 24, 0.28)';
-        ctx.lineWidth = 0.7;
-        for (let g = 1; g < slatW - 1; g += 2.3) {
-          ctx.beginPath();
-          ctx.moveTo(px + g, topY + 2);
-          ctx.lineTo(px + g + (((seedBase + i) % 2 === 0) ? 0.4 : -0.4), botY - 1);
-          ctx.stroke();
+        ctx.fillStyle = 'rgba(51, 35, 24, 0.24)';
+        for (let g = 1.4; g < slatW - 1.2; g += 2.4) {
+          ctx.fillRect(px + g, bodyTop + 1, 0.8, Math.max(1, bodyH - 2));
         }
 
         // Authentic small dark oval wood knot on occasional planks
         if ((seedBase + i) % 2 === 0 && plat.height >= 26) {
           const knotY = sy + 8 + ((seedBase + i * 11) % Math.max(10, plat.height - 16));
           ctx.fillStyle = '#4a3525';
-          ctx.beginPath();
-          ctx.ellipse(px + slatW * 0.52, knotY, 1.3, 2.1, 0.15, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(190, 161, 130, 0.45)';
-          ctx.lineWidth = 0.6;
-          ctx.stroke();
+          ctx.fillRect(px + slatW * 0.52 - 1, knotY - 2, 2.2, 4);
         }
 
         // Subtle moisture & mossy weathering near ground edge
-        const dampGrad = ctx.createLinearGradient(0, botY - 8, 0, botY);
-        dampGrad.addColorStop(0, 'rgba(42, 33, 22, 0)');
-        dampGrad.addColorStop(1, 'rgba(38, 48, 28, 0.45)');
         ctx.fillStyle = dampGrad;
         ctx.fillRect(px, botY - 8, slatW, 8);
 
-        // Subtle horizontal shadow cast across slat where back cross-rail sits
+        // Subtle horizontal shadow cast across slat where back cross-rail sits + galvanized iron nail head
         for (const ry of railYs) {
           ctx.fillStyle = 'rgba(28, 20, 14, 0.16)';
           ctx.fillRect(px, ry + 4.5, slatW, 1.8);
-          // Galvanized iron nail head driven cleanly into the slat at each cross-rail
           const nailX = px + slatW * 0.5;
           const nailY = ry + 2.6;
           ctx.fillStyle = '#292524';
-          ctx.beginPath();
-          ctx.arc(nailX, nailY, 1.2, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillRect(nailX - 1.1, nailY - 1.1, 2.2, 2.2);
           ctx.fillStyle = '#cbd5e1';
-          ctx.beginPath();
-          ctx.arc(nailX - 0.2, nailY - 0.2, 0.75, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillRect(nailX - 0.7, nailY - 0.7, 1.2, 1.2);
         }
-
-        ctx.restore();
 
         // Crisp natural dark outline around each individual picket so fence gaps stay crystal clear
         ctx.strokeStyle = '#1c1917';
@@ -5276,7 +5375,8 @@ export class GameRenderer {
       // Ancient stone brick grooves
       ctx.strokeStyle = '#1c1917';
       ctx.lineWidth = 1.5;
-      for (let bx = sx + 28; bx < sx + plat.width; bx += 28) {
+      const ruinsEnd = Math.min(sx + plat.width, visRight);
+      for (let bx = alignedStart(sx + 28, 28); bx < ruinsEnd; bx += 28) {
         ctx.beginPath();
         ctx.moveTo(bx, sy);
         ctx.lineTo(bx, sy + plat.height);
@@ -5301,7 +5401,8 @@ export class GameRenderer {
 
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 1.5;
-      for (let bx = sx + 26; bx < sx + plat.width; bx += 26) {
+      const cobbleEnd = Math.min(sx + plat.width, visRight);
+      for (let bx = alignedStart(sx + 26, 26); bx < cobbleEnd; bx += 26) {
         ctx.beginPath();
         ctx.moveTo(bx, sy);
         ctx.lineTo(bx, sy + plat.height);
@@ -5800,42 +5901,27 @@ export class GameRenderer {
 
   // --- Collectibles & Treasure Chests ---
 
-  public renderCoin(coin: Coin, camera: Camera, time: number) {
-    if (coin.collected) return;
-    const ctx = this.ctx;
-    const sx = Math.round(coin.x - camera.x);
-    const sy = Math.round(coin.y - camera.y + Math.sin(time * 4.2 + coin.animOffset) * 3.5);
-
-    if (sx < -24 || sx > this.canvas.width + 24) return;
-
-    ctx.save();
-    ctx.translate(sx, sy);
-
-    // Subtle horizontal spin factor while keeping pixel blocks crisp
-    const scaleX = 0.85 + Math.cos(time * 3 + coin.animOffset) * 0.25;
-    ctx.scale(scaleX, 1);
-
-    // Pixel unit size: 2.2px per pixel block (total size approx 22x22px)
+  private getCoinStampCanvas(): HTMLCanvasElement | null {
+    if (this.coinStampCanvas) return this.coinStampCanvas;
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 24;
+    c.height = 24;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
     const u = 2.2;
-    const ox = -5 * u;
-    const oy = -5 * u;
-
-    // Golden ambient sparkle glow aura around the coin
-    const glowPulse = 0.35 + Math.sin(time * 6 + coin.animOffset) * 0.2;
-    ctx.fillStyle = `rgba(250, 204, 21, ${glowPulse})`;
-    ctx.fillRect(ox - u, oy - u, 12 * u, 12 * u);
+    const ox = 1;
+    const oy = 1;
 
     // --- 1. Crisp Ink-Black Cartoon Outline (#09090b) ---
     ctx.fillStyle = '#09090b';
-    // Top & bottom caps
     ctx.fillRect(ox + 3 * u, oy + 0 * u, 4 * u, u);
     ctx.fillRect(ox + 3 * u, oy + 9 * u, 4 * u, u);
-    // Upper & lower stepped shoulders
     ctx.fillRect(ox + 1 * u, oy + 1 * u, 2 * u, u);
     ctx.fillRect(ox + 7 * u, oy + 1 * u, 2 * u, u);
     ctx.fillRect(ox + 1 * u, oy + 8 * u, 2 * u, u);
     ctx.fillRect(ox + 7 * u, oy + 8 * u, 2 * u, u);
-    // Outer vertical edges
     ctx.fillRect(ox + 0 * u, oy + 2 * u, u, u);
     ctx.fillRect(ox + 9 * u, oy + 2 * u, u, u);
     ctx.fillRect(ox + 0 * u, oy + 3 * u, u, 4 * u);
@@ -5855,7 +5941,6 @@ export class GameRenderer {
     ctx.fillRect(ox + 3 * u, oy + 1 * u, 3 * u, u);
     ctx.fillRect(ox + 1 * u, oy + 2 * u, 2 * u, u);
     ctx.fillRect(ox + 1 * u, oy + 3 * u, u, 2 * u);
-    // White pixel catchlight glint
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(ox + 2 * u, oy + 2 * u, u, u);
 
@@ -5865,16 +5950,50 @@ export class GameRenderer {
     ctx.fillRect(ox + 7 * u, oy + 7 * u, 2 * u, u);
     ctx.fillRect(ox + 3 * u, oy + 8 * u, 4 * u, u);
 
-    // --- 5. Chicken Feed Pellet in Center of Pellet Coin (#451a03 / #78350f / #b45309) ---
-    ctx.fillStyle = '#451a03'; // Pellet dark border
+    // --- 5. Chicken Feed Pellet in Center of Pellet Coin ---
+    ctx.fillStyle = '#451a03';
     ctx.fillRect(ox + 3 * u, oy + 3 * u, 4 * u, 4 * u);
-    ctx.fillStyle = '#78350f'; // Rich feed pellet body
+    ctx.fillStyle = '#78350f';
     ctx.fillRect(ox + 3.5 * u, oy + 3.5 * u, 3 * u, 3 * u);
-    ctx.fillStyle = '#b45309'; // Pellet grain shading
+    ctx.fillStyle = '#b45309';
     ctx.fillRect(ox + 4 * u, oy + 4 * u, 2 * u, 2 * u);
-    ctx.fillStyle = '#fde68a'; // Pellet seed highlight dot
+    ctx.fillStyle = '#fde68a';
     ctx.fillRect(ox + 4 * u, oy + 4 * u, u, u);
 
+    this.coinStampCanvas = c;
+    return c;
+  }
+
+  public renderCoin(coin: Coin, camera: Camera, time: number) {
+    if (coin.collected) return;
+    const ctx = this.ctx;
+    const sx = Math.round(coin.x - camera.x);
+    const sy = Math.round(coin.y - camera.y + Math.sin(time * 4.2 + coin.animOffset) * 3.5);
+
+    if (sx < -24 || sx > this.canvas.width + 24) return;
+
+    const scaleX = 0.85 + Math.cos(time * 3 + coin.animOffset) * 0.25;
+    const glowPulse = 0.35 + Math.sin(time * 6 + coin.animOffset) * 0.2;
+    const stamp = this.getCoinStampCanvas();
+
+    if (stamp) {
+      const drawW = Math.round(24 * scaleX);
+      const halfW = Math.round(drawW / 2);
+      ctx.fillStyle = `rgba(250, 204, 21, ${glowPulse.toFixed(2)})`;
+      ctx.fillRect(sx - halfW - 2, sy - 13, drawW + 4, 26);
+      ctx.drawImage(stamp, sx - halfW, sy - 12, drawW, 24);
+      return;
+    }
+
+    // Headless fallback
+    const u = 2.2;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(scaleX, 1);
+    ctx.fillStyle = `rgba(250, 204, 21, ${glowPulse.toFixed(2)})`;
+    ctx.fillRect(-6 * u, -6 * u, 12 * u, 12 * u);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-4 * u, -4 * u, 8 * u, 8 * u);
     ctx.restore();
   }
 
@@ -6600,11 +6719,11 @@ export class GameRenderer {
       const nowSec = Date.now() / 1000;
 
       ctx.save();
-      const bubbleW = Math.min(284, this.canvas.width - 28);
+      const bubbleW = Math.max(176, Math.min(284, this.canvas.width - 28));
       ctx.font = '700 10px "Silkscreen", monospace';
       const isTyping = sam.dialogueCharIndex < fullText.length;
       const cursor = (isTyping && Math.floor(Date.now() / 200) % 2 === 0) ? '▮' : '';
-      const wrappedSamLines = this.wrapDialogueText(ctx, `“${displayText}${cursor}”`, bubbleW - 82, 2);
+      const wrappedSamLines = this.wrapDialogueText(ctx, `“${displayText}${cursor}”`, Math.max(76, bubbleW - 82), 2);
       const bubbleH = wrappedSamLines.length > 1 ? 74 : 64;
       const bx = Math.max(18, Math.min(this.canvas.width - bubbleW - 12, sx + 28));
       const by = Math.max(58, samOriginY - 68);
@@ -6622,7 +6741,7 @@ export class GameRenderer {
       const textX = bx + 66;
       const plaqueLabel = 'SILKIE SAM • ALLY';
       ctx.font = '700 8px "Silkscreen", monospace';
-      const plaqueW = Math.min(bubbleW - 76, ctx.measureText(plaqueLabel).width + 12);
+      const plaqueW = Math.max(40, Math.min(bubbleW - 76, ctx.measureText(plaqueLabel).width + 12));
       const plaqueY = by + 9;
 
       ctx.fillStyle = '#0c4a6e';
@@ -9732,7 +9851,7 @@ export class GameRenderer {
       const lines = this.wrapDialogueText(ctx, `“${visibleText}${cursor}”`, maxLineW, 2);
       const lineH = 14;
       const measuredW = Math.max(150, ...lines.map(l => ctx.measureText(l).width));
-      const boxW = Math.min(334, Math.max(246, measuredW + 84));
+      const boxW = Math.max(180, Math.min(334, this.canvas.width - 24, Math.max(246, measuredW + 84)));
       const boxH = Math.max(72, lines.length * lineH + 44);
 
       const anchorX = sx + farmer.width / 2;
@@ -9752,7 +9871,7 @@ export class GameRenderer {
       const textX = boxX + 70;
       const plaqueLabel = 'OLD FARMER JED';
       ctx.font = '700 8px "Silkscreen", monospace';
-      const plaqueW = Math.min(boxW - 82, ctx.measureText(plaqueLabel).width + 14);
+      const plaqueW = Math.max(40, Math.min(boxW - 82, ctx.measureText(plaqueLabel).width + 14));
       const plaqueY = boxY + 9;
 
       ctx.fillStyle = '#78350f';
@@ -9785,7 +9904,7 @@ export class GameRenderer {
   public drawShield(
     ctx: CanvasRenderingContext2D,
     walkBounce: number,
-    type: 'iron' | 'gold' | 'diamond',
+    _type: 'iron' | 'gold' | 'diamond',
     halfW: number,
     fireResistActive: boolean = false
   ) {
@@ -11091,7 +11210,6 @@ export class GameRenderer {
   public renderInfernoFlame(boss: CockatriceBoss, player: PlayerState, camera: Camera, time: number) {
     if (boss.state !== 'inferno_flame') return;
     const ctx = this.ctx;
-    const w = this.canvas.width;
 
     const mouthX = boss.facing === 'right' ? boss.x + boss.width - 25 : boss.x + 25;
     const mouthY = boss.y + 60;
@@ -11433,19 +11551,21 @@ export class GameRenderer {
     const placeOnRight = spaceRight >= 265 || spaceRight >= spaceLeft;
 
     const availableSideW = placeOnRight ? spaceRight : spaceLeft;
-    const bubbleW = Math.max(255, Math.min(350, Math.min(availableSideW, w - 28)));
+    const maxCanvasBubbleW = Math.max(196, w - 28);
+    const bubbleW = Math.min(maxCanvasBubbleW, Math.max(255, Math.min(350, availableSideW)));
 
     ctx.save();
 
     ctx.font = isDefeatTalk ? '700 9.5px "Press Start 2P", monospace' : '700 9.5px "Silkscreen", monospace';
     const isTyping = boss.dialogueCharIndex < fullText.length;
     const cursor = (isTyping && Math.floor(Date.now() / 250) % 2 === 0) ? "▮" : "";
-    const bossLines = this.wrapDialogueText(ctx, `“${displayText}${cursor}”`, bubbleW - 92, 3);
+    const bossLines = this.wrapDialogueText(ctx, `“${displayText}${cursor}”`, Math.max(92, bubbleW - 92), 3);
     const bubbleH = Math.max(92, 46 + bossLines.length * 14 + 22);
 
+    const maxBubbleX = Math.max(14, w - bubbleW - 14);
     const bubbleX = placeOnRight
-      ? Math.max(14, Math.min(w - bubbleW - 14, bossRightEdge + 14))
-      : Math.max(14, Math.min(w - bubbleW - 14, bossLeftEdge - bubbleW - 14));
+      ? Math.max(14, Math.min(maxBubbleX, bossRightEdge + 14))
+      : Math.max(14, Math.min(maxBubbleX, bossLeftEdge - bubbleW - 14));
     const minTopY = isIntro ? 112 : 68;
     const targetY = bossCenterY - bubbleH * 0.58 - (isIntro ? 20 : 28);
     const bubbleY = Math.max(minTopY, Math.min(h - bubbleH - 16, targetY));
@@ -11746,7 +11866,7 @@ export class GameRenderer {
 
     ctx.font = '700 8px "Silkscreen", monospace';
     const titleWidth = ctx.measureText(nameplateTitle).width;
-    const plaqueW = Math.min(bubbleW - 90, Math.max(132, titleWidth + 14));
+    const plaqueW = Math.max(48, Math.min(bubbleW - 90, Math.max(132, titleWidth + 14)));
     const plaqueH = 15;
     const plaqueY = bubbleY + 10;
 
@@ -11880,16 +12000,18 @@ export class GameRenderer {
     ctx.fillStyle = '#000000';
     ctx.fillText(boss.countdownText, 4, 4);
 
-    // Glowing colorful text
+    // Crisp 8-bit arcade text without expensive GPU shadowBlur
     if (isFight) {
+      ctx.fillStyle = '#090d16';
+      ctx.fillText(boss.countdownText, 4, 4);
+      ctx.fillStyle = '#ec4899';
+      ctx.fillText(boss.countdownText, 2, 2);
       ctx.fillStyle = '#fef08a';
-      ctx.shadowColor = '#ec4899';
-      ctx.shadowBlur = 28;
       ctx.fillText(boss.countdownText, 0, 0);
     } else {
+      ctx.fillStyle = '#090d16';
+      ctx.fillText(boss.countdownText, 4, 4);
       ctx.fillStyle = boss.countdownText === '1..' ? '#ef4444' : (boss.countdownText === '2..' ? '#f97316' : '#fde047');
-      ctx.shadowColor = boss.countdownText === '1..' ? '#dc2626' : (boss.countdownText === '2..' ? '#ea580c' : '#facc15');
-      ctx.shadowBlur = 22;
       ctx.fillText(boss.countdownText, 0, 0);
     }
     ctx.restore();
@@ -11899,7 +12021,7 @@ export class GameRenderer {
 
   // --- Boss Bar: Gilded 200 Hearts EXP Health Bar with Generous Text Spacing ---
 
-  public renderBossBar(boss: CockatriceBoss, time: number) {
+  public renderBossBar(boss: CockatriceBoss, _time: number) {
     if (boss.state === 'defeated' || boss.state === 'intro_dialogue') return;
     const ctx = this.ctx;
     const w = this.canvas.width;
@@ -11973,19 +12095,16 @@ export class GameRenderer {
       textGrad.addColorStop(1, '#4ade80');
     }
 
-    // Outer dark stroke for crisp arcade pop
-    ctx.shadowColor = '#000000';
-    ctx.shadowBlur = 4;
+    // Outer dark stroke & crisp pixel drop shadow (zero shadowBlur lag)
     ctx.strokeStyle = '#090d16';
     ctx.lineWidth = 3.5;
     ctx.strokeText(titleText, w / 2, barY - 14);
+    ctx.fillStyle = '#090d16';
+    ctx.fillText(titleText, w / 2 + 2, barY - 12);
 
-    // Glowing colorful fill
-    ctx.shadowColor = boss.phase === 3 ? '#ec4899' : (boss.phase === 2 ? '#f97316' : '#38bdf8');
-    ctx.shadowBlur = 10;
+    // Colorful phase gradient fill
     ctx.fillStyle = textGrad;
     ctx.fillText(titleText, w / 2, barY - 14);
-    ctx.shadowBlur = 0;
 
     // Colorful gem accents flanking his title
     const titleWidth = ctx.measureText(titleText).width;
@@ -12024,7 +12143,6 @@ export class GameRenderer {
     for (let c = 0; c < totalCubes; c++) {
       const cx = cubeStartX + c * (cubeW + cubeGap);
       const cubeMinHP = c * 20;
-      const cubeMaxHP = (c + 1) * 20;
       const cubeFraction = Math.max(0, Math.min(1, (shownHealth - cubeMinHP) / 20));
 
       // Socket backdrop for cube
@@ -12084,7 +12202,7 @@ export class GameRenderer {
     player: PlayerState, 
     camera: Camera, 
     time: number,
-    equippedArmor?: ArmorType,
+    _equippedArmor?: ArmorType,
     equippedSword?: SwordType,
     extraOptions?: { hasCrown?: boolean; skin?: string; combArmor?: CombArmorType }
   ) {
@@ -12504,7 +12622,7 @@ export class GameRenderer {
   private renderElectrocutedChickenXray(
     cx: number,
     cy: number,
-    w: number,
+    _w: number,
     h: number,
     dir: number,
     time: number
@@ -14283,7 +14401,6 @@ export class GameRenderer {
     // Scale dimensions based on growth stage
     const bodyW = isBaby ? halfW * 0.95 : (isJuvenile ? halfW * 1.05 : (isTeen ? halfW * 1.15 : halfW * 1.3));
     const bodyH = isBaby ? halfH * 0.85 : (isJuvenile ? halfH * 0.95 : (isTeen ? halfH * 1.1 : halfH * 1.25));
-    const boneLength = isBaby ? 8 : (isJuvenile ? 11 : (isTeen ? 14 : 18));
     const boneWidth = isBaby ? 2.5 : (isJuvenile ? 3.5 : (isTeen ? 4.2 : 5));
     const knuckleRadius = isBaby ? 2.2 : (isJuvenile ? 3.0 : (isTeen ? 3.8 : 4.8));
 
@@ -15820,7 +15937,7 @@ export class GameRenderer {
     gender: ChickenGender = 'rooster',
     skinId?: string,
     armor: ArmorType = 'gold',
-    sword: SwordType = 'gold'
+    _sword: SwordType = 'gold'
   ) {
     const ctx = this.ctx;
     const w = this.canvas.width;
@@ -16270,75 +16387,50 @@ export class GameRenderer {
     ctx.save();
 
     if (theme === 'jungle') {
-      // Soft emerald dappled canopy sunbeams
+      // Soft emerald dappled canopy sunbeams (gradient-free translucent polygons for max FPS)
+      ctx.fillStyle = 'rgba(134, 239, 172, 0.045)';
       for (let i = 0; i < 3; i++) {
         const beamX = wrap(i * 340 - camera.x * 0.14 + Math.sin(time * 0.35 + i) * 18, w + 260) - 130;
-        const grad = ctx.createLinearGradient(beamX, 0, beamX + 70, h * 0.78);
-        grad.addColorStop(0, 'rgba(134, 239, 172, 0.065)');
-        grad.addColorStop(1, 'rgba(134, 239, 172, 0)');
-        ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.moveTo(beamX, 0);
         ctx.lineTo(beamX + 64, 0);
-        ctx.lineTo(beamX + 150, h * 0.82);
-        ctx.lineTo(beamX + 52, h * 0.82);
+        ctx.lineTo(beamX + 150, h * 0.78);
+        ctx.lineTo(beamX + 52, h * 0.78);
         ctx.closePath();
         ctx.fill();
       }
 
-      // Bioluminescent jungle fireflies pulsing softly in orbital drift
-      for (let i = 0; i < 16; i++) {
+      // Bioluminescent 8-bit jungle fireflies (crisp 2-layer pixel halo, zero radial gradients!)
+      for (let i = 0; i < 14; i++) {
         const seed = i * 97.3;
-        const baseX = wrap(seed * 23 - camera.x * (0.28 + (i % 3) * 0.12) + Math.sin(time * (0.7 + (i % 4) * 0.2) + seed) * 28, w + 80) - 40;
-        const baseY = 95 + ((i * 53) % Math.max(120, h - 170)) + Math.cos(time * (0.9 + (i % 3) * 0.25) + seed) * 16;
+        const baseX = Math.round(wrap(seed * 23 - camera.x * (0.28 + (i % 3) * 0.12) + Math.sin(time * (0.7 + (i % 4) * 0.2) + seed) * 28, w + 80) - 40);
+        const baseY = Math.round(95 + ((i * 53) % Math.max(120, h - 170)) + Math.cos(time * (0.9 + (i % 3) * 0.25) + seed) * 16);
         const pulse = 0.28 + 0.72 * Math.max(0, Math.sin(time * (2.2 + (i % 4) * 0.55) + seed));
-        const glowR = 5.5 + pulse * 4;
+        const haloSz = pulse > 0.65 ? 8 : 6;
+        const halfHalo = haloSz >> 1;
 
-        const glow = ctx.createRadialGradient(baseX, baseY, 0.5, baseX, baseY, glowR);
-        glow.addColorStop(0, `rgba(217, 249, 157, ${(0.55 * pulse).toFixed(3)})`);
-        glow.addColorStop(0.5, `rgba(132, 204, 22, ${(0.22 * pulse).toFixed(3)})`);
-        glow.addColorStop(1, 'rgba(132, 204, 22, 0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(baseX, baseY, glowR, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = `rgba(254, 249, 195, ${(0.85 * pulse).toFixed(3)})`;
-        ctx.fillRect(Math.round(baseX - 1), Math.round(baseY - 1), 2, 2);
+        ctx.fillStyle = `rgba(132, 204, 22, ${(0.24 * pulse).toFixed(2)})`;
+        ctx.fillRect(baseX - halfHalo, baseY - halfHalo, haloSz, haloSz);
+        ctx.fillStyle = `rgba(254, 249, 195, ${(0.88 * pulse).toFixed(2)})`;
+        ctx.fillRect(baseX - 1, baseY - 1, 2, 2);
       }
 
-      // Gentle tumbling jungle leaves
+      // Gentle tumbling 8-bit jungle leaves (zero per-leaf save/rotate/ellipse overhead)
       for (let i = 0; i < 5; i++) {
-        const lx = wrap(i * 210 - camera.x * 0.45 + time * (16 + i * 3) + Math.sin(time * 1.8 + i) * 24, w + 60) - 30;
-        const ly = wrap(i * 118 + time * (14 + (i % 3) * 4), h - 70);
-        const rot = time * 1.6 + i * 1.4;
-        ctx.save();
-        ctx.translate(lx, ly);
-        ctx.rotate(rot);
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(34, 197, 94, 0.52)' : 'rgba(101, 163, 13, 0.48)';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 5, 2.3, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        const lx = Math.round(wrap(i * 210 - camera.x * 0.45 + time * (16 + i * 3) + Math.sin(time * 1.8 + i) * 24, w + 60) - 30);
+        const ly = Math.round(wrap(i * 118 + time * (14 + (i % 3) * 4), h - 70));
+        const wide = Math.sin(time * 3.2 + i * 1.4) >= 0;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(34, 197, 94, 0.56)' : 'rgba(101, 163, 13, 0.52)';
+        ctx.fillRect(lx - (wide ? 4 : 2), ly - (wide ? 2 : 4), wide ? 8 : 4, wide ? 4 : 8);
       }
     } else if (theme === 'storm' || theme === 'snowy') {
       // Subtle high-altitude aurora shimmer curtains along the upper arctic horizon
       for (let band = 0; band < 2; band++) {
         const yBase = 48 + band * 26;
-        const grad = ctx.createLinearGradient(0, yBase - 18, 0, yBase + 32);
-        if (band === 0) {
-          grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-          grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.085)');
-          grad.addColorStop(1, 'rgba(52, 211, 153, 0)');
-        } else {
-          grad.addColorStop(0, 'rgba(167, 139, 250, 0)');
-          grad.addColorStop(0.5, 'rgba(167, 139, 250, 0.065)');
-          grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-        }
-        ctx.fillStyle = grad;
+        ctx.fillStyle = band === 0 ? 'rgba(56, 189, 248, 0.065)' : 'rgba(167, 139, 250, 0.055)';
         ctx.beginPath();
         ctx.moveTo(0, yBase + 32);
-        for (let x = 0; x <= w; x += 36) {
+        for (let x = 0; x <= w; x += 48) {
           const wave = Math.sin(x * 0.008 + time * (0.55 + band * 0.2) + band * 2.1) * 12;
           ctx.lineTo(x, yBase + wave);
         }
@@ -16357,8 +16449,8 @@ export class GameRenderer {
         const alpha = (twinkle - 0.2) * 0.85;
         const arm = 2 + twinkle * 3;
         ctx.fillStyle = i % 3 === 0
-          ? `rgba(186, 230, 253, ${alpha.toFixed(3)})`
-          : `rgba(248, 250, 252, ${alpha.toFixed(3)})`;
+          ? `rgba(186, 230, 253, ${alpha.toFixed(2)})`
+          : `rgba(248, 250, 252, ${alpha.toFixed(2)})`;
         ctx.fillRect(Math.round(gx - arm), Math.round(gy), Math.round(arm * 2 + 1), 1.2);
         ctx.fillRect(Math.round(gx), Math.round(gy - arm), 1.2, Math.round(arm * 2 + 1));
       }
@@ -16372,61 +16464,55 @@ export class GameRenderer {
         const sz = i % 4 === 0 ? 3 : 2;
 
         ctx.fillStyle = i % 3 === 0
-          ? `rgba(253, 224, 71, ${(0.78 * flicker).toFixed(3)})`
-          : `rgba(249, 115, 22, ${(0.72 * flicker).toFixed(3)})`;
+          ? `rgba(253, 224, 71, ${(0.78 * flicker).toFixed(2)})`
+          : `rgba(249, 115, 22, ${(0.72 * flicker).toFixed(2)})`;
         ctx.fillRect(Math.round(ex), Math.round(ey), sz, sz);
       }
     } else if (theme === 'desert') {
-      // Warm drifting Sahara sand motes & golden desert sun haze
+      // Warm drifting Sahara sand motes & golden desert sun haze (gradient-free translucent beams)
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.05)';
       for (let i = 0; i < 2; i++) {
         const beamX = wrap(180 + i * 420 - camera.x * 0.08, w + 320) - 140;
-        const grad = ctx.createLinearGradient(beamX, 0, beamX + 120, h * 0.78);
-        grad.addColorStop(0, 'rgba(253, 224, 71, 0.085)');
-        grad.addColorStop(1, 'rgba(251, 146, 60, 0)');
-        ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.moveTo(beamX, 0);
         ctx.lineTo(beamX + 90, 0);
-        ctx.lineTo(beamX + 210, h * 0.8);
-        ctx.lineTo(beamX + 80, h * 0.8);
+        ctx.lineTo(beamX + 210, h * 0.78);
+        ctx.lineTo(beamX + 80, h * 0.78);
         ctx.closePath();
         ctx.fill();
       }
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < 20; i++) {
         const seed = i * 59.3;
         const sx = wrap(seed * 27 - camera.x * (0.35 + (i % 3) * 0.1) - time * (38 + (i % 5) * 14), w + 60) - 30;
         const sy = 90 + ((i * 49) % Math.max(120, h - 130)) + Math.sin(time * 2.2 + seed) * 10;
         const alpha = 0.25 + 0.35 * Math.abs(Math.sin(time * 2.8 + seed));
         ctx.fillStyle = i % 2 === 0
-          ? `rgba(253, 230, 138, ${alpha.toFixed(3)})`
-          : `rgba(245, 158, 11, ${(alpha * 0.9).toFixed(3)})`;
+          ? `rgba(253, 230, 138, ${alpha.toFixed(2)})`
+          : `rgba(245, 158, 11, ${(alpha * 0.9).toFixed(2)})`;
         ctx.fillRect(Math.round(sx), Math.round(sy), i % 3 === 0 ? 4 : 2, 2);
       }
     } else if (theme === 'coast') {
       // Sparkling ocean mist glints & breezy sea spray
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 16; i++) {
         const seed = i * 71.9;
         const sx = wrap(seed * 23 - camera.x * (0.28 + (i % 3) * 0.08) - time * (22 + (i % 4) * 8), w + 60) - 30;
         const sy = 110 + ((i * 53) % Math.max(120, h - 140)) + Math.cos(time * 1.9 + seed) * 12;
         const glint = 0.28 + 0.5 * Math.max(0, Math.sin(time * 3.1 + seed));
         ctx.fillStyle = i % 3 === 0
-          ? `rgba(186, 230, 253, ${glint.toFixed(3)})`
-          : `rgba(255, 255, 255, ${(glint * 0.85).toFixed(3)})`;
+          ? `rgba(186, 230, 253, ${glint.toFixed(2)})`
+          : `rgba(255, 255, 255, ${(glint * 0.85).toFixed(2)})`;
         ctx.fillRect(Math.round(sx), Math.round(sy), 3, 2);
       }
     } else {
       // Plains / Coop / Trail / Juvenile / Restored Green Fields: warm sunlight beams, golden pollen & drifting petals/dandelions
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.045)';
       for (let i = 0; i < 2; i++) {
         const beamX = wrap(120 + i * 440 - camera.x * 0.1, w + 300) - 120;
-        const grad = ctx.createLinearGradient(beamX, 0, beamX + 110, h * 0.72);
-        grad.addColorStop(0, 'rgba(254, 249, 195, 0.06)');
-        grad.addColorStop(1, 'rgba(254, 249, 195, 0)');
-        ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.moveTo(beamX, 0);
         ctx.lineTo(beamX + 82, 0);
-        ctx.lineTo(beamX + 190, h * 0.75);
-        ctx.lineTo(beamX + 70, h * 0.75);
+        ctx.lineTo(beamX + 190, h * 0.72);
+        ctx.lineTo(beamX + 70, h * 0.72);
         ctx.closePath();
         ctx.fill();
       }
@@ -16467,24 +16553,28 @@ export class GameRenderer {
   // --- Particles & Floating Text ---
 
   public renderParticles(particles: Particle[], camera: Camera) {
+    if (particles.length === 0) return;
     const ctx = this.ctx;
-    particles.forEach(p => {
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    ctx.save();
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
       const sx = p.x - camera.x;
       const sy = p.y - camera.y;
-      if (sx < -20 || sx > this.canvas.width + 20) return;
+      if (sx < -20 || sx > cw + 20 || sy < -20 || sy > ch + 20) continue;
 
       const sz = Math.max(2, Math.round(p.size));
       const px = Math.round(sx - sz / 2);
       const py = Math.round(sy - sz / 2);
-      ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.maxLife));
       // Crisp 1px ink-black cartoon outline around every particle
       ctx.fillStyle = '#09090b';
       ctx.fillRect(px - 1, py - 1, sz + 2, sz + 2);
       ctx.fillStyle = p.color;
       ctx.fillRect(px, py, sz, sz);
-      ctx.restore();
-    });
+    }
+    ctx.restore();
   }
 
   public renderFloatingTexts(texts: FloatingText[], camera: Camera) {
@@ -17459,6 +17549,23 @@ export class GameRenderer {
     const s = Math.max(0.65, Math.abs(scale));
     const bw = Math.ceil(96 * s);
     const bh = Math.ceil(78 * s);
+    const thickness = Math.max(1.3, Math.min(2.2, 1.5 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const qTime = Math.floor(this.lastRenderTime * 8) / 8;
+      const cacheKey = `sandcat_${Math.abs(variantIndex) % 4}_${flipLeft ? 1 : 0}_${isBaby ? 1 : 0}_${activity}_${Math.round(s * 6)}`;
+      this.drawLiveOutlinedStamp(
+        ctx,
+        cacheKey,
+        qTime,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh * 0.68),
+        (octx) => this._drawSandCatSprite(octx, qTime, scale, flipLeft, variantIndex, isBaby, activity),
+        thickness
+      );
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -17466,7 +17573,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh * 0.68),
       (octx) => this._drawSandCatSprite(octx, animTime, scale, flipLeft, variantIndex, isBaby, activity),
-      Math.max(1.3, Math.min(2.2, 1.5 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -17849,12 +17956,15 @@ export class GameRenderer {
     ctx.fillStyle = grad;
     ctx.fillRect(startSX, topY, endSX - startSX, waterH);
 
-    // Animated whitecap wave crest ribbon along water surface with crisp black cartoon outline
+    // Animated whitecap wave crest ribbon along water surface (batched into 2 fillStyle passes!)
+    ctx.fillStyle = '#09090b';
     for (let x = startSX; x < endSX; x += 22) {
       const waveY = Math.sin((x + camera.x) * 0.045 + time * 4.2) * 3.5;
-      ctx.fillStyle = '#09090b';
       ctx.fillRect(Math.round(x) - 1, Math.round(topY + waveY - 3), 18, 6);
-      ctx.fillStyle = '#e0f2fe';
+    }
+    ctx.fillStyle = '#e0f2fe';
+    for (let x = startSX; x < endSX; x += 22) {
+      const waveY = Math.sin((x + camera.x) * 0.045 + time * 4.2) * 3.5;
       ctx.fillRect(Math.round(x), Math.round(topY + waveY - 2), 16, 4);
     }
 
@@ -18474,8 +18584,9 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(finScale));
     ctx.save();
     ctx.translate(baseX, baseY);
-    this.drawCartoonOutlined(
+    this.drawCachedOutlinedStamp(
       ctx,
+      `shark_fin_${pal.fin}_${pal.mid}_${Math.round(s * 10)}_${finScale < 0 ? 'l' : 'r'}`,
       Math.ceil(36 * s),
       Math.ceil(34 * s),
       Math.ceil(18 * s),
@@ -18852,6 +18963,23 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(108 * s);
     const bh = Math.ceil(84 * s);
+    const thickness = Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const qTime = Math.floor(this.lastRenderTime * 10) / 10;
+      const cacheKey = `gull_${Math.abs(variantIndex) % 4}_${flipLeft ? 1 : 0}_${activity}_${hasFish ? caughtFishSpecies : '0'}_${Math.round(s * 6)}`;
+      this.drawLiveOutlinedStamp(
+        ctx,
+        cacheKey,
+        qTime,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh * 0.56),
+        (octx) => this._drawSeagullSprite(octx, qTime, scale, flipLeft, variantIndex, activity, hasFish, caughtFishSpecies),
+        thickness
+      );
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -18859,7 +18987,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh * 0.56),
       (octx) => this._drawSeagullSprite(octx, animTime, scale, flipLeft, variantIndex, activity, hasFish, caughtFishSpecies),
-      Math.max(1.35, Math.min(2.3, 1.55 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -19572,6 +19700,28 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(52 * s);
     const bh = Math.ceil(42 * s);
+    const thickness = Math.max(1.25, Math.min(2.2, 1.45 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const qTime = Math.floor(this.lastRenderTime * 10) / 10;
+      const cacheKey = `fish_${species}_${flipLeft ? 1 : 0}_${Math.round(s * 6)}`;
+      this.drawLiveOutlinedStamp(
+        ctx,
+        cacheKey,
+        qTime,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => {
+          octx.save();
+          octx.scale(flipLeft ? -scale : scale, scale);
+          this._drawSeaFishBody(octx, species, qTime);
+          octx.restore();
+        },
+        thickness
+      );
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -19584,7 +19734,7 @@ export class GameRenderer {
         this._drawSeaFishBody(octx, species, animTime);
         octx.restore();
       },
-      Math.max(1.25, Math.min(2.2, 1.45 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -19601,10 +19751,8 @@ export class GameRenderer {
       const bubbleX = sx + (fish.facing === 'right' ? -15 : 15);
       const bubbleBob = Math.sin(time * 5 + fish.swimPhase) * 3;
       ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
-      ctx.beginPath();
-      ctx.arc(bubbleX, sy - 2 + bubbleBob, 2.0, 0, Math.PI * 2);
-      ctx.arc(bubbleX + (fish.facing === 'right' ? -6 : 6), sy - 6 - bubbleBob * 0.5, 1.3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(Math.round(bubbleX - 2), Math.round(sy - 4 + bubbleBob), 4, 4);
+      ctx.fillRect(Math.round(bubbleX + (fish.facing === 'right' ? -7 : 5)), Math.round(sy - 7 - bubbleBob * 0.5), 3, 3);
 
       ctx.translate(sx, sy);
       this.drawSeaFishSprite(ctx, fish.species, time + fish.swimPhase, fish.size, fish.facing === 'left');
@@ -19622,6 +19770,23 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(46 * s);
     const bh = Math.ceil(36 * s);
+    const thickness = Math.max(1.3, Math.min(2.2, 1.55 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const qTime = Math.floor(this.lastRenderTime * 10) / 10;
+      const cacheKey = `crab_${Math.abs(variantIndex) % 3}_${Math.round(s * 6)}`;
+      this.drawLiveOutlinedStamp(
+        ctx,
+        cacheKey,
+        qTime,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh * 0.68),
+        (octx) => this._drawRockCrabBody(octx, qTime, scale, variantIndex),
+        thickness
+      );
+      return;
+    }
     this.drawCartoonOutlined(
       ctx,
       bw,
@@ -19629,7 +19794,7 @@ export class GameRenderer {
       Math.ceil(bw / 2),
       Math.ceil(bh * 0.68),
       (octx) => this._drawRockCrabBody(octx, animTime, scale, variantIndex),
-      Math.max(1.3, Math.min(2.2, 1.55 * Math.sqrt(s)))
+      thickness
     );
   }
 
@@ -19873,19 +20038,32 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(74 * s);
     const bh = Math.ceil(96 * s);
-    const scaleBucket = Math.round(s * 20);
-    const liveTime = this.lastRenderTime > 0 ? (animTime === 0 ? 0 : this.lastRenderTime + variant * 0.72) : animTime;
-    const cacheKey = `live_cactus_${variant}_${hasFlower ? 1 : 0}_${scaleBucket}`;
-    this.drawLiveOutlinedStamp(
+    const thickness = Math.max(1.45, Math.min(2.4, 1.65 * Math.sqrt(s)));
+    if (this.lastRenderTime === 0) {
+      this.drawCartoonOutlined(
+        ctx,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh - 14 * s),
+        (octx) => this._drawCactusSprite(octx, animTime, scale, variant, hasFlower),
+        thickness
+      );
+      return;
+    }
+    const scaleBucket = Math.round(s * 6);
+    const frameIdx = animTime === 0 ? 0 : Math.floor((((this.lastRenderTime + variant * 0.8) % 2.4 + 2.4) % 2.4) / 0.4);
+    const quantTime = animTime === 0 ? 0 : frameIdx * 0.4;
+    const cacheKey = `cactus_cyc_${variant}_${hasFlower ? 1 : 0}_${scaleBucket}_f${frameIdx}`;
+    this.drawCachedOutlinedStamp(
       ctx,
       cacheKey,
-      liveTime,
       bw,
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh - 14 * s),
-      (octx) => this._drawCactusSprite(octx, liveTime, scale, variant, hasFlower),
-      Math.max(1.45, Math.min(2.4, 1.65 * Math.sqrt(s)))
+      (octx) => this._drawCactusSprite(octx, quantTime, scale, variant, hasFlower),
+      thickness
     );
   }
 
@@ -20214,22 +20392,34 @@ export class GameRenderer {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(98 * s);
     const bh = Math.ceil(116 * s);
-    const scaleBucket = Math.round(s * 20);
-    const vBucket = Math.abs(variantIndex) % 3;
-    // Full bespoke 60fps plant animations in both Bestiary profiles and gameplay with zero-lag per-frame stamp reuse!
-    const liveTime = this.lastRenderTime > 0 ? (animTime === 0 ? 0 : this.lastRenderTime + vBucket * 0.72) : animTime;
-    const cacheKey = `live_plant_${plantId}_${vBucket}_${scaleBucket}`;
+    const thickness = Math.max(1.5, Math.min(2.5, 1.65 * Math.sqrt(s)));
+    if (this.lastRenderTime === 0) {
+      this.drawCartoonOutlined(
+        ctx,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh - 16 * s),
+        (octx) => this._drawPlantSprite(octx, plantId, animTime, scale, variantIndex),
+        thickness
+      );
+      return;
+    }
+    const scaleBucket = Math.round(s * 6);
+    const vBucket = Math.abs(variantIndex) % 2;
+    const frameIdx = animTime === 0 ? 0 : Math.floor((((this.lastRenderTime + vBucket * 0.8) % 2.4 + 2.4) % 2.4) / 0.4);
+    const quantTime = animTime === 0 ? 0 : frameIdx * 0.4;
+    const cacheKey = `plant_cyc_${plantId}_${vBucket}_${scaleBucket}_f${frameIdx}`;
 
-    this.drawLiveOutlinedStamp(
+    this.drawCachedOutlinedStamp(
       ctx,
       cacheKey,
-      liveTime,
       bw,
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh - 16 * s),
-      (octx) => this._drawPlantSprite(octx, plantId, liveTime, scale, variantIndex),
-      Math.max(1.5, Math.min(2.5, 1.65 * Math.sqrt(s)))
+      (octx) => this._drawPlantSprite(octx, plantId, quantTime, scale, vBucket),
+      thickness
     );
   }
 

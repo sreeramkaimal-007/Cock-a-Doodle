@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { GameEngine } from './game/engine';
 import { GameRenderer } from './game/renderer';
 import { GameScreen, SaveData, GrowthStage, ChickenGender, ChickenSkinId, BadgeItem, EmoteId, CombArmorType, DeathCause } from './game/types';
@@ -42,6 +42,8 @@ export default function App() {
   const endingProgressRef = useRef<number>(0);
 
   const [saveData, setSaveData] = useState<SaveData>(loadSaveData);
+  const saveDataRef = useRef<SaveData>(saveData);
+  saveDataRef.current = saveData;
   const [screen, setScreen] = useState<GameScreen>('MENU');
   const [activeLevelId, setActiveLevelId] = useState<number>(1);
   const [coinsEarned, setCoinsEarned] = useState<number>(0);
@@ -56,7 +58,6 @@ export default function App() {
   const [playerOnRaft, setPlayerOnRaft] = useState<boolean>(false);
   const [activeHasShield, setActiveHasShield] = useState<boolean>(false);
   const [playerHasAxe, setPlayerHasAxe] = useState<boolean>(false);
-  const [playerHasBrush, setPlayerHasBrush] = useState<boolean>(false);
   const [playerSelectedItem, setPlayerSelectedItem] = useState<'sword' | 'axe' | 'brush'>('sword');
   // Refs to prevent redundant React state updates every animation frame
   const hudSyncRef = useRef({
@@ -64,7 +65,6 @@ export default function App() {
     onRaft: false,
     hasShield: false,
     hasAxe: false,
-    hasBrush: false,
     selectedItem: 'sword' as 'sword' | 'axe' | 'brush',
     poison: 0,
     poisonMax: 0,
@@ -107,6 +107,7 @@ export default function App() {
   const blackFadeActiveRef = useRef<boolean>(false);
   const transitionToPostBossShopRef = useRef<(nextLvl: number) => void>(() => {});
   const transitionToFarmerJedShedRef = useRef<() => void>(() => {});
+  const transitionToToBeContinuedRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     return () => {
@@ -144,7 +145,7 @@ export default function App() {
             profileBio: remote.profileBio !== undefined ? remote.profileBio : prev.profileBio,
             profileBannerTheme: remote.profileBannerTheme !== undefined ? remote.profileBannerTheme : prev.profileBannerTheme,
           });
-          return {
+          const mergedSave: SaveData = {
             ...prev,
             ...mergedProfile,
             unlockedLevel: typeof remote.unlockedLevel === 'number' ? remote.unlockedLevel : prev.unlockedLevel,
@@ -169,6 +170,8 @@ export default function App() {
             hasBrush: remote.hasBrush !== undefined ? Boolean(remote.hasBrush) : prev.hasBrush,
             hasCompletedGame: remote.hasCompletedGame !== undefined ? Boolean(remote.hasCompletedGame) : prev.hasCompletedGame,
           };
+          saveSaveData(mergedSave);
+          return mergedSave;
         });
       } else {
         // Write initial cloud profile
@@ -469,68 +472,138 @@ export default function App() {
     };
   }, [immersiveFullscreen, resizeCanvas]);
 
-  // Save changes to localStorage and sync to Firestore
+  // Debounced localStorage + Firestore sync refs (keeps heavy JSON.stringify & network writes off the 60fps coin-pickup hot path)
+  const pendingLocalSaveRef = useRef<SaveData | null>(null);
+  const localSaveTimerRef = useRef<number | null>(null);
+  const pendingFirestoreSaveRef = useRef<SaveData | null>(null);
+  const firestoreSyncTimerRef = useRef<number | null>(null);
+
+  const flushLocalSave = useCallback(() => {
+    if (localSaveTimerRef.current !== null) {
+      window.clearTimeout(localSaveTimerRef.current);
+      localSaveTimerRef.current = null;
+    }
+    if (pendingLocalSaveRef.current) {
+      const toFlush = pendingLocalSaveRef.current;
+      pendingLocalSaveRef.current = null;
+      saveSaveData(toFlush);
+    }
+  }, []);
+
+  const flushFirestoreSave = useCallback((next: SaveData) => {
+    if (!auth.currentUser || !auth.currentUser.emailVerified) return;
+    const uid = auth.currentUser.uid;
+    const safeArmor = 'none';
+    const safeCombArmor = isValidCombArmor(next.comb_armor) ? next.comb_armor : 'none';
+    const safeSword = next.sword === 'iron' ? 'iron' : 'none';
+    const safeGender = next.gender === 'hen' ? 'hen' : 'rooster';
+    const safeLevel = Math.max(1, Math.min(40, Math.round(Number(next.unlockedLevel) || 1)));
+    const safeCoins = Math.max(0, Math.floor(Number(next.totalCoins) || 0));
+    const safeUnlockedArmors: string[] = [];
+    const safeUnlockedCombArmors = Array.from(
+      new Set(['copper_crest', ...(next.unlockedCombArmors || []).filter(c => UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>))])
+    ).slice(0, 10);
+    const safeUnlockedSwords = (next.unlockedSwords || []).includes('iron') || safeSword === 'iron' ? ['iron'] : [];
+    const safeUnlockedBadges = Array.from(new Set((next.unlockedBadges || []).filter(b => typeof b === 'string' && b.length > 0 && b.length <= 64))).slice(0, 50);
+    const safeProfile = sanitizeProfileCustomization({
+      displayName: next.displayName || auth.currentUser.displayName || '',
+      profileAvatarPixels: next.profileAvatarPixels,
+      profileNameStyle: next.profileNameStyle,
+      profileFrameStyle: next.profileFrameStyle,
+      profileTitle: next.profileTitle,
+      profileBio: next.profileBio,
+      profileBannerTheme: next.profileBannerTheme,
+    });
+    setDoc(doc(db, 'users', uid), {
+      userId: uid,
+      email: (auth.currentUser.email || '').slice(0, 256),
+      displayName: safeProfile.displayName,
+      profileAvatarPixels: safeProfile.profileAvatarPixels,
+      profileNameStyle: safeProfile.profileNameStyle,
+      profileFrameStyle: safeProfile.profileFrameStyle,
+      profileTitle: safeProfile.profileTitle,
+      profileBio: safeProfile.profileBio,
+      profileBannerTheme: safeProfile.profileBannerTheme,
+      unlockedLevel: safeLevel,
+      totalCoins: safeCoins,
+      gender: safeGender,
+      armor: safeArmor,
+      comb_armor: safeCombArmor,
+      sword: safeSword,
+      selectedSkin: String(next.selectedSkin || 'classic').slice(0, 64),
+      unlockedArmors: safeUnlockedArmors,
+      unlockedCombArmors: safeUnlockedCombArmors,
+      unlockedSwords: safeUnlockedSwords,
+      unlockedBadges: safeUnlockedBadges,
+      hasShield: Boolean(next.hasShield),
+      hasAxe: Boolean(next.hasAxe),
+      hasBrush: Boolean(next.hasBrush),
+      hasCompletedGame: Boolean(next.hasCompletedGame),
+      updatedAt: new Date().toISOString()
+    }, { merge: true }).catch(err => console.error('Firestore save sync error:', err));
+  }, []);
+
+  useEffect(() => {
+    const flushPending = () => {
+      flushLocalSave();
+      if (firestoreSyncTimerRef.current !== null) {
+        window.clearTimeout(firestoreSyncTimerRef.current);
+        firestoreSyncTimerRef.current = null;
+      }
+      if (pendingFirestoreSaveRef.current) {
+        const toFlush = pendingFirestoreSaveRef.current;
+        pendingFirestoreSaveRef.current = null;
+        flushFirestoreSave(toFlush);
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') flushPending();
+    };
+    window.addEventListener('pagehide', flushPending);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushPending);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      flushPending();
+      engineRef.current?.destroy();
+    };
+  }, [flushFirestoreSave, flushLocalSave]);
+
+  // Update in-memory ref immediately and debounce both localStorage serialization and Firestore writes
   const updateSaveData = useCallback((updater: (prev: SaveData) => SaveData) => {
     setSaveData(prev => {
       const next = updater(prev);
-      saveSaveData(next);
-
-      // Sync persistent progress to Firestore for verified users
-      if (auth.currentUser && auth.currentUser.emailVerified) {
-        const uid = auth.currentUser.uid;
-        const safeArmor = 'none';
-        const safeCombArmor = isValidCombArmor(next.comb_armor) ? next.comb_armor : 'none';
-        const safeSword = next.sword === 'iron' ? 'iron' : 'none';
-        const safeGender = next.gender === 'hen' ? 'hen' : 'rooster';
-        const safeLevel = Math.max(1, Math.min(40, Math.round(Number(next.unlockedLevel) || 1)));
-        const safeCoins = Math.max(0, Math.floor(Number(next.totalCoins) || 0));
-        const safeUnlockedArmors: string[] = [];
-        const safeUnlockedCombArmors = Array.from(
-          new Set(['copper_crest', ...(next.unlockedCombArmors || []).filter(c => UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>))])
-        ).slice(0, 10);
-        const safeUnlockedSwords = (next.unlockedSwords || []).includes('iron') || safeSword === 'iron' ? ['iron'] : [];
-        const safeUnlockedBadges = Array.from(new Set((next.unlockedBadges || []).filter(b => typeof b === 'string' && b.length > 0 && b.length <= 64))).slice(0, 50);
-        const safeProfile = sanitizeProfileCustomization({
-          displayName: next.displayName || auth.currentUser.displayName || '',
-          profileAvatarPixels: next.profileAvatarPixels,
-          profileNameStyle: next.profileNameStyle,
-          profileFrameStyle: next.profileFrameStyle,
-          profileTitle: next.profileTitle,
-          profileBio: next.profileBio,
-          profileBannerTheme: next.profileBannerTheme,
-        });
-        setDoc(doc(db, 'users', uid), {
-          userId: uid,
-          email: (auth.currentUser.email || '').slice(0, 256),
-          displayName: safeProfile.displayName,
-          profileAvatarPixels: safeProfile.profileAvatarPixels,
-          profileNameStyle: safeProfile.profileNameStyle,
-          profileFrameStyle: safeProfile.profileFrameStyle,
-          profileTitle: safeProfile.profileTitle,
-          profileBio: safeProfile.profileBio,
-          profileBannerTheme: safeProfile.profileBannerTheme,
-          unlockedLevel: safeLevel,
-          totalCoins: safeCoins,
-          gender: safeGender,
-          armor: safeArmor,
-          comb_armor: safeCombArmor,
-          sword: safeSword,
-          selectedSkin: String(next.selectedSkin || 'classic').slice(0, 64),
-          unlockedArmors: safeUnlockedArmors,
-          unlockedCombArmors: safeUnlockedCombArmors,
-          unlockedSwords: safeUnlockedSwords,
-          unlockedBadges: safeUnlockedBadges,
-          hasShield: Boolean(next.hasShield),
-          hasAxe: Boolean(next.hasAxe),
-          hasBrush: Boolean(next.hasBrush),
-          hasCompletedGame: Boolean(next.hasCompletedGame),
-          updatedAt: new Date().toISOString()
-        }, { merge: true }).catch(err => console.error('Firestore save sync error:', err));
+      if (next === prev) return prev;
+      saveDataRef.current = next;
+      pendingLocalSaveRef.current = next;
+      if (localSaveTimerRef.current !== null) {
+        window.clearTimeout(localSaveTimerRef.current);
       }
-
+      localSaveTimerRef.current = window.setTimeout(() => {
+        localSaveTimerRef.current = null;
+        if (pendingLocalSaveRef.current) {
+          const payload = pendingLocalSaveRef.current;
+          pendingLocalSaveRef.current = null;
+          saveSaveData(payload);
+        }
+      }, 250);
+      if (auth.currentUser && auth.currentUser.emailVerified) {
+        pendingFirestoreSaveRef.current = next;
+        if (firestoreSyncTimerRef.current !== null) {
+          window.clearTimeout(firestoreSyncTimerRef.current);
+        }
+        firestoreSyncTimerRef.current = window.setTimeout(() => {
+          firestoreSyncTimerRef.current = null;
+          if (pendingFirestoreSaveRef.current) {
+            const payload = pendingFirestoreSaveRef.current;
+            pendingFirestoreSaveRef.current = null;
+            flushFirestoreSave(payload);
+          }
+        }, 1200);
+      }
       return next;
     });
-  }, []);
+  }, [flushFirestoreSave]);
 
   // Save custom Adventurer profile (pixel avatar, username, extra details & styles)
   const handleSaveProfile = useCallback(async (profile: UserProfileCustomization) => {
@@ -638,10 +711,14 @@ export default function App() {
       rendererRef.current = new GameRenderer(canvas);
     }
 
+    // Tear down any previous engine instance & flush pending local save before starting the new level
+    engineRef.current?.destroy();
+    flushLocalSave();
+
     setPlayerPoisonTimer(0);
     setPlayerPoisonMaxDuration(0);
 
-    const currentSave = loadSaveData();
+    const currentSave = { ...saveDataRef.current };
     currentSave.armor = 'none';
     currentSave.unlockedArmors = [];
     // When starting a new run or entering level 1, only reset equipment if player is not an evolved chicken!
@@ -701,7 +778,8 @@ export default function App() {
           }
         },
         onLevelClear: (completedLevelId, earnedCoins) => {
-          const latestSave = loadSaveData();
+          flushLocalSave();
+          const latestSave = saveDataRef.current;
           const isAdultPlayer = engineRef.current?.player.stage === 'adult' || (latestSave.unlockedLevel || 1) >= 20;
           const isSeamlessAdultReplay = Boolean(
             isAdultPlayer &&
@@ -760,8 +838,9 @@ export default function App() {
           }
         },
         onEvolution: (stage) => {
+          flushLocalSave();
           const nextLvl = Math.min(40, levelId + 1);
-          const latestSave = loadSaveData();
+          const latestSave = saveDataRef.current;
           const isAdultPlayer = engineRef.current?.player.stage === 'adult' || (latestSave.unlockedLevel || 1) >= 20;
           const isSeamlessAdultReplay = Boolean(
             isAdultPlayer &&
@@ -889,6 +968,9 @@ export default function App() {
             };
           });
         },
+        onFarmerBossDefeated: () => {
+          transitionToToBeContinuedRef.current();
+        },
       }
     );
 
@@ -899,7 +981,7 @@ export default function App() {
     setPlayerOnRaft(Boolean(engineRef.current.player.onRaft));
     setActiveHasShield(Boolean(engineRef.current.hasShield));
     updateMusicForLevel(levelId);
-  }, [updateSaveData, updateMusicForLevel]);
+  }, [updateSaveData, updateMusicForLevel, flushLocalSave]);
 
   initLevelEngineRef.current = initLevelEngine;
 
@@ -1052,6 +1134,19 @@ export default function App() {
 
   transitionToFarmerJedShedRef.current = transitionToFarmerJedShed;
 
+  // Smoothly fade to solid black, show the "TO BE CONTINUED..." sign screen after defeating stronger Farmer Jed, then un-fade
+  const transitionToToBeContinued = useCallback(() => {
+    runBlackFadeTransition(() => {
+      setPendingPostBossNextLevel(null);
+      if (engineRef.current) {
+        engineRef.current.isPaused = true;
+      }
+      setScreen('TO_BE_CONTINUED');
+    });
+  }, [runBlackFadeTransition]);
+
+  transitionToToBeContinuedRef.current = transitionToToBeContinued;
+
   // Continue from Sam's Shop into the next level after the post-boss shop visit
   const handleContinueFromPostBossShop = useCallback(() => {
     const targetLvl = pendingPostBossNextLevel;
@@ -1060,7 +1155,7 @@ export default function App() {
       setScreen('MENU');
       return;
     }
-    const latestSave = loadSaveData();
+    const latestSave = saveDataRef.current;
     if (latestSave.hasFinishedEntireGame) {
       initLevelEngine(targetLvl);
       setScreen('PLAYING');
@@ -1072,7 +1167,7 @@ export default function App() {
 
   // Next level handler
   const handleNextLevel = useCallback(() => {
-    const latestSave = loadSaveData();
+    const latestSave = saveDataRef.current;
     const isAdultPlayer = engineRef.current?.player.stage === 'adult' || (latestSave.unlockedLevel || 1) >= 20;
     const isSeamlessAdultReplay = Boolean(
       isAdultPlayer &&
@@ -1451,7 +1546,7 @@ export default function App() {
       audio.playBiomeAmbient(contextLevel.theme, isRestoredRealm, fadeDuration);
     } else if (screen === 'PLAYING') {
       updateMusicForLevel(activeLevelId);
-    } else if (screen === 'ENDING_CINEMATIC' || screen === 'VICTORY') {
+    } else if (screen === 'ENDING_CINEMATIC' || screen === 'VICTORY' || screen === 'TO_BE_CONTINUED') {
       audio.playMusic('victory', 1.15);
     } else if (screen === 'INTRO_CINEMATIC' || screen === 'DEATH_LOADING') {
       audio.stopMusic(0.35);
@@ -1509,9 +1604,22 @@ export default function App() {
     }
   }, [screen, activeLevelId, triggerAdInterstitial]);
 
-  // Robust keyboard controls listener using keysHeld Set
+  // Persistent refs so keyboard handlers never tear down & drop held keys when coins/saveData update
+  const keysHeldRef = useRef<Set<string>>(new Set());
+  const handleStartGameRef = useRef(handleStartGame);
+  handleStartGameRef.current = handleStartGame;
+  const handleRestartLevelRef = useRef(handleRestartLevel);
+  handleRestartLevelRef.current = handleRestartLevel;
+
+  // Robust keyboard controls listener using persistent keysHeldRef
   useEffect(() => {
-    const keysHeld = new Set<string>();
+    const keysHeld = keysHeldRef.current;
+
+    // Immediately clear held keys & engine input whenever leaving active gameplay so pausing/menus never leave stuck movement
+    if (screen !== 'PLAYING') {
+      keysHeld.clear();
+      engineRef.current?.setInput({ left: false, right: false, jump: false, attack: false, block: false, down: false });
+    }
 
     const updateControlsFromKeys = () => {
       if (!engineRef.current || screen !== 'PLAYING' || activeAdRef.current) return;
@@ -1544,7 +1652,7 @@ export default function App() {
       if (screen === 'INTRO_CINEMATIC') {
         if (introProgressRef.current >= 1.0 && (code === 'space' || code === 'enter' || code === 'escape' || key === ' ' || key === 'enter' || key === 'escape')) {
           e.preventDefault();
-          handleStartGame(1, false);
+          handleStartGameRef.current(1, false);
         }
         return;
       }
@@ -1553,6 +1661,16 @@ export default function App() {
       if (screen === 'ENDING_CINEMATIC') {
         if (endingProgressRef.current >= 0.85 && (code === 'space' || code === 'enter' || code === 'escape' || key === ' ' || key === 'enter' || key === 'escape')) {
           e.preventDefault();
+          setScreen('MENU');
+        }
+        return;
+      }
+
+      // "TO BE CONTINUED..." sign continue key -> returns to Main Menu
+      if (screen === 'TO_BE_CONTINUED') {
+        if (code === 'space' || code === 'enter' || key === ' ' || key === 'enter') {
+          e.preventDefault();
+          setPendingPostBossNextLevel(null);
           setScreen('MENU');
         }
         return;
@@ -1567,13 +1685,14 @@ export default function App() {
 
       if ((code === 'keyr' || key === 'r') && screen === 'PLAYING') {
         e.preventDefault();
-        handleRestartLevel();
+        handleRestartLevelRef.current();
         return;
       }
 
       if ((code === 'keye' || key === 'e') && screen === 'PLAYING') {
         e.preventDefault();
-        if (!saveData.hasCompletedGame && saveData.shopClosedUntil && Date.now() < saveData.shopClosedUntil) {
+        const curSave = saveDataRef.current;
+        if (!curSave.hasCompletedGame && curSave.shopClosedUntil && Date.now() < curSave.shopClosedUntil) {
           audio.playHurt();
           return;
         }
@@ -1592,7 +1711,7 @@ export default function App() {
         const targetEmote = EMOTES[emoteIndex];
         if (targetEmote) {
           e.preventDefault();
-          if (isEmoteUnlocked(targetEmote.id, saveData)) {
+          if (isEmoteUnlocked(targetEmote.id, saveDataRef.current)) {
             engineRef.current?.triggerEmote(targetEmote.id);
             setActivePlayerEmote(targetEmote.id);
           } else {
@@ -1647,7 +1766,7 @@ export default function App() {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [screen, handleStartGame, handleRestartLevel, hasGameAccess, saveData]);
+  }, [screen, hasGameAccess]);
 
   // Trigger an unlocked player pixel emote in the game world
   const handleTriggerEmote = useCallback((emoteId: EmoteId) => {
@@ -1678,8 +1797,14 @@ export default function App() {
     };
   }, [resizeCanvas]);
 
-  // Main Animation Loop
+  // Main Animation Loop — only runs on active canvas screens (0% idle CPU on menus/modals) and never restarts on coin/saveData updates
   useEffect(() => {
+    const isCanvasActive =
+      screen === 'PLAYING' || screen === 'INTRO_CINEMATIC' || screen === 'ENDING_CINEMATIC';
+    if (!isCanvasActive) {
+      return;
+    }
+
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -1687,21 +1812,23 @@ export default function App() {
       rendererRef.current = new GameRenderer(canvas);
     }
     const renderer = rendererRef.current;
+    lastTimeRef.current = performance.now();
 
     const loop = (timestamp: number) => {
       const rawDt = lastTimeRef.current > 0 ? (timestamp - lastTimeRef.current) / 1000 : 0.016;
       const dt = Math.max(0.001, Math.min(rawDt, 0.05));
       lastTimeRef.current = timestamp;
+      const curSave = saveDataRef.current;
 
       if (screen === 'INTRO_CINEMATIC') {
         introProgressRef.current = Math.min(1.0, introProgressRef.current + dt * 0.25);
         renderer.clear();
         renderer.renderEggIntro(
-          introProgressRef.current, 
-          timestamp / 1000, 
-          saveData.gender || 'rooster', 
-          !!saveData.hasCompletedGame,
-          saveData.selectedSkin || 'classic'
+          introProgressRef.current,
+          timestamp / 1000,
+          curSave.gender || 'rooster',
+          !!curSave.hasCompletedGame,
+          curSave.selectedSkin || 'classic'
         );
       } else if (screen === 'ENDING_CINEMATIC') {
         endingProgressRef.current += dt * 0.15;
@@ -1709,8 +1836,8 @@ export default function App() {
         renderer.renderEndingCutscene(
           endingProgressRef.current,
           timestamp / 1000,
-          saveData.gender || 'rooster',
-          saveData.selectedSkin || 'classic',
+          curSave.gender || 'rooster',
+          curSave.selectedSkin || 'classic',
           'none',
           'iron'
         );
@@ -1729,12 +1856,12 @@ export default function App() {
         // The sky turns from red back to normal right as the Cockatrice explodes into bright ashes!
         const isSkyBlue = engine.level.id === 30
           ? isBossNormalized
-          : Boolean(saveData.hasCompletedGame);
+          : Boolean(curSave.hasCompletedGame);
         // Background animals cheer after defeating the Boss, then stop cheering once you advance on through the 2 new worlds (Desert Lands & Peckerin Coast)
         const shouldAnimalsCheer =
           isSkyBlue &&
           engine.level.world <= 6 &&
-          (saveData.unlockedLevel || 1) < 36;
+          (curSave.unlockedLevel || 1) < 36;
         renderer.renderBackground(engine.level.theme, engine.camera, engine.time, engine.level.id, isSkyBlue, shouldAnimalsCheer);
 
         // World 8: Peckerin Coast Ocean Water, Underwater Kelp/Starfish & Swimming Sea Fish rendered BEFORE platforms & chests
@@ -1861,7 +1988,7 @@ export default function App() {
 
         // Player Chick with sword, crouch tuck, held axe, and equipped appearance skin
         renderer.renderPlayer(engine.player, engine.camera, engine.time, 'none', engine.swordType, {
-          skin: saveData.selectedSkin || 'classic',
+          skin: curSave.selectedSkin || 'classic',
           combArmor: 'none',
         });
 
@@ -1935,12 +2062,6 @@ export default function App() {
           setPlayerHasAxe(nowHasAxe);
         }
 
-        const nowHasBrush = Boolean(engine.player.hasBrush);
-        if (hud.hasBrush !== nowHasBrush) {
-          hud.hasBrush = nowHasBrush;
-          setPlayerHasBrush(nowHasBrush);
-        }
-
         const nowSelectedItem = engine.player.selectedItem || 'sword';
         if (hud.selectedItem !== nowSelectedItem) {
           hud.selectedItem = nowSelectedItem;
@@ -1971,23 +2092,45 @@ export default function App() {
     return () => {
       if (reqAnimRef.current) {
         cancelAnimationFrame(reqAnimRef.current);
+        reqAnimRef.current = null;
       }
     };
-  }, [
-    screen,
-    handleStartGame,
-    saveData.gender,
-    saveData.armor,
-    saveData.sword,
-    saveData.selectedSkin,
-    saveData.hasCompletedGame,
-    saveData.unlockedLevel,
-    saveData.unlockedSkins,
-    saveData.shopClosedUntil,
-    saveData.hasVisitedShop,
-  ]);
+  }, [screen]);
 
-  const currentLevelData = LEVELS.find(l => l.id === activeLevelId) || LEVELS[0];
+  const currentLevelData = useMemo(
+    () => LEVELS.find(l => l.id === activeLevelId) || LEVELS[0],
+    [activeLevelId]
+  );
+
+  const unlockedEmotesList = useMemo(
+    () => getUnlockedEmotes(saveData),
+    [saveData.stats?.shopPurchases]
+  );
+
+  const handleToggleTouchControls = useCallback(() => {
+    userToggledTouchRef.current = true;
+    setShowTouchControls(p => !p);
+  }, []);
+
+  const handlePauseGame = useCallback(() => {
+    setScreen('PAUSED');
+  }, []);
+
+  const handleReturnToMenuSimple = useCallback(() => {
+    setScreen('MENU');
+  }, []);
+
+  const handleToggleEmoteTray = useCallback(() => {
+    setEmoteTrayOpen(prev => !prev);
+  }, []);
+
+  const handleToggleHideUI = useCallback(() => {
+    setHideMobileUI(prev => {
+      const next = !prev;
+      if (next) setEmoteTrayOpen(false);
+      return next;
+    });
+  }, []);
 
   return (
     <main
@@ -2022,10 +2165,8 @@ export default function App() {
         className="w-full h-full block"
       />
 
-      {/* Retro 8-Bit Arcade CRT Scanlines & Screen Vignette */}
-      <div className="crt-scanlines pointer-events-none" />
-
-
+      {/* Retro 8-Bit Arcade CRT Scanlines on menus/modals; skipped during PLAYING for direct opaque canvas scanout */}
+      {screen !== 'PLAYING' && <div className="crt-scanlines pointer-events-none" />}
 
       {/* Active Game HUD */}
       {screen === 'PLAYING' && (
@@ -2046,28 +2187,19 @@ export default function App() {
             isFullscreen={isFullscreen}
             onToggleSound={handleToggleSound}
             onToggleMusic={handleToggleMusic}
-            onToggleTouchControls={() => {
-              userToggledTouchRef.current = true;
-              setShowTouchControls(p => !p);
-            }}
+            onToggleTouchControls={handleToggleTouchControls}
             onToggleFullscreen={handleToggleFullscreen}
-            onPause={() => setScreen('PAUSED')}
-            onReturnToMenu={() => setScreen('MENU')}
+            onPause={handlePauseGame}
+            onReturnToMenu={handleReturnToMenuSimple}
             onLogOut={handleLogOut}
-            unlockedEmotes={getUnlockedEmotes(saveData)}
+            unlockedEmotes={unlockedEmotesList}
             activeEmote={activePlayerEmote}
             shopPurchases={saveData.stats?.shopPurchases || 0}
             emoteTrayOpen={emoteTrayOpen}
-            onToggleEmoteTray={() => setEmoteTrayOpen(prev => !prev)}
+            onToggleEmoteTray={handleToggleEmoteTray}
             onTriggerEmote={handleTriggerEmote}
             hideUI={hideMobileUI}
-            onToggleHideUI={() => {
-              setHideMobileUI(prev => {
-                const next = !prev;
-                if (next) setEmoteTrayOpen(false);
-                return next;
-              });
-            }}
+            onToggleHideUI={handleToggleHideUI}
           />
 
           {/* On-Screen Touch / Click Controls */}
@@ -2081,23 +2213,18 @@ export default function App() {
               stage={playerStage}
               hasAxe={playerHasAxe || Boolean(saveData.hasAxe)}
               selectedItem={playerSelectedItem}
-              onPause={() => setScreen('PAUSED')}
+              onPause={handlePauseGame}
               isFullscreen={isFullscreen}
               onToggleFullscreen={handleToggleFullscreen}
               hideExtraUI={hideMobileUI}
-              onToggleHideUI={() => {
-                setHideMobileUI(prev => {
-                  const next = !prev;
-                  if (next) setEmoteTrayOpen(false);
-                  return next;
-                });
-              }}
+              onToggleHideUI={handleToggleHideUI}
             />
           )}
         </>
       )}
 
-      {/* Interactive Modals and Screens */}
+      {/* Interactive Modals and Screens — unmounted during active gameplay unless a badge popup is showing */}
+      {(screen !== 'PLAYING' || foundBadge !== null) && (
       <GameModals
         currentScreen={screen}
         saveData={saveData}
@@ -2159,6 +2286,7 @@ export default function App() {
           setIsMenuIntroPlaying(true);
         }}
       />
+      )}
 
       {/* Adventurer Profile & 90-Color Pixel Art Customizer (only accessible when signed in via the Adventurer button) */}
       {currentUser && (
@@ -2172,7 +2300,7 @@ export default function App() {
       )}
 
       {/* Persistent Top-Right Corner Fullscreen, Back to Menu & Log Out Bar on all non-gameplay screens */}
-      {hasGameAccess && screen !== 'PLAYING' && !isMenuIntroPlaying && (
+      {hasGameAccess && screen !== 'PLAYING' && screen !== 'TO_BE_CONTINUED' && !isMenuIntroPlaying && (
         <div className="fixed top-2.5 right-3 sm:top-4 sm:right-5 z-[55] flex items-center gap-2 pointer-events-auto">
           <button
             type="button"

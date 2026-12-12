@@ -76,6 +76,9 @@ class AudioManager {
   }
 
   public unlock() {
+    if (this.unlocked && this.ctx && this.ctx.state === 'running') {
+      return;
+    }
     this.enableIOSPlaybackSession();
     this.initContext();
     if (!this.ctx) return;
@@ -130,23 +133,28 @@ class AudioManager {
     target: AudioNode,
     delay = 0
   ) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.ctx.state === 'closed') return;
     const buffer = this.getNoiseBuffer();
     if (!buffer) return;
-    const now = this.ctx.currentTime + delay;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buffer;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(filterFreq, now);
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(Math.max(0.001, volume), now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(target);
-    src.start(now);
-    src.stop(now + duration + 0.01);
+    try {
+      const safeDuration = Math.max(0.01, duration);
+      const now = this.ctx.currentTime + Math.max(0, delay);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(Math.max(20, filterFreq), now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(Math.max(0.001, volume), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + safeDuration);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(target);
+      src.start(now);
+      src.stop(now + safeDuration + 0.01);
+    } catch {
+      // Ignore transient WebAudio scheduling errors
+    }
   }
 
   private initContext() {
@@ -482,7 +490,6 @@ class AudioManager {
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
 
-    const now = this.ctx.currentTime;
     // Crisp organic eggshell snap
     this.playNoiseBurst(0.075, 2400, 'highpass', 0.28, this.sfxGain);
     this.playNoiseBurst(0.055, 1600, 'bandpass', 0.2, this.sfxGain, 0.04);

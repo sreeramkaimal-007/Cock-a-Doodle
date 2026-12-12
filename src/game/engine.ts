@@ -17,6 +17,7 @@ export interface GameEngineCallbacks {
   onSaveDataUpdate?: (patch: Partial<SaveData>) => void;
   onEnemyEncountered?: (enemyId: string) => void;
   onEnemyDefeated?: (enemyId: string) => void;
+  onFarmerBossDefeated?: () => void;
 }
 
 export class GameEngine {
@@ -66,6 +67,30 @@ export class GameEngine {
   public samLevel1Timer = 0;
   private reportedEncounters = new Set<string>();
   private emoteParticleTimer = 0;
+  private farmerBossDefeatNotified = false;
+  private pendingTimers: number[] = [];
+  private destroyed = false;
+
+  private scheduleTimer(fn: () => void, ms: number) {
+    if (typeof window === 'undefined') return;
+    const id = window.setTimeout(() => {
+      this.pendingTimers = this.pendingTimers.filter(t => t !== id);
+      if (!this.destroyed) fn();
+    }, ms);
+    this.pendingTimers.push(id);
+  }
+
+  public destroy() {
+    this.destroyed = true;
+    this.isPaused = true;
+    this.setInput({ left: false, right: false, jump: false, attack: false, block: false, down: false });
+    if (typeof window !== 'undefined') {
+      for (const id of this.pendingTimers) {
+        window.clearTimeout(id);
+      }
+    }
+    this.pendingTimers = [];
+  }
 
   public setDifficulty(diff: 'easy' | 'normal' | 'hard') {
     this.saveData.difficulty = diff;
@@ -382,7 +407,7 @@ export class GameEngine {
         this.level.silkieSam.swordDropped = false;
         this.level.silkieSam.swordCollected = true;
       }
-      setTimeout(() => {
+      this.scheduleTimer(() => {
         this.addFloatingText('★ BOSS ALREADY DEFEATED — PRESS NEW RUN TO FIGHT AGAIN! ★', this.player.x + 120, this.player.y - 36, '#fde047');
       }, 350);
     } else if (this.level.silkieSam) {
@@ -407,7 +432,7 @@ export class GameEngine {
     if (this.level.farmer) {
       if (farmerAlreadyDefeated) {
         this.level.farmer = undefined;
-        setTimeout(() => {
+        this.scheduleTimer(() => {
           this.addFloatingText('★ FARMER JED ALREADY DEFEATED — PRESS NEW RUN TO REMATCH! ★', this.player.x + 90, this.player.y - 54, '#fde047');
         }, 450);
       } else {
@@ -444,7 +469,7 @@ export class GameEngine {
     // Secret Badge: "Back Home" - Revisit level 1 as an evolved chicken!
     if (levelId === 1 && isEvolvedRevisit) {
       this.callbacks.onActionStat?.('visitedCoopEvolved');
-      setTimeout(() => {
+      this.scheduleTimer(() => {
         this.addFloatingText('★ SECRET BADGE UNLOCKED: BACK HOME! ★', this.player.x + this.player.width / 2, this.player.y - 35, '#fde047');
       }, 400);
     }
@@ -463,6 +488,10 @@ export class GameEngine {
     const samCenterX = 240;
 
     // Return directly to the spot where Silkie Sam leaves the Royal Shield & Netherite Sword
+    if (this.player.standingHeight) {
+      this.player.height = this.player.standingHeight;
+    }
+    this.player.isCrouching = false;
     this.player.x = Math.round(samCenterX - this.player.width / 2);
     this.player.y = groundY - this.player.height;
     this.player.vx = 0;
@@ -472,6 +501,7 @@ export class GameEngine {
     this.player.isJumping = false;
     this.player.isAttacking = false;
     this.player.isBlocking = false;
+    this.player.isFallingToDeath = false;
     this.player.knockbackTimer = 0;
     this.player.invulnerableTimer = 2.0;
     this.player.fireResistTimer = 0;
@@ -1414,6 +1444,11 @@ export class GameEngine {
     }
 
     if (f.state === 'defeated') {
+      if (f.mode === 'adult_rematch' && !this.farmerBossDefeatNotified && f.stateTimer >= 2.2) {
+        this.farmerBossDefeatNotified = true;
+        this.isPaused = true;
+        this.callbacks.onFarmerBossDefeated?.();
+      }
       return;
     }
 
@@ -1804,40 +1839,6 @@ export class GameEngine {
       this.reportEncounter('dragonfly');
       this.reportEncounter('honeybee');
       this.reportEncounter('ladybug');
-    }
-  }
-
-  private updateLevel1Sam(dt: number) {
-    if (this.level.id !== 1) return;
-    if (this.saveData.hasSeenSamLevel1Joke || this.samLevel1State === 'done') {
-      this.samLevel1State = 'done';
-      return;
-    }
-
-    const standCenterX = 380 + 34; // standX = 380, counterW = 68
-    const pCenter = this.player.x + this.player.width / 2;
-    const distToPlayer = Math.abs(pCenter - standCenterX);
-
-    if (this.samLevel1State === 'idle') {
-      if (distToPlayer < 220) {
-        this.samLevel1State = 'line1';
-        this.samLevel1Timer = 0;
-        audio.playSilkieSpeech('welcome');
-      }
-    } else if (this.samLevel1State === 'line1') {
-      this.samLevel1Timer += dt;
-      if (this.samLevel1Timer >= 3.0) {
-        this.samLevel1State = 'line2';
-        this.samLevel1Timer = 0;
-        audio.playSilkieSpeech('talk');
-      }
-    } else if (this.samLevel1State === 'line2') {
-      this.samLevel1Timer += dt;
-      if (this.samLevel1Timer >= 3.5 || (distToPlayer > 270 && this.samLevel1Timer >= 1.2)) {
-        this.samLevel1State = 'done';
-        this.saveData.hasSeenSamLevel1Joke = true;
-        this.callbacks.onSaveDataUpdate?.({ hasSeenSamLevel1Joke: true });
-      }
     }
   }
 
@@ -5961,7 +5962,6 @@ export class GameEngine {
     }
 
     // Chests, Buried Dig Sites & Peckerin Coast Sea Rock Chests
-    const raft = this.level.raft;
     this.level.chests.forEach(chest => {
       if (!chest.opened) {
         const cx = chest.x + chest.width / 2;
@@ -6046,14 +6046,6 @@ export class GameEngine {
     }
   }
 
-  private unlockArmorInSave(armor: ArmorType) {
-    const existing = this.saveData.unlockedArmors || [];
-    const nextArmors = armor === 'none' ? existing : Array.from(new Set([...existing, armor]));
-    this.saveData.unlockedArmors = nextArmors;
-    this.saveData.armor = armor;
-    this.callbacks.onSaveDataUpdate?.({ unlockedArmors: nextArmors, armor });
-  }
-
   private unlockSwordInSave(sword: SwordType) {
     const existing = this.saveData.unlockedSwords || [];
     const nextSwords = sword === 'none' ? existing : Array.from(new Set([...existing, sword]));
@@ -6118,7 +6110,6 @@ export class GameEngine {
     }
 
     const cx = this.player.x + this.player.width / 2;
-    const cy = this.player.y + this.player.height / 2;
     audio.playCoin();
     const def = getCombArmorDefinition(combArmor);
     const label = def ? `${def.name.toUpperCase()} EQUIPPED!` : 'COMB GEAR UNEQUIPPED';
@@ -6603,6 +6594,10 @@ export class GameEngine {
     }
     this.player.vx = 0;
     this.player.vy = 0;
+    this.player.isCrouching = false;
+    if (this.player.standingHeight) {
+      this.player.height = this.player.standingHeight;
+    }
     this.player.poisonTimer = 0;
     this.player.poisonMaxDuration = 0;
     this.player.poisonDrainRemaining = 0;

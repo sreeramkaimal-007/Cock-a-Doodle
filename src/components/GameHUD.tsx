@@ -191,7 +191,7 @@ const PixelCoin: React.FC<{ className?: string }> = ({ className = 'w-5 h-5 sm:w
   </svg>
 );
 
-export const GameHUD: React.FC<GameHUDProps> = ({
+export const GameHUD: React.FC<GameHUDProps> = React.memo(({
   health,
   maxHealth,
   coins,
@@ -530,4 +530,4 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       </div>
     </>
   );
-};
+});

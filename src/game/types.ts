@@ -24,7 +24,8 @@ export type GameScreen =
   | 'SETTINGS'
   | 'QUESTS_BADGES'
   | 'SHOP'
-  | 'BESTIARY';
+  | 'BESTIARY'
+  | 'TO_BE_CONTINUED';
 
 export type ArmorType = 'none' | 'iron' | 'gold' | 'diamond' | 'netherite' | 'coral';
 export type CombArmorType = 'none' | 'copper_crest' | 'spiked_diadem' | 'sunburst_plume' | 'frost_tiara' | 'phoenix_crown';

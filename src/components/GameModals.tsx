@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { 
-  Play, RotateCcw, Menu as MenuIcon, Volume2, VolumeX, Music,
+  Play, RotateCcw, Menu as MenuIcon, Volume2, Music,
   Lock, Check, Trophy, Shield, Sword, X, ChevronRight, ChevronUp, ChevronDown,
-  Flame, Zap, AlertTriangle, HelpCircle, Settings,
-  Star, Heart, Sparkles, Map, Scroll, Award, Store, ShoppingBag, Palette, BookOpen, Smile, Pencil
+  Flame, Zap, HelpCircle, Settings,
+  Star, Heart, Sparkles, Map, Scroll, Award, Store, Palette, BookOpen, Smile, Pencil
 } from 'lucide-react';
 import { GameScreen, SaveData, GrowthStage, ChickenGender, ArmorType, CombArmorType, SwordType } from '../game/types';
 import { LEVELS } from '../game/levels';
@@ -18,14 +18,14 @@ import { EMOTES, MAX_EMOTE_MILESTONE_PURCHASES, getNextEmoteMilestone, getShopPu
 import { BadgeItem } from '../game/types';
 import { 
   PixelQuestIcon, PixelChick, PixelJuvenile, PixelRooster, 
-  PixelHen, PixelCrown, PixelBell, PixelLock, PixelSecret, PixelCheck,
+  PixelHen, PixelCrown, PixelBell, PixelLock, PixelSecret,
   PixelCoins, PixelShop
 } from './PixelIcons';
 import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { BestiaryView } from './BestiaryView';
 import { PixelEmoteIcon } from './PixelEmoteIcons';
 import { DailyQuestPanel } from './DailyQuestPanel';
-import { MenuFullBackground, useIsDesktopPC } from './MenuSideArt';
+import { MenuFullBackground } from './MenuSideArt';
 import { CockADoodleSignLogo } from './CockADoodleSignLogo';
 import { MenuIntroOverlay } from './MenuIntroOverlay';
 import { PixelAvatarDisplay } from './ProfileCustomizerModal';
@@ -429,7 +429,7 @@ const ChickenPreviewCanvas: React.FC<{
 };
 
 // --- Official Cock a Doodle Static Emblem Logo Badge ---
-const CrackingEggLogoCanvas: React.FC<{
+export const CrackingEggLogoCanvas: React.FC<{
   size?: number;
 }> = ({ size = 120 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -1135,7 +1135,7 @@ export const GameModals: React.FC<ModalProps> = ({
   saveData,
   activeLevelId,
   coinsEarned,
-  evolutionStage,
+  evolutionStage: _evolutionStage,
   renderer,
   foundBadge,
   onDismissFoundBadge,
@@ -1178,19 +1178,24 @@ export const GameModals: React.FC<ModalProps> = ({
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
-  const isDesktopPC = useIsDesktopPC();
   const [selectedGender, setSelectedGender] = useState<ChickenGender>(saveData.gender || 'rooster');
   const [previewStage, setPreviewStage] = useState<GrowthStage>('adult');
   const [questTab, setQuestTab] = useState<'daily' | 'quests' | 'badges'>('daily');
   
-  // Real-time clock for 2-hour shop cooldown
+  // Real-time clock for 2-hour shop cooldown (only ticks while MENU/SHOP is visible and cooldown is active)
   const [nowTime, setNowTime] = useState<number>(Date.now());
+  const isShopTimerNeeded =
+    (currentScreen === 'MENU' || currentScreen === 'SHOP') &&
+    !saveData.hasCompletedGame &&
+    Boolean(saveData.shopClosedUntil && saveData.shopClosedUntil > nowTime);
   useEffect(() => {
+    if (!isShopTimerNeeded) return;
+    setNowTime(Date.now());
     const timer = window.setInterval(() => {
       setNowTime(Date.now());
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [isShopTimerNeeded]);
   
   // Shop tabs & Appearance preview state
   const [shopTab, setShopTab] = useState<'upgrades' | 'appearance' | 'emotes'>('upgrades');
@@ -1290,7 +1295,7 @@ export const GameModals: React.FC<ModalProps> = ({
   }, [currentScreen]);
 
   useEffect(() => {
-    if (transitionLoadPercent < 100) return;
+    if (transitionLoadPercent < 100) return undefined;
     if (currentScreen === 'RESTART_LOADING') {
       const doneTimer = window.setTimeout(() => {
         onFinishRestartLoading?.();
@@ -1303,6 +1308,7 @@ export const GameModals: React.FC<ModalProps> = ({
       }, 320);
       return () => clearTimeout(doneTimer);
     }
+    return undefined;
   }, [currentScreen, transitionLoadPercent, onFinishRestartLoading, onFinishDeathLoading]);
 
   // Tablet & Mobile Scroll Container Refs
@@ -1461,7 +1467,7 @@ export const GameModals: React.FC<ModalProps> = ({
         initial={prefersReducedMotion ? false : { opacity: 0 }}
         animate={{ opacity: isClaimingBadge ? 0 : 1 }}
         transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 pointer-events-auto"
+        className="fixed inset-0 z-50 bg-slate-950/92 flex items-center justify-center p-4 pointer-events-auto"
       >
         <motion.div
           key={`badge-card-${foundBadge.id}`}
@@ -1570,7 +1576,7 @@ export const GameModals: React.FC<ModalProps> = ({
       previewStage === 'baby' ? 'none' : (previewStage === 'juvenile' ? 'iron' : 'gold');
 
     return wrapWithPopup(
-      <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto">
+      <div className="absolute inset-0 bg-slate-950/92 flex flex-col items-center justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto">
         <div className="w-full max-w-2xl bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-amber-500/80 rounded-3xl p-4 sm:p-6 flex flex-col items-center shadow-[0_0_50px_rgba(245,158,11,0.25)] max-h-[92vh] overflow-y-auto">
           
           <div className="flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-xs font-pixel tracking-wider mb-2">
@@ -1793,23 +1799,18 @@ export const GameModals: React.FC<ModalProps> = ({
     );
   }
 
-  // --- Main Menu: Clean Panorama, Epic Intro & Wooden Cock a Doodle Sign Logo ---
+  // --- Main Menu: Static 8-Bit Illustrated Banner, Epic Intro & Wooden Cock a Doodle Sign Logo ---
   if (currentScreen === 'MENU') {
-    const showPcMenuArt = Boolean(currentUser && isDesktopPC);
     return wrapWithPopup(
       <div
-        className={`absolute inset-0 flex flex-col items-center justify-start sm:justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto overscroll-contain ${
-          showPcMenuArt ? 'bg-slate-950' : 'bg-slate-950/85 backdrop-blur-md'
-        }`}
+        className="absolute inset-0 flex flex-col items-center justify-start sm:justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto overscroll-contain bg-slate-950"
       >
-        {/* Full-Bleed PC-Only Super-Detailed Pixel-Art Panorama (Displayed After Login on PC) */}
-        {showPcMenuArt && (
-          <MenuFullBackground
-            gender={saveData.gender || 'rooster'}
-            skin={saveData.selectedSkin || 'classic'}
-            isIntroActive={Boolean(isMenuIntroPlaying)}
-          />
-        )}
+        {/* Static 8-Bit Pixel-Art Illustrated Banner Drawing of Cock a Doodle (zero movement) */}
+        <MenuFullBackground
+          gender={saveData.gender || 'rooster'}
+          skin={saveData.selectedSkin || 'classic'}
+          isIntroActive={Boolean(isMenuIntroPlaying)}
+        />
 
         {/* Cinematic Opening Intro with Epic Music & Grand Cock a Doodle Sign Drop */}
         {isMenuIntroPlaying && onFinishMenuIntro ? (
@@ -1820,9 +1821,7 @@ export const GameModals: React.FC<ModalProps> = ({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           ref={menuScrollRef}
-          className={`px-panel w-full max-w-md shrink-0 my-auto !border-amber-400 p-4 sm:p-5 flex flex-col items-center text-center relative z-10 overflow-y-auto max-h-[92vh] ${
-            showPcMenuArt ? 'shadow-[0_0_55px_rgba(2,6,23,0.92)]' : ''
-          }`}
+          className="px-panel w-full max-w-md shrink-0 my-auto !border-amber-400 p-4 sm:p-5 flex flex-col items-center text-center relative z-10 overflow-y-auto max-h-[92vh] shadow-[0_0_55px_rgba(2,6,23,0.92)]"
         >
           {/* Wooden Pixel-Art "COCK A DOODLE" Farm Sign Logo */}
           <CockADoodleSignLogo
@@ -2158,7 +2157,7 @@ export const GameModals: React.FC<ModalProps> = ({
     ];
 
     return wrapWithPopup(
-      <div ref={levelScrollRef} className="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col pt-14 px-4 pb-4 sm:pt-16 sm:px-6 sm:pb-6 z-40 overflow-y-auto">
+      <div ref={levelScrollRef} className="absolute inset-0 bg-slate-950/94 flex flex-col pt-14 px-4 pb-4 sm:pt-16 sm:px-6 sm:pb-6 z-40 overflow-y-auto">
         <div className="max-w-4xl mx-auto w-full">
           <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
             <div>
@@ -2376,7 +2375,7 @@ export const GameModals: React.FC<ModalProps> = ({
     const currentDiff = saveData.difficulty || 'normal';
 
     return wrapWithPopup(
-      <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-4 sm:pb-4 z-40 overflow-y-auto">
+      <div className="absolute inset-0 bg-slate-950/92 flex flex-col items-center justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-4 sm:pb-4 z-40 overflow-y-auto">
         <div ref={settingsScrollRef} className="w-full max-w-md my-auto bg-slate-900 border-[3px] border-black rounded-2xl p-5 sm:p-6 flex flex-col max-h-[92vh] overflow-y-auto shadow-[0_4px_0_#000000]">
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b-2 border-black mb-4">
@@ -2638,7 +2637,7 @@ export const GameModals: React.FC<ModalProps> = ({
   // --- Pause Menu ---
   if (currentScreen === 'PAUSED') {
     return wrapWithPopup(
-      <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-4 z-40 overflow-y-auto">
+      <div className="absolute inset-0 bg-slate-950/92 flex flex-col items-center justify-center p-3 sm:p-4 z-40 overflow-y-auto">
         <div className="px-panel !border-amber-400 w-full max-w-sm my-auto p-5 sm:p-7 flex flex-col items-center text-center max-h-[92vh] overflow-y-auto">
           <h2 className="font-pixel-arcade text-xl sm:text-2xl text-yellow-400 mb-1 pixel-title-shadow">
             GAME PAUSED
@@ -2731,7 +2730,7 @@ export const GameModals: React.FC<ModalProps> = ({
   // --- Evolution Screen: Only the centered 'Continue Adventure!' button ---
   if (currentScreen === 'EVOLUTION') {
     return wrapWithPopup(
-      <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-40 select-none">
+      <div className="absolute inset-0 bg-slate-950/92 flex items-center justify-center p-4 z-40 select-none">
         <button
           onClick={onNextLevel}
           className="px-btn px-btn-gold px-8 sm:px-12 py-4 sm:py-5 text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-3 animate-pulse hover:animate-none"
@@ -3088,7 +3087,7 @@ export const GameModals: React.FC<ModalProps> = ({
     const starCount = hasFullCoins ? 3 : (coinsEarned >= 3 ? 2 : 1);
 
     return wrapWithPopup(
-      <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-4 z-40 overflow-y-auto">
+      <div className="absolute inset-0 bg-slate-950/92 flex flex-col items-center justify-center p-3 sm:p-4 z-40 overflow-y-auto">
         <div className="w-full max-w-lg bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-yellow-500/80 rounded-3xl p-5 sm:p-7 flex flex-col items-center shadow-[0_0_50px_rgba(245,158,11,0.35)] max-h-[92vh] overflow-y-auto">
           
           {/* Header Badge */}
@@ -3231,7 +3230,7 @@ export const GameModals: React.FC<ModalProps> = ({
   if (currentScreen === 'GAME_OVER') {
     const activeDeath = deathMessage || pickDeathMessage('generic');
     return wrapWithPopup(
-      <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center p-4 z-40">
+      <div className="absolute inset-0 bg-slate-950/92 flex flex-col items-center justify-center p-4 z-40">
         <div
           className="px-panel w-full max-w-md p-6 sm:p-7 flex flex-col items-center text-center"
           style={{ borderColor: activeDeath.borderColor }}
@@ -3412,8 +3411,6 @@ export const GameModals: React.FC<ModalProps> = ({
     const hasMagnet = Boolean(saveData.upgrades?.coinMagnet);
     const hasRevive = Boolean(saveData.upgrades?.reviveToken);
     const hasShield = Boolean(saveData.hasShield);
-    const currentArmor = saveData.armor || 'none';
-    const currentSword = saveData.sword || 'none';
     const luckyCorn = saveData.upgrades?.luckyCorn || 0;
     const ironBeak = saveData.upgrades?.ironBeak || 0;
     const hasGlider = Boolean(saveData.upgrades?.fluffyGlider);
@@ -3556,7 +3553,7 @@ export const GameModals: React.FC<ModalProps> = ({
     };
 
     return wrapWithPopup(
-      <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto">
+      <div className="absolute inset-0 bg-slate-950/94 flex flex-col items-center justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto">
         <div className="w-full max-w-2xl bg-gradient-to-b from-amber-950/80 via-slate-900 to-slate-950 border-2 border-yellow-400 rounded-3xl p-4 sm:p-6 shadow-[0_0_60px_rgba(245,158,11,0.35)] flex flex-col max-h-[94vh] overflow-y-auto relative">
           
           {/* Header Banner */}
@@ -4304,7 +4301,7 @@ export const GameModals: React.FC<ModalProps> = ({
 
           {/* Secret Skin Celebration Popup Modal */}
           {showSecretSkinModal && (
-            <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
+            <div className="fixed inset-0 z-50 bg-slate-950/92 flex items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
               <div className="w-full max-w-md border-[3px] border-yellow-400 bg-gradient-to-b from-yellow-950/95 via-slate-900/95 to-amber-950/95 rounded-3xl p-5 sm:p-6 flex flex-col items-center text-center relative overflow-hidden select-none shadow-[0_0_50px_rgba(250,204,21,0.5)]">
                 <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-400 text-slate-950 font-pixel-arcade text-[9px] font-bold mb-3.5 shadow">
                   <Sparkles className="w-3.5 h-3.5 animate-spin" />
@@ -4369,7 +4366,7 @@ export const GameModals: React.FC<ModalProps> = ({
     const dailySummary = getDailyChallengesWithStatus(saveData.dailyChallenges);
 
     return wrapWithPopup(
-      <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto">
+      <div className="absolute inset-0 bg-slate-950/94 flex flex-col items-center justify-center pt-14 px-3 pb-3 sm:pt-14 sm:px-5 sm:pb-5 z-40 overflow-y-auto">
         <div className="w-full max-w-2xl bg-gradient-to-b from-amber-950/80 via-slate-900 to-slate-950 border-2 border-yellow-400 rounded-3xl p-4 sm:p-6 shadow-[0_0_60px_rgba(245,158,11,0.35)] flex flex-col max-h-[94vh] overflow-y-auto relative">
           
           {/* Header */}
@@ -4612,6 +4609,91 @@ export const GameModals: React.FC<ModalProps> = ({
 
   if (currentScreen === 'BESTIARY') {
     return <BestiaryView saveData={saveData} onReturnToMenu={onReturnToMenu} />;
+  }
+
+  // --- Post-Farmer-Jed-Boss "TO BE CONTINUED..." Wooden Sign Screen ---
+  if (currentScreen === 'TO_BE_CONTINUED') {
+    return wrapWithPopup(
+      <div className="absolute inset-0 z-40 flex flex-col items-center justify-center p-4 sm:p-6 bg-slate-950 overflow-hidden">
+        {/* Static 8-bit twilight sky & subtle golden glow backdrop */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(ellipse 68% 58% at 50% 44%, rgba(180, 83, 9, 0.28) 0%, rgba(15, 23, 42, 0.92) 60%, #020617 100%)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-3 sm:inset-5 pointer-events-none border-[3px] border-amber-500/35"
+          style={{
+            boxShadow: 'inset 0 0 0 2px rgba(2, 6, 23, 0.8)',
+          }}
+        />
+
+        <motion.div
+          initial={{ opacity: 0, y: 20, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 w-full max-w-2xl flex flex-col items-center text-center"
+        >
+          {/* Handcrafted 8-Bit Wooden Roadside Sign */}
+          <div className="relative w-full max-w-xl flex flex-col items-center">
+            {/* Top decorative pixel nails & crown emblem */}
+            <div className="flex items-center justify-center gap-3 mb-2">
+              <span className="w-2.5 h-2.5 bg-amber-300 border-2 border-amber-950 shadow-[2px_2px_0_#000]" />
+              <span className="font-pixel-arcade text-[9px] sm:text-[10px] text-amber-300 tracking-[0.18em] pixel-text-outline">
+                FARMER JED DEFEATED
+              </span>
+              <span className="w-2.5 h-2.5 bg-amber-300 border-2 border-amber-950 shadow-[2px_2px_0_#000]" />
+            </div>
+
+            {/* Wooden Signboard Plank */}
+            <div
+              className="px-panel-wood relative w-full px-6 py-8 sm:px-10 sm:py-11 border-[4px] border-[#1a0802]"
+              style={{
+                boxShadow:
+                  'inset 4px 4px 0 #d97706, inset -4px -5px 0 #2b0f02, 0 0 0 3px #facc15, 0 0 0 6px #1a0802, 0 12px 0 rgba(0, 0, 0, 0.72)',
+              }}
+            >
+              {/* Four corner iron rivets */}
+              <span aria-hidden="true" className="absolute top-3 left-3 w-3 h-3 bg-slate-300 border-2 border-slate-950 shadow-[1px_1px_0_#000]" />
+              <span aria-hidden="true" className="absolute top-3 right-3 w-3 h-3 bg-slate-300 border-2 border-slate-950 shadow-[1px_1px_0_#000]" />
+              <span aria-hidden="true" className="absolute bottom-3 left-3 w-3 h-3 bg-slate-300 border-2 border-slate-950 shadow-[1px_1px_0_#000]" />
+              <span aria-hidden="true" className="absolute bottom-3 right-3 w-3 h-3 bg-slate-300 border-2 border-slate-950 shadow-[1px_1px_0_#000]" />
+
+              {/* Subtle horizontal wooden plank seam */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-[3px] bg-black/25 pointer-events-none"
+              />
+
+              <h1 className="relative z-10 font-pixel-arcade text-xl sm:text-3xl md:text-4xl text-yellow-300 tracking-wider leading-snug pixel-title-shadow">
+                TO BE CONTINUED...
+              </h1>
+            </div>
+
+            {/* Twin 8-Bit Wooden Signposts Underneath */}
+            <div aria-hidden="true" className="w-full max-w-md flex justify-between px-12 sm:px-20">
+              <div className="w-5 sm:w-6 h-10 sm:h-12 bg-[#5c2808] border-x-[3px] border-b-[3px] border-[#1a0802] shadow-[inset_2px_0_0_#92400e,inset_-2px_0_0_#2b0f02]" />
+              <div className="w-5 sm:w-6 h-10 sm:h-12 bg-[#5c2808] border-x-[3px] border-b-[3px] border-[#1a0802] shadow-[inset_2px_0_0_#92400e,inset_-2px_0_0_#2b0f02]" />
+            </div>
+          </div>
+
+          {/* Press To Continue Button -> Main Menu */}
+          <div className="mt-4 sm:mt-5 w-full max-w-sm">
+            <button
+              type="button"
+              onClick={onReturnToMenu}
+              className="px-btn px-btn-gold w-full min-h-[54px] py-3.5 px-6 text-xs sm:text-sm font-pixel-arcade font-bold tracking-wider cursor-pointer flex items-center justify-center gap-2"
+            >
+              <span>PRESS TO CONTINUE</span>
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
   }
 
   return null;

@@ -686,7 +686,7 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/92 backdrop-blur-sm p-2.5 sm:p-4 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/94 p-2.5 sm:p-4 overflow-hidden">
       <div className="w-full max-w-4xl max-h-[92vh] bg-slate-950 border-2 border-yellow-400 shadow-[0_0_40px_rgba(250,204,21,0.2)] flex flex-col overflow-hidden">
         {/* Header Bar with Field Journal Completion Progress */}
         <header className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/40 border-b-2 border-slate-800 flex items-center justify-between gap-3 shrink-0">

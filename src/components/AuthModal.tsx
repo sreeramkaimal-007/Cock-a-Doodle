@@ -11,7 +11,7 @@ import {
   User 
 } from 'firebase/auth';
 import { auth } from '../game/firebase';
-import { PixelChick, PixelRooster, PixelLock, PixelCheck } from './PixelIcons';
+import { PixelChick, PixelRooster } from './PixelIcons';
 import { Mail, KeyRound, User as UserIcon, RefreshCw, Send, LogOut, AlertCircle, ShieldCheck } from 'lucide-react';
 import { audio } from '../game/audio';
 

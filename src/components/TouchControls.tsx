@@ -32,7 +32,7 @@ interface TouchControlsProps {
   onToggleHideUI?: () => void;
 }
 
-export const TouchControls: React.FC<TouchControlsProps> = ({
+export const TouchControls: React.FC<TouchControlsProps> = React.memo(({
   onInput,
   stage = 'baby',
   hasAxe = false,
@@ -67,12 +67,29 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     onInput({ [key]: pressed });
   }, [onInput]);
 
-  // Clear all inputs on unmount so character never gets stuck moving
+  const releaseAllKeys = useCallback(() => {
+    setPressedState(prev => {
+      if (!prev.left && !prev.right && !prev.jump && !prev.attack && !prev.block && !prev.down) {
+        return prev;
+      }
+      return { left: false, right: false, jump: false, attack: false, block: false, down: false };
+    });
+    onInput({ left: false, right: false, jump: false, attack: false, block: false, down: false });
+  }, [onInput]);
+
+  // Clear all inputs on unmount, window blur, or tab switch so character never gets stuck moving
   useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') releaseAllKeys();
+    };
+    window.addEventListener('blur', releaseAllKeys);
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
+      window.removeEventListener('blur', releaseAllKeys);
+      document.removeEventListener('visibilitychange', handleVisibility);
       onInput({ left: false, right: false, jump: false, attack: false, block: false, down: false });
     };
-  }, [onInput]);
+  }, [onInput, releaseAllKeys]);
 
   const bindTouchButton = (key: 'left' | 'right' | 'jump' | 'attack' | 'block' | 'down') => ({
     style: { touchAction: 'none' } as React.CSSProperties,
@@ -80,7 +97,11 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       e.preventDefault();
       e.stopPropagation();
       audio.unlock();
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore capture errors on synthetic/unsupported pointers
+      }
       setKey(key, true);
     },
     onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -91,6 +112,9 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     onPointerCancel: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
       e.stopPropagation();
+      setKey(key, false);
+    },
+    onLostPointerCapture: () => {
       setKey(key, false);
     },
   });
@@ -308,4 +332,4 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       </div>
     </div>
   );
-};
+});
