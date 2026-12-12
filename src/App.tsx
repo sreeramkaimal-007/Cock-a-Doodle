@@ -2012,7 +2012,7 @@ export default function App() {
           }
           renderer.renderInfernoFlame(engine.level.cockatrice, engine.player, engine.camera, engine.time);
           renderer.renderBossIntro(engine.level.cockatrice, engine.time);
-          renderer.renderBossDialogue(engine.level.cockatrice, engine.camera);
+          renderer.renderBossDialogue(engine.level.cockatrice, engine.camera, engine.player);
           renderer.renderBossCountdown(engine.level.cockatrice, engine.time);
         }
 

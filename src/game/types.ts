@@ -623,6 +623,8 @@ export interface CockatriceBoss {
   summonWaveType?: EnemyType;
   attacksSinceSummon?: number;
   fireAttackType?: 'inferno' | 'fireballs';
+  lastAttackType?: string;
+  totalAttacksDone?: number;
   fireShotsFired?: number;
 }
 

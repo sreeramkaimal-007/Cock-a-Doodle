@@ -1411,7 +1411,7 @@ export const LEVELS: LevelConfig[] = [
     },
     cockatrice: {
       id: 'boss_cockatrice',
-      x: 680,
+      x: 470,
       y: 130,
       vx: 0,
       vy: 0,
@@ -1431,7 +1431,7 @@ export const LEVELS: LevelConfig[] = [
       stunTimer: 0,
       maxStunTime: 11,
       facing: 'left',
-      targetX: 680,
+      targetX: 470,
       targetY: 130,
       fireProjectiles: [],
       biteTargetX: 0,
@@ -1444,7 +1444,7 @@ export const LEVELS: LevelConfig[] = [
       summonWaveIndex: 0,
       attacksSinceSummon: 0,
     },
-    hint: 'Hold S or Down Arrow for 5 seconds to block the Inferno Flame! Counter his bites and claw slashes with your sword to defeat him!'
+    hint: 'Hold S or Down Arrow to block the Inferno Flame! Hit his Gold Crown ONLY when he slashes his claws or bites with his fangs — dodge Stomp, 360 Tail Whip, and Fire Beam!'
   },
   // =========================================================================
   // WORLD 7: the Desert lands (Stages 31 - 35)

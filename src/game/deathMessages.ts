@@ -366,7 +366,7 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
   },
   cockatrice_boss: {
     badge: 'THE COCKATRICE KING',
-    tip: 'Wait for the Cockatrice to BITE his jaws or SLASH his claws — ONE clean hit defeats him!',
+    tip: 'Hit his Gold Crown ONLY when he slashes his claws or bites with his fangs — dodge Stomp, 360 Tail Whip, and Fire Beam!',
     accentColor: '#facc15',
     borderColor: '#e11d48',
     iconType: 'crown',

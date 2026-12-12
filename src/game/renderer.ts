@@ -10350,6 +10350,21 @@ export class GameRenderer {
         }
         ctx.restore();
       }
+    } else if (boss.state === 'prepare_tail_whip') {
+      // 360° Tail Whip floor sweep warning zone (cyan-gold whirlwind zone!)
+      const tx = boss.biteTargetX - camera.x;
+      const ty = boss.biteTargetY - camera.y;
+      if (tx > -220 && tx < this.canvas.width + 220) {
+        ctx.save();
+        const pulse = 0.5 + Math.sin(time * 20) * 0.45;
+        const sweepW = 340;
+        ctx.fillStyle = `rgba(56, 189, 248, ${(pulse * 0.25).toFixed(2)})`;
+        ctx.fillRect(tx - sweepW / 2, ty - 28, sweepW, 28);
+        ctx.strokeStyle = `rgba(250, 204, 21, ${(0.55 + pulse * 0.45).toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(tx - sweepW / 2, ty - 8, sweepW, 12);
+        ctx.restore();
+      }
     }
 
     // 2.5. Render Summoning Telegraph Runes (no warning text banners)
@@ -10698,7 +10713,15 @@ export class GameRenderer {
 
     // 3. Sculpted Armored Raptor Talons (Feathered Dragon Thighs, Scaled Legs & Sickle Ivory Claws)
     const legY = 36 + bodyBob;
+    const isClawSlashing = boss.state === 'clawing' || boss.state === 'prepare_claw';
     const drawCockatriceLeg = (lx: number, isFront: boolean) => {
+      ctx.save();
+      if (isClawSlashing) {
+        const swipeKick = boss.state === 'clawing' ? Math.sin(time * 28) * 0.28 - 0.55 : -0.32;
+        ctx.translate(lx + (isFront ? 10 : 4), legY - 4);
+        ctx.rotate(swipeKick);
+        ctx.translate(-lx, -(legY - 4));
+      }
       // Feathered thigh
       ctx.fillStyle = isFront ? '#059669' : '#047857';
       ctx.beginPath();
@@ -10719,20 +10742,27 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.ellipse(lx + 2, legY + 13, 12, 3.8, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Front curved ivory sickle claws + rear dewclaw
-      ctx.fillStyle = '#fefce8';
+      // Front curved ivory sickle claws + rear dewclaw (gleaming crimson-tipped when slashing!)
+      const clawReach = isClawSlashing ? 27 : 20;
+      ctx.fillStyle = boss.state === 'clawing' ? '#fecdd3' : '#fefce8';
       ctx.beginPath();
       ctx.moveTo(lx + 10, legY + 10.5);
-      ctx.quadraticCurveTo(lx + 19, legY + 11.5, lx + 20, legY + 17.5);
+      ctx.quadraticCurveTo(lx + clawReach - 1, legY + 11.5, lx + clawReach, legY + 18.5);
       ctx.lineTo(lx + 12, legY + 15.5);
       ctx.closePath();
       ctx.fill();
+      if (boss.state === 'clawing') {
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
       ctx.beginPath();
       ctx.moveTo(lx - 8, legY + 11);
       ctx.quadraticCurveTo(lx - 15, legY + 12.5, lx - 16, legY + 17);
       ctx.lineTo(lx - 9, legY + 15.5);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     };
     drawCockatriceLeg(-14, false);
     drawCockatriceLeg(15, true);
@@ -10891,7 +10921,7 @@ export class GameRenderer {
     }
 
     // 6. Colossal Chimera Dragon-Rooster Head with Swept Dragon Horns & Flame Crown Comb
-    let headX = 38;
+    let headX = boss.state === 'biting_platform' ? 44 : 38;
     let headY = -34 + bodyBob;
     if (isSlumpedLookingDown) {
       headX = 35;
@@ -10936,61 +10966,62 @@ export class GameRenderer {
     ctx.ellipse(headX - 5, headY + 4, 8, 4.5, -0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // GLEAMING ROYAL GOLD CROWN (Weak-Point Crown — must destroy 3 times when he BITES or SLASHES!)
+    // GLEAMING ROYAL GOLD CROWN (Weak-Point Crown — ONLY vulnerable during Claw Slash & Fang Bite!)
     if (!boss.crownBroken) {
       const crownFlash = (boss.crownHitFlash ?? 0) > 0;
       const crownHits = boss.crownHits ?? 0;
       const isCrownVulnerable =
-        boss.state === 'prepare_bite' ||
-        boss.state === 'biting_platform' ||
-        boss.state === 'prepare_peck' ||
-        boss.state === 'pecking' ||
-        boss.state === 'prepare_claw' ||
-        boss.state === 'clawing';
-      const isActiveCombat =
-        boss.state !== 'intro_dialogue' &&
-        boss.state !== 'waiting_for_sam' &&
-        boss.state !== 'countdown' &&
-        boss.state !== 'defeated';
-      const crownPulse = 0.55 + Math.sin(time * (isCrownVulnerable ? 15 : 7)) * 0.38;
+        boss.state === 'clawing' ||
+        boss.state === 'biting_platform';
+      const isCrownShielded =
+        boss.state === 'prepare_stomp' ||
+        boss.state === 'stomping_platform' ||
+        boss.state === 'prepare_tail_whip' ||
+        boss.state === 'tail_whipping' ||
+        boss.state === 'prepare_fire' ||
+        boss.state === 'inferno_flame';
+      const crownPulse = 0.55 + Math.sin(time * (isCrownVulnerable ? 16 : 6)) * 0.38;
 
-      // Radiant golden aura (layered translucent discs, zero radial gradient)
+      // Radiant golden aura when vulnerable; dark protective barrier sheen when locked during Stomp/Tail Whip/Fire Beam
       ctx.save();
-      const glowRadius = isCrownVulnerable ? 36 + Math.sin(time * 16) * 4 : 26;
-      ctx.fillStyle = isCrownVulnerable
-        ? `rgba(250, 204, 21, ${(0.36 * crownPulse).toFixed(2)})`
-        : `rgba(250, 204, 21, ${(0.22 * crownPulse).toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(headX, headY - 26, glowRadius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = isCrownVulnerable
-        ? `rgba(255, 255, 255, ${(0.52 * crownPulse).toFixed(2)})`
-        : `rgba(254, 240, 138, ${(0.34 * crownPulse).toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(headX, headY - 26, glowRadius * 0.52, 0, Math.PI * 2);
-      ctx.fill();
-
       if (isCrownVulnerable) {
-        // Crisp pulsing golden target ring showing the crown is wide open!
-        ctx.strokeStyle = `rgba(254, 240, 138, ${(0.72 + Math.sin(time * 18) * 0.25).toFixed(2)})`;
-        ctx.lineWidth = 2.2;
-        ctx.setLineDash([5, 4]);
+        const glowRadius = 38 + Math.sin(time * 18) * 4;
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.42 * crownPulse).toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(headX, headY - 26, 26 + Math.sin(time * 14) * 3, 0, Math.PI * 2);
+        ctx.arc(headX, headY - 26, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.58 * crownPulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(headX, headY - 26, glowRadius * 0.52, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (isCrownShielded) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+        ctx.beginPath();
+        ctx.arc(headX, headY - 26, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.72)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(headX, headY - 26, 28, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.setLineDash([]);
+      } else {
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.16 * crownPulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(headX, headY - 26, 22, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
 
-      // Royal 5-Point Solid Gold Crown Spires (progressively chips away at 1 and 2 breaks!)
-      ctx.fillStyle = crownFlash || (isCrownVulnerable && Math.floor(time * 12) % 2 === 0) ? '#fef08a' : '#facc15';
+      // Royal 5-Point Solid Gold Crown Spires
+      ctx.fillStyle = crownFlash || (isCrownVulnerable && Math.floor(time * 14) % 2 === 0)
+        ? '#fef08a'
+        : (isCrownShielded ? '#d97706' : '#facc15');
       ctx.beginPath();
       ctx.moveTo(headX - 17, headY - 13);
       if (crownHits < 2) {
         ctx.lineTo(headX - 19, headY - 31);
         ctx.lineTo(headX - 10, headY - 22);
       } else {
-        // Left outer spire snapped off at 2/3 hits!
         ctx.lineTo(headX - 16, headY - 21);
         ctx.lineTo(headX - 10, headY - 20);
       }
@@ -11003,14 +11034,13 @@ export class GameRenderer {
         ctx.lineTo(headX + 13, headY - 22);
         ctx.lineTo(headX + 19, headY - 30);
       } else {
-        // Right outer spire chipped off at 1/3 hits!
         ctx.lineTo(headX + 14, headY - 20);
       }
       ctx.lineTo(headX + 17, headY - 13);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = isCrownVulnerable ? '#ffffff' : '#92400e';
-      ctx.lineWidth = isCrownVulnerable ? 1.8 : 1.4;
+      ctx.lineWidth = isCrownVulnerable ? 1.9 : 1.4;
       ctx.stroke();
 
       // Golden Crown Rim Band with Inset Ruby & Emerald Royal Jewels
@@ -11021,7 +11051,7 @@ export class GameRenderer {
       ctx.fillStyle = '#fef08a';
       ctx.fillRect(headX - 15, headY - 18, 30, 2);
 
-      // Glowing crown gems (Ruby center, Emerald flanks — go dark as crown stages break)
+      // Glowing crown gems (Ruby center, Emerald flanks)
       ctx.fillStyle = '#ef4444';
       ctx.beginPath();
       ctx.arc(headX + 1, headY - 15.2, 2.8, 0, Math.PI * 2);
@@ -11042,41 +11072,6 @@ export class GameRenderer {
       if (crownHits < 2) ctx.arc(headX - 7, headY - 39, 1.9, 0, Math.PI * 2);
       if (crownHits < 1) ctx.arc(headX + 10, headY - 38, 1.9, 0, Math.PI * 2);
       ctx.fill();
-
-      // Visible dark cracks appearing across the Gold Crown as the player destroys it 3 times!
-      if (crownHits > 0) {
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.9;
-        ctx.beginPath();
-        ctx.moveTo(headX - 4, headY - 13);
-        ctx.lineTo(headX - 1, headY - 22);
-        ctx.lineTo(headX + 3, headY - 31);
-        ctx.moveTo(headX + 8, headY - 13);
-        ctx.lineTo(headX + 6, headY - 22);
-        if (crownHits >= 2) {
-          ctx.moveTo(headX - 12, headY - 13);
-          ctx.lineTo(headX - 9, headY - 23);
-          ctx.lineTo(headX - 4, headY - 29);
-          ctx.moveTo(headX + 1, headY - 19);
-          ctx.lineTo(headX + 1, headY - 39);
-        }
-        ctx.stroke();
-      }
-
-      // Right-Reading "HIT NOW!" Callout when Biting or Slashing (1 decisive hit defeats him!)
-      if (isActiveCombat && isCrownVulnerable) {
-        ctx.save();
-        ctx.translate(headX, headY - 54);
-        if (boss.facing === 'left') ctx.scale(-1, 1);
-        ctx.font = 'bold 8px monospace';
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 3;
-        ctx.strokeText('HIT NOW! (1 HIT)', 0, -4);
-        ctx.fillStyle = Math.floor(time * 14) % 2 === 0 ? '#ffffff' : '#fde047';
-        ctx.fillText('HIT NOW! (1 HIT)', 0, -4);
-        ctx.restore();
-      }
     }
 
     // Glossy Hanging Crimson Wattles
@@ -11133,11 +11128,12 @@ export class GameRenderer {
       ctx.ellipse(headX + 18, headY + 5 + jawDrop * 0.42, 6.5, 2.8 + jawDrop * 0.16, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      const fangLen = (boss.state === 'biting_platform' || boss.state === 'prepare_bite') ? 9.5 : 6.5;
       ctx.fillStyle = '#ffffff';
       for (let t = 0; t < 3; t++) {
         ctx.beginPath();
         ctx.moveTo(headX + 13 + t * 6, headY + 4);
-        ctx.lineTo(headX + 16 + t * 6, headY + 10.5);
+        ctx.lineTo(headX + 16 + t * 6, headY + 4 + fangLen);
         ctx.lineTo(headX + 19 + t * 6, headY + 4);
         ctx.closePath();
         ctx.fill();
@@ -11145,7 +11141,7 @@ export class GameRenderer {
       for (let t = 0; t < 3; t++) {
         ctx.beginPath();
         ctx.moveTo(headX + 13 + t * 6, headY + 7 + jawDrop);
-        ctx.lineTo(headX + 16 + t * 6, headY + 1.5 + jawDrop);
+        ctx.lineTo(headX + 16 + t * 6, headY + 7 + jawDrop - (fangLen - 1));
         ctx.lineTo(headX + 19 + t * 6, headY + 7 + jawDrop);
         ctx.closePath();
         ctx.fill();
@@ -11260,6 +11256,34 @@ export class GameRenderer {
 
       }, 1.45);
       ctx.restore();
+
+      // Crisp world-space Weak-Point Target Ring & Callout directly over the Gold Crown ONLY during Claw Slash & Fang Bite!
+      if (!boss.crownBroken && (boss.state === 'clawing' || boss.state === 'biting_platform')) {
+        const dir = boss.facing === 'right' ? 1 : -1;
+        const headXLocal = boss.state === 'biting_platform' ? 44 : 38;
+        const crownWorldX = cx + dir * (headXLocal * bossScale);
+        const crownWorldY = cy - 104;
+        const ringPulse = 38 + Math.sin(time * 20) * 4.5;
+        ctx.save();
+        ctx.translate(crownWorldX, crownWorldY);
+        ctx.strokeStyle = Math.floor(time * 16) % 2 === 0 ? '#ffffff' : '#fde047';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, ringPulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Crisp readable label directly above crown
+        ctx.font = '700 10px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#090d16';
+        ctx.lineWidth = 4;
+        ctx.strokeText('HIT CROWN!', 0, -ringPulse - 8);
+        ctx.fillStyle = Math.floor(time * 16) % 2 === 0 ? '#ffffff' : '#fde047';
+        ctx.fillText('HIT CROWN!', 0, -ringPulse - 8);
+        ctx.restore();
+      }
     }
 
     // 4. Stomp Ground Shockwaves (Expanding across floor)
@@ -11823,7 +11847,7 @@ export class GameRenderer {
 
   // --- Boss Speech Bubble Dialogue: Upgraded Deluxe Speech Bubble Directly Next to Boss (Identical Left & Right) ---
 
-  public renderBossDialogue(boss: CockatriceBoss, camera: Camera) {
+  public renderBossDialogue(boss: CockatriceBoss, camera: Camera, player?: PlayerState) {
     const isIntro = boss.state === 'intro_dialogue';
     const isDefeatTalk = boss.state === 'defeated' && boss.defeatSubState === 'ground_talk_1';
     if (!isIntro && !isDefeatTalk) return;
@@ -11845,18 +11869,22 @@ export class GameRenderer {
     const displayText = fullText.slice(0, boss.dialogueCharIndex);
 
     // Position the speech bubble DIRECTLY NEXT TO the Cockatrice boss!
-    // Automatically mirrors identically on his right side or left side depending on where space is open beside him.
-    const bossCenterX = boss.x + boss.width * 0.5 - camera.x;
+    // When the player goes RIGHT of the boss -> bubble sits on the boss's LEFT.
+    // When the player goes LEFT of the boss  -> bubble sits on the boss's RIGHT.
+    const bossCenterWorld = boss.x + boss.width * 0.5;
+    const playerCenterWorld = player ? (player.x + player.width * 0.5) : (bossCenterWorld - 200);
+    const placeOnRight = playerCenterWorld <= bossCenterWorld;
+
+    const bossCenterX = bossCenterWorld - camera.x;
     const bossCenterY = boss.y + boss.height * 0.5 - camera.y;
-    const bossLeftEdge = bossCenterX - (boss.facing === 'left' ? 102 : 74);
-    const bossRightEdge = bossCenterX + (boss.facing === 'right' ? 102 : 74);
-    const spaceRight = w - bossRightEdge - 26;
-    const spaceLeft = bossLeftEdge - 26;
-    const placeOnRight = spaceRight >= 265 || spaceRight >= spaceLeft;
+    const bossLeftEdge = bossCenterX - (boss.facing === 'left' ? 98 : 72);
+    const bossRightEdge = bossCenterX + (boss.facing === 'right' ? 98 : 72);
+    const spaceRight = w - bossRightEdge - 24;
+    const spaceLeft = bossLeftEdge - 24;
 
     const availableSideW = placeOnRight ? spaceRight : spaceLeft;
     const maxCanvasBubbleW = Math.max(196, w - 28);
-    const bubbleW = Math.min(maxCanvasBubbleW, Math.max(255, Math.min(350, availableSideW)));
+    const bubbleW = Math.min(maxCanvasBubbleW, Math.max(225, Math.min(340, availableSideW)));
 
     ctx.save();
 
@@ -11868,8 +11896,8 @@ export class GameRenderer {
 
     const maxBubbleX = Math.max(14, w - bubbleW - 14);
     const bubbleX = placeOnRight
-      ? Math.max(14, Math.min(maxBubbleX, bossRightEdge + 14))
-      : Math.max(14, Math.min(maxBubbleX, bossLeftEdge - bubbleW - 14));
+      ? Math.max(14, Math.min(maxBubbleX, bossRightEdge + 12))
+      : Math.max(14, Math.min(maxBubbleX, bossLeftEdge - bubbleW - 12));
     const minTopY = isIntro ? 112 : 68;
     const targetY = bossCenterY - bubbleH * 0.58 - (isIntro ? 20 : 28);
     const bubbleY = Math.max(minTopY, Math.min(h - bubbleH - 16, targetY));
