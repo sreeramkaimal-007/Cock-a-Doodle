@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChickenGender, ChickenSkinId } from '../game/types';
-import menuBannerArt from '../assets/images/cock_a_doodle_banner_1797064431684.jpg';
+import menuBannerArt from '../assets/images/cock_a_doodle_banner_1797345298559.jpg';
 
 interface MenuFullBackgroundProps {
   gender: ChickenGender;
@@ -26,6 +26,7 @@ export const MenuFullBackground: React.FC<MenuFullBackgroundProps> = () => {
           src={menuBannerArt}
           alt=""
           draggable={false}
+          referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className="w-full h-full object-cover object-center block"
           style={{ imageRendering: 'pixelated' }}
