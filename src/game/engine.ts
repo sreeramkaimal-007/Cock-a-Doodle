@@ -3710,13 +3710,22 @@ export class GameEngine {
       }
     }
 
-    // 5. Watching & Lunging Sea Sharks (also sometimes leap up and eat coastal seagulls in Levels 36-40!)
+    // 5. Watching & Lunging Sea Sharks (sometimes hunt and eat swimming sea fish in Levels 36-40!)
     if (this.level.sharks) {
       const diffMult = this.saveData.difficulty === 'easy' ? 0.8 : this.saveData.difficulty === 'hard' ? 1.2 : 1.0;
+      const sharkTargetedFishIds = new Set(
+        this.level.sharks
+          .filter(s => s.state !== 'defeated' && s.targetFishId)
+          .map(s => s.targetFishId as string)
+      );
       for (const shark of this.level.sharks) {
         if (shark.state === 'defeated') continue;
         shark.animTimer += dt;
         if (shark.hurtTimer > 0) shark.hurtTimer = Math.max(0, shark.hurtTimer - dt);
+        if (shark.hungerTimer === undefined) shark.hungerTimer = 9 + Math.random() * 7;
+        if (shark.hungerTimer > 0 && shark.state === 'stalking') {
+          shark.hungerTimer = Math.max(0, shark.hungerTimer - dt);
+        }
 
         if (shark.state === 'stalking') {
           shark.timer -= dt;
@@ -3734,6 +3743,7 @@ export class GameEngine {
               shark.facing = dx >= 0 ? 'right' : 'left';
               shark.state = 'telegraph';
               shark.targetGullId = undefined;
+              shark.targetFishId = undefined;
               shark.timer = 0.68;
               shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 104, raft.y + 18));
               shark.y = shark.baseY;
@@ -3741,31 +3751,91 @@ export class GameEngine {
             }
           }
 
-          // 2. Sometimes spot a low-flying, diving, or rock-perched seagull and lunge up to eat it!
-          if (!startedAttack && shark.timer <= 0 && this.level.seagulls) {
-            const targetGull = this.level.seagulls.find(
-              g =>
-                g.state !== 'eaten' &&
-                g.state !== 'resting_on_raft' &&
-                Math.abs(g.x - shark.x) < 210 &&
-                g.y > waterLevelY - 165
-            );
-            if (targetGull && Math.random() < 0.62) {
-              shark.facing = targetGull.x >= shark.x ? 'right' : 'left';
-              shark.state = 'telegraph';
-              shark.targetGullId = targetGull.id;
-              shark.timer = 0.52;
-              shark.baseY = Math.max(waterLevelY - 110, Math.min(waterLevelY + 42, targetGull.y + 42));
-              shark.y = shark.baseY;
+          // 2. Only when HUNGRY (hungerTimer <= 0), spot a nearby fish and begin stalking/chasing it!
+          if (!startedAttack && shark.hungerTimer <= 0 && shark.timer <= 0 && this.level.seaFish) {
+            let bestFish: typeof this.level.seaFish[number] | null = null;
+            let bestDist = 250;
+            for (const f of this.level.seaFish) {
+              if (f.caught || sharkTargetedFishIds.has(f.id)) continue;
+              const fd = Math.hypot(f.x - shark.x, f.y - shark.y);
+              if (fd < bestDist && Math.abs(f.y - shark.y) < 135) {
+                bestDist = fd;
+                bestFish = f;
+              }
             }
+            if (bestFish) {
+              shark.facing = bestFish.x >= shark.x ? 'right' : 'left';
+              shark.state = 'hunting_fish';
+              shark.targetGullId = undefined;
+              shark.targetFishId = bestFish.id;
+              sharkTargetedFishIds.add(bestFish.id);
+              // Give chase up to ~2.8s (must stalk for at least 0.75s before biting so it's never instant!)
+              shark.timer = 2.8;
+            }
+          }
+        } else if (shark.state === 'hunting_fish') {
+          shark.timer -= dt;
+          const huntedFish = shark.targetFishId
+            ? this.level.seaFish?.find(f => f.id === shark.targetFishId && !f.caught)
+            : undefined;
+          if (!huntedFish || shark.timer <= 0) {
+            shark.targetFishId = undefined;
+            shark.state = 'stalking';
+            shark.timer = 1.6;
+            shark.hungerTimer = 3.5; // Stay hungry soon if prey got away
+            continue;
+          }
+
+          // If the player sails close while shark is hungry, shark prioritizes defending its territory
+          if (p.onRaft && raft && raft.state === 'sailing') {
+            const raftDx = (raft.x + raft.width / 2) - shark.x;
+            if (Math.abs(raftDx) < 135 && shark.timer < 2.2) {
+              shark.facing = raftDx >= 0 ? 'right' : 'left';
+              shark.state = 'telegraph';
+              shark.targetFishId = undefined;
+              shark.timer = 0.65;
+              shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 104, raft.y + 18));
+              shark.y = shark.baseY;
+              continue;
+            }
+          }
+
+          // Smoothly swim & stalk after the fish instead of instantly snapping it
+          const dx = huntedFish.x - shark.x;
+          const dy = huntedFish.y - shark.y;
+          const dist = Math.hypot(dx, dy);
+          shark.facing = dx >= 0 ? 'right' : 'left';
+          const chaseSpeed = 128 * diffMult;
+          if (dist > 1) {
+            shark.x += (dx / dist) * chaseSpeed * dt;
+            shark.y += (dy / dist) * chaseSpeed * dt;
+          }
+          shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 115, shark.y));
+
+          // Once the shark has visibly chased for >= 0.75s and closed inside strike range, coil to lunge!
+          const elapsedChase = 2.8 - shark.timer;
+          if (elapsedChase >= 0.75 && dist < 56) {
+            shark.state = 'telegraph';
+            shark.timer = 0.52;
+            shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 115, huntedFish.y));
+            shark.y = shark.baseY;
           }
         } else if (shark.state === 'telegraph') {
           shark.timer -= dt;
-          const huntedGull = shark.targetGullId
-            ? this.level.seagulls?.find(g => g.id === shark.targetGullId && g.state !== 'eaten')
+          const huntedFish = shark.targetFishId
+            ? this.level.seaFish?.find(f => f.id === shark.targetFishId && !f.caught)
             : undefined;
-          if (huntedGull) {
-            shark.x += (huntedGull.x - shark.x) * Math.min(1, dt * 3.8);
+          if (huntedFish) {
+            shark.facing = huntedFish.x >= shark.x ? 'right' : 'left';
+            shark.x += (huntedFish.x - shark.x) * Math.min(1, dt * 3.0);
+            shark.y += (huntedFish.y - shark.y) * Math.min(1, dt * 3.4);
+            shark.baseY = shark.y;
+          } else if (shark.targetFishId) {
+            // Target fish already caught — resume stalking
+            shark.targetFishId = undefined;
+            shark.state = 'stalking';
+            shark.timer = 1.4;
+            continue;
           } else if (raft) {
             // Track raft horizontally slightly while boiling bubbles
             shark.x += ((raft.x + raft.width * 0.65) - shark.x) * Math.min(1, dt * 2.2);
@@ -3784,63 +3854,75 @@ export class GameEngine {
           }
           if (shark.timer <= 0) {
             shark.state = 'lunging';
-            shark.vy = (shark.targetGullId ? -395 : -315) * diffMult;
-            shark.timer = 0.92;
+            shark.vy = (shark.targetFishId ? -175 : -315) * diffMult;
+            shark.timer = shark.targetFishId ? 0.75 : 0.92;
             audio.playSharkLunge();
           }
         } else if (shark.state === 'lunging') {
           shark.timer -= dt;
-          shark.vy += 640 * dt;
+          const huntedFish = shark.targetFishId
+            ? this.level.seaFish?.find(f => f.id === shark.targetFishId && !f.caught)
+            : undefined;
+          shark.vy += (shark.targetFishId ? 440 : 640) * dt;
           shark.y += shark.vy * dt;
-          shark.x += (shark.facing === 'right' ? 68 : -68) * dt;
+          if (huntedFish) {
+            const dxFish = huntedFish.x - shark.x;
+            shark.facing = dxFish >= 0 ? 'right' : 'left';
+            shark.x += Math.max(-175, Math.min(175, dxFish * 4.2)) * dt;
+          } else {
+            shark.x += (shark.facing === 'right' ? 68 : -68) * dt;
+          }
 
-          // Check if shark chomps a seagull mid-air or skimming the waves!
-          if (this.level.seagulls) {
-            for (const gull of this.level.seagulls) {
-              if (gull.state === 'eaten' || gull.state === 'resting_on_raft') continue;
-              const gDist = Math.hypot(gull.x - shark.x, gull.y - shark.y);
-              if (gDist < 48) {
-                gull.state = 'eaten';
-                gull.hasFish = false;
-                gull.targetFishId = undefined;
-                gull.caughtFishSpecies = undefined;
-                gull.targetRockId = undefined;
-                gull.respawnTimer = 11.0 + Math.random() * 5.0;
-                shark.targetGullId = undefined;
-                shark.state = 'submerging';
-                shark.vy = 135;
-                audio.playBossBiteCrunch();
-                this.addFloatingText('🦈 CHOMP!', gull.x, gull.y - 18, '#fb7185');
-                // Burst of white/grey seagull feathers & ocean splash
-                for (let fp = 0; fp < 16; fp++) {
-                  this.particles.push({
-                    x: gull.x + (Math.random() - 0.5) * 16,
-                    y: gull.y + (Math.random() - 0.5) * 14,
-                    vx: (Math.random() - 0.5) * 155,
-                    vy: -45 - Math.random() * 100,
-                    size: fp % 3 === 0 ? 3.5 : 2.6,
-                    color: fp % 3 === 0 ? '#ffffff' : fp % 3 === 1 ? '#cbd5e1' : '#e0f2fe',
-                    life: 0.55,
-                    maxLife: 0.55,
-                    gravity: 190,
-                  });
-                }
-                break;
+          // When hungry & lunging at its targeted fish, chomp THAT fish cleanly and become full!
+          if (shark.targetFishId && huntedFish) {
+            const fDist = Math.hypot(huntedFish.x - shark.x, huntedFish.y - shark.y);
+            if (fDist < 38) {
+              huntedFish.caught = true;
+              huntedFish.respawnTimer = 12.0 + Math.random() * 6.0;
+              shark.targetFishId = undefined;
+              shark.targetGullId = undefined;
+              shark.hungerTimer = 15.0 + Math.random() * 10.0; // Satisfied for 15–25s!
+              shark.state = 'submerging';
+              shark.vy = 110;
+              audio.playBossBiteCrunch();
+              this.addFloatingText('🦈 CHOMP!', huntedFish.x, huntedFish.y - 16, '#38bdf8');
+
+              const splashAccent =
+                huntedFish.species === 'clownfish' ? '#fb923c' :
+                huntedFish.species === 'blue_tang' ? '#38bdf8' :
+                huntedFish.species === 'red_snapper' ? '#f43f5e' :
+                huntedFish.species === 'golden_angelfish' ? '#facc15' :
+                '#e2e8f0';
+              for (let fp = 0; fp < 14; fp++) {
+                this.particles.push({
+                  x: huntedFish.x + (Math.random() - 0.5) * 14,
+                  y: huntedFish.y + (Math.random() - 0.5) * 12,
+                  vx: (Math.random() - 0.5) * 145,
+                  vy: -40 - Math.random() * 85,
+                  size: fp % 3 === 0 ? 3.5 : 2.5,
+                  color: fp % 3 === 0 ? splashAccent : '#e0f2fe',
+                  life: 0.5,
+                  maxLife: 0.5,
+                  gravity: 200,
+                });
               }
             }
           }
 
           // Check bite against player on raft!
           const dist = Math.hypot((p.x + p.width / 2) - shark.x, (p.y + p.height / 2) - shark.y);
-          if (dist < 40 && p.invulnerableTimer <= 0) {
+          const biteRadius = shark.targetFishId ? 28 : 40;
+          if (dist < biteRadius && p.invulnerableTimer <= 0) {
             this.takeDamage(1.5, 0, 'shark', 'mauled');
             shark.targetGullId = undefined;
+            shark.targetFishId = undefined;
             shark.state = 'submerging';
             shark.vy = 140;
           }
 
           if (shark.y >= shark.baseY + 24 && shark.vy > 0) {
             shark.targetGullId = undefined;
+            shark.targetFishId = undefined;
             shark.state = 'submerging';
           }
         } else if (shark.state === 'submerging') {
@@ -3848,17 +3930,32 @@ export class GameEngine {
           if (Math.abs(shark.y - (waterLevelY + 22)) < 6) {
             shark.state = 'stalking';
             shark.targetGullId = undefined;
+            shark.targetFishId = undefined;
             shark.timer = 2.0 + Math.random() * 1.2;
           }
         }
       }
     }
 
-    // 5b. Vibrant Swimming Sea Fish (multiple real-life species cruising the ocean!)
+    // 5b. Vibrant Swimming Sea Fish (multiple real-life species cruising the ocean & replenishing after being eaten!)
     const seaTopY = waterLevelY - 145;
     if (this.level.seaFish) {
       for (const fish of this.level.seaFish) {
-        if (fish.caught) continue;
+        if (fish.caught) {
+          if (fish.respawnTimer !== undefined) {
+            fish.respawnTimer -= dt;
+            if (fish.respawnTimer <= 0) {
+              fish.caught = false;
+              fish.respawnTimer = undefined;
+              const fromLeft = Math.random() < 0.5;
+              fish.x = fromLeft ? fish.minX : fish.maxX;
+              fish.vx = fromLeft ? Math.abs(fish.vx) : -Math.abs(fish.vx);
+              fish.facing = fromLeft ? 'right' : 'left';
+              fish.y = fish.baseY;
+            }
+          }
+          continue;
+        }
         fish.swimPhase += dt * 3.4;
         fish.x += fish.vx * dt;
         if (fish.x <= fish.minX) {
@@ -3874,7 +3971,7 @@ export class GameEngine {
       }
     }
 
-    // 6. Innocent Coastal Seagulls (flying, diving to catch REAL sea fish, sitting on rocks & raft, sometimes eaten by sharks!)
+    // 6. Innocent Coastal Seagulls (flying, diving to catch REAL sea fish, sitting on rocks & raft!)
     if (this.level.seagulls) {
       const anyGullOnRaft = this.level.seagulls.some(
         g => g.state === 'approaching_raft' || g.state === 'resting_on_raft'
@@ -4009,6 +4106,7 @@ export class GameEngine {
             if (dist <= 22) {
               // Snatched! That exact fish disappears from the sea and is now held in the seagull's beak!
               targetFish.caught = true;
+              targetFish.respawnTimer = 13.0 + Math.random() * 5.0;
               gull.hasFish = true;
               gull.caughtFishSpecies = targetFish.species;
               gull.targetFishId = undefined;

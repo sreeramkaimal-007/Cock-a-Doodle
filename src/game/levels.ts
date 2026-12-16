@@ -2065,6 +2065,7 @@ export const LEVELS: LevelConfig[] = [
       maxHealth: 7,
       hurtTimer: 0,
       variantIndex: (sIdx + idx) % 4,
+      hungerTimer: 7 + sIdx * 4.5,
     }));
 
     // Vibrant swimming ocean fish of 5 distinct real-life species!

@@ -19226,9 +19226,9 @@ export class GameRenderer {
         ctx.globalAlpha = 0.55;
       }
 
-      if (s.state === 'stalking' || s.state === 'submerging') {
-        // True-to-life shark patrolling right below ocean surface with IDENTICAL dorsal fin + tail fin tip!
-        const tailWave = Math.sin(s.animTimer * 6) * 2.5;
+      if (s.state === 'stalking' || s.state === 'hunting_fish' || s.state === 'submerging') {
+        // True-to-life shark patrolling/chasing right below ocean surface with IDENTICAL dorsal fin + tail fin tip!
+        const tailWave = Math.sin(s.animTimer * (s.state === 'hunting_fish' ? 11 : 6)) * 2.5;
         ctx.save();
         ctx.translate(sx, sy);
         ctx.scale(dir, 1);
@@ -19260,10 +19260,12 @@ export class GameRenderer {
         ctx.stroke();
         ctx.restore();
       } else if (s.state === 'telegraph') {
-        // Churning whitewater & red warning ring right before Shark breaches, using IDENTICAL dorsal fin!
+        // Churning whitewater / warning ring right before Shark strikes (aqua foam for fish hunts, red ring for raft attacks)
         const pulse = 0.55 + 0.45 * Math.sin(time * 24);
-        ctx.strokeStyle = `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = s.targetFishId
+          ? `rgba(56, 189, 248, ${(pulse * 0.9).toFixed(2)})`
+          : `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = s.targetFishId ? 2.4 : 3;
         ctx.beginPath();
         ctx.ellipse(sx, sy + 2, 30, 9.5, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -19274,10 +19276,11 @@ export class GameRenderer {
         this.drawSharkDorsalFin(ctx, pal, 1.5, 4.5, 1.15);
         ctx.restore();
       } else if (s.state === 'lunging') {
-        // Full realistic Shark breaching dramatically out of the ocean!
+        // Full realistic Shark breaching/snapping with wide-open jaws!
         ctx.save();
         ctx.translate(sx, sy);
-        ctx.rotate(s.facing === 'right' ? -0.42 : 0.42);
+        const pitch = s.targetFishId ? 0.22 : 0.42;
+        ctx.rotate(s.facing === 'right' ? -pitch : pitch);
         this.drawSharkSprite(ctx, s.animTimer, 1.08, s.facing === 'left', s.variantIndex, true);
         ctx.restore();
       }

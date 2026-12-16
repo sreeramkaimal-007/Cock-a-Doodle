@@ -3557,7 +3557,7 @@ export const GameModals: React.FC<ModalProps> = ({
         <div className="w-full max-w-2xl bg-gradient-to-b from-amber-950/80 via-slate-900 to-slate-950 border-2 border-yellow-400 rounded-3xl p-4 sm:p-6 shadow-[0_0_60px_rgba(245,158,11,0.35)] flex flex-col max-h-[94vh] overflow-y-auto relative">
           
           {/* Header Banner */}
-          <div className="flex items-center justify-between pb-3 border-b-2 border-yellow-500/60 mb-3">
+          <div className="flex items-center justify-between pb-3 border-b-2 border-yellow-500/60 mb-3 shrink-0">
             <div className="text-left">
               <div className="flex items-center gap-2">
                 <Store className="w-5 h-5 text-yellow-400" />
@@ -3595,7 +3595,7 @@ export const GameModals: React.FC<ModalProps> = ({
 
           {/* Closed Shop Notice Banner */}
           {isShopClosed && (
-            <div className="w-full bg-gradient-to-r from-rose-950/90 via-slate-900 to-rose-950/90 border-2 border-rose-500 rounded-2xl p-3 sm:p-3.5 mb-3.5 shadow-[0_0_25px_rgba(244,63,94,0.3)] flex items-center justify-between gap-3">
+            <div className="w-full shrink-0 bg-gradient-to-r from-rose-950/90 via-slate-900 to-rose-950/90 border-2 border-rose-500 rounded-2xl p-3 sm:p-3.5 mb-3.5 shadow-[0_0_25px_rgba(244,63,94,0.3)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-left">
                 <div className="w-9 h-9 rounded-xl bg-rose-900/60 border border-rose-400 flex items-center justify-center shrink-0">
                   <Lock className="w-5 h-5 text-rose-400 animate-bounce" />
@@ -3653,7 +3653,7 @@ export const GameModals: React.FC<ModalProps> = ({
               speakDialogue(shopkeeperDialogue, sType);
             }}
             title="Click Silkie Sam to talk!"
-            className="relative w-full rounded-2xl bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 border-[3px] border-yellow-400 ring-1 ring-inset ring-sky-400/40 p-3.5 sm:p-4 mb-4 shadow-[0_8px_28px_rgba(2,6,23,0.75),0_0_24px_rgba(250,204,21,0.2)] flex items-center gap-3.5 cursor-pointer hover:border-yellow-300 transition-all select-none group overflow-hidden"
+            className="relative w-full shrink-0 rounded-2xl bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 border-[3px] border-yellow-400 ring-1 ring-inset ring-sky-400/40 p-3.5 sm:p-4 mb-4 shadow-[0_8px_28px_rgba(2,6,23,0.75),0_0_24px_rgba(250,204,21,0.2)] flex items-center gap-3.5 cursor-pointer hover:border-yellow-300 transition-all select-none group overflow-hidden"
           >
             {/* Subtle top glass sheen */}
             <div className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-white/[0.07] to-transparent" />
@@ -3680,7 +3680,7 @@ export const GameModals: React.FC<ModalProps> = ({
             </div>
 
             {/* Speech Bubble Panel with Left Pointer Tail to Sam's Portrait */}
-            <div className="relative flex-1 text-left bg-slate-950/65 border border-sky-400/40 rounded-xl px-3.5 py-2.5 shadow-inner">
+            <div className="relative flex-1 min-w-0 text-left bg-slate-950/65 border border-sky-400/40 rounded-xl px-3.5 py-2.5 shadow-inner">
               <div className="hidden sm:block absolute -left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rotate-45 bg-slate-950 border-l border-b border-sky-400/40" />
               <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                 <div className="px-2.5 py-0.5 rounded-md bg-sky-950 border border-sky-400/80 text-sky-100 font-pixel-arcade text-[9px] tracking-wider inline-flex items-center gap-1.5 drop-shadow-[0_1px_0_#0f172a]">
@@ -3719,7 +3719,7 @@ export const GameModals: React.FC<ModalProps> = ({
             const nextMilestone = getNextEmoteMilestone(saveData);
             return (
               <>
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-3 select-none">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-3 select-none shrink-0">
                   <button
                     type="button"
                     onClick={() => {
@@ -3774,7 +3774,7 @@ export const GameModals: React.FC<ModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setShopTab('emotes')}
-                    className="w-full mb-2.5 px-3 py-2 bg-slate-950/90 hover:bg-slate-900 border-2 border-amber-500/50 hover:border-yellow-400 transition-all cursor-pointer flex items-center justify-between gap-2 text-left"
+                    className="w-full shrink-0 mb-2.5 px-3 py-2 bg-slate-950/90 hover:bg-slate-900 border-2 border-amber-500/50 hover:border-yellow-400 transition-all cursor-pointer flex items-center justify-between gap-2 text-left"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <PixelEmoteIcon
@@ -3803,7 +3803,7 @@ export const GameModals: React.FC<ModalProps> = ({
             <>
               <div 
                 ref={shopScrollRef}
-                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2 max-h-[44vh] overflow-y-auto pr-1 touch-pan-y scrollbar-thin"
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2 max-h-[44vh] overflow-y-auto pr-1 touch-pan-y scrollbar-thin shrink-0"
               >
                 {shopItems.map(item => {
                   const canAfford = saveData.totalCoins >= item.cost;
@@ -3890,7 +3890,7 @@ export const GameModals: React.FC<ModalProps> = ({
               TAB 2: APPEARANCE SHOP & COLOR VARIATIONS
               ═══════════════════════════════════════════════════════════════ */}
           {shopTab === 'appearance' && (
-            <div className="flex flex-col mb-2">
+            <div className="flex flex-col mb-2 shrink-0">
               {/* Interactive Growth Stage Switcher for Live Skin Preview */}
               <div className="grid grid-cols-4 gap-1 p-1 bg-slate-950 border-2 border-slate-700 mb-2.5 w-full">
                 {[
@@ -4153,7 +4153,7 @@ export const GameModals: React.FC<ModalProps> = ({
             const totalShopBuys = getShopPurchaseCount(saveData);
             const overallPct = Math.min(100, Math.round((totalShopBuys / MAX_EMOTE_MILESTONE_PURCHASES) * 100));
             return (
-              <div className="flex flex-col mb-3">
+              <div className="flex flex-col mb-3 shrink-0">
                 {/* Milestone Track Header */}
                 <div className="p-3 bg-slate-950/90 border-2 border-yellow-500/60 mb-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
@@ -4269,7 +4269,7 @@ export const GameModals: React.FC<ModalProps> = ({
 
           {/* Bottom Navigation */}
           {pendingNextLevelAfterShop && onContinueNextLevelFromShop ? (
-            <div className="w-full flex flex-col gap-2">
+            <div className="w-full flex flex-col gap-2 shrink-0">
               <button
                 onClick={onContinueNextLevelFromShop}
                 className="w-full min-h-[44px] py-2.5 px-4 bg-gradient-to-b from-emerald-300 via-emerald-400 to-emerald-500 hover:from-emerald-200 hover:via-emerald-300 hover:to-emerald-400 text-slate-950 font-pixel-arcade font-bold text-xs tracking-wider border-2 border-emerald-700 shadow-[0_4px_0_#064e3b] active:translate-y-1 active:shadow-[0_1px_0_#064e3b] transition-all cursor-pointer flex items-center justify-center gap-2"
@@ -4293,7 +4293,7 @@ export const GameModals: React.FC<ModalProps> = ({
           ) : (
             <button
               onClick={onReturnToMenu}
-              className="w-full min-h-[42px] py-2.5 px-4 bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-500 hover:from-yellow-200 hover:via-amber-300 hover:to-amber-400 text-slate-950 font-pixel-arcade font-bold text-xs tracking-wider border-2 border-amber-700 shadow-[0_4px_0_#78350f] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all cursor-pointer flex items-center justify-center gap-2"
+              className="w-full shrink-0 min-h-[42px] py-2.5 px-4 bg-gradient-to-b from-yellow-300 via-amber-400 to-amber-500 hover:from-yellow-200 hover:via-amber-300 hover:to-amber-400 text-slate-950 font-pixel-arcade font-bold text-xs tracking-wider border-2 border-amber-700 shadow-[0_4px_0_#78350f] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all cursor-pointer flex items-center justify-center gap-2"
             >
               ← RETURN TO MAIN MENU
             </button>

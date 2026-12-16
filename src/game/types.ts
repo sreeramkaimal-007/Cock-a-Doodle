@@ -420,7 +420,7 @@ export interface SeaShark {
   patrolLeft: number;
   patrolRight: number;
   facing: 'left' | 'right';
-  state: 'stalking' | 'telegraph' | 'lunging' | 'submerging' | 'defeated';
+  state: 'stalking' | 'hunting_fish' | 'telegraph' | 'lunging' | 'submerging' | 'defeated';
   timer: number;
   animTimer: number;
   health: number;
@@ -428,6 +428,8 @@ export interface SeaShark {
   hurtTimer: number;
   variantIndex: number;
   targetGullId?: string;
+  targetFishId?: string;
+  hungerTimer?: number;
 }
 
 export type SeaFishSpecies =
@@ -450,6 +452,7 @@ export interface SeaFish {
   swimPhase: number;
   size: number;
   caught: boolean;
+  respawnTimer?: number;
 }
 
 export interface CoastalSeagull {
