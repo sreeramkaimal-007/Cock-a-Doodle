@@ -612,6 +612,7 @@ export interface CockatriceBoss {
   crownBroken?: boolean;
   crownHits?: number;
   crownHitFlash?: number;
+  crownHitThisAttack?: boolean;
   isShakingOff?: boolean;
   shakeOffTimer?: number;
   regrowGlowTimer?: number;

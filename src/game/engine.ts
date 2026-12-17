@@ -569,6 +569,7 @@ export class GameEngine {
       boss.crownHits = 0;
       boss.crownBroken = false;
       boss.crownHitFlash = 0;
+      boss.crownHitThisAttack = false;
     }
 
     this.player.isDying = false;
@@ -890,6 +891,14 @@ export class GameEngine {
             this.addFloatingText('⚔️ DEFEAT HIS SUMMONED ENEMIES FIRST! ⚔️', boss.x + boss.width / 2, boss.y - 14, '#facc15');
           } else if (this.isCockatriceCrownVulnerable(boss)) {
             this.hitCockatriceGoldCrown(boss);
+          } else if (boss.crownHitThisAttack && (boss.state === 'clawing' || boss.state === 'biting_platform')) {
+            audio.playRockSmash();
+            this.addFloatingText(
+              '👑 1 HIT PER ATTACK! WAIT FOR NEXT OPENING! 👑',
+              crownBox.cx,
+              crownBox.cy - 18,
+              '#fde047'
+            );
           } else {
             audio.playRockSmash();
             this.addFloatingText(
@@ -929,6 +938,13 @@ export class GameEngine {
                 maxLife: 0.26,
               });
             }
+          } else if (boss.crownHitThisAttack && (boss.state === 'clawing' || boss.state === 'biting_platform')) {
+            this.addFloatingText(
+              '👑 1 HIT PER ATTACK! WAIT FOR NEXT OPENING! 👑',
+              crownBox.cx,
+              crownBox.cy - 18,
+              '#fde047'
+            );
           } else {
             this.addFloatingText(
               '👑 CROWN LOCKED! HIT ON CLAW SLASH OR FANG BITE! 👑',
@@ -4556,11 +4572,12 @@ export class GameEngine {
 
     // 2. FLYING IDLE (High menacing sky prowl; escalates pace as the battle goes on!)
     if (boss.state === 'flying_idle') {
+      boss.crownHitThisAttack = false;
       const done = boss.totalAttacksDone ?? 0;
-      if (done >= 7) {
+      if (boss.health <= 65 || done >= 7) {
         boss.phase = 3;
         boss.rageMode = 'max rage';
-      } else if (done >= 3) {
+      } else if (boss.health <= 130 || done >= 3) {
         boss.phase = 2;
         boss.rageMode = 'inferno rage';
       } else {
@@ -4957,6 +4974,7 @@ export class GameEngine {
         boss.facing = playerCenter >= boss.x + boss.width / 2 ? 'right' : 'left';
         boss.state = 'biting_platform';
         boss.bitePlatformId = 'bite_ready';
+        boss.crownHitThisAttack = false;
         boss.stateTimer = 0;
         audio.playBossBiteCrunch();
       }
@@ -5130,6 +5148,7 @@ export class GameEngine {
       if (boss.stateTimer >= clawWindup) {
         boss.facing = playerCenter >= boss.x + boss.width / 2 ? 'right' : 'left';
         boss.state = 'clawing';
+        boss.crownHitThisAttack = false;
         boss.stateTimer = 0;
         audio.playBossFireShoot();
       }
@@ -5389,6 +5408,9 @@ export class GameEngine {
         this.player.jumpTime = 0.1;
         if (this.isCockatriceCrownVulnerable(boss)) {
           this.hitCockatriceGoldCrown(boss);
+        } else if (boss.crownHitThisAttack && (boss.state === 'clawing' || boss.state === 'biting_platform')) {
+          audio.playRockSmash();
+          this.addFloatingText('👑 1 HIT PER ATTACK! WAIT FOR NEXT OPENING! 👑', crownBox.cx, crownBox.cy - 18, '#fde047');
         } else {
           audio.playRockSmash();
           this.addFloatingText('👑 CROWN LOCKED! HIT ON CLAW SLASH OR FANG BITE! 👑', crownBox.cx, crownBox.cy - 18, '#fde047');
@@ -5621,9 +5643,13 @@ export class GameEngine {
   }
 
   private isCockatriceCrownVulnerable(boss: CockatriceBoss): boolean {
-    // ONLY vulnerable when he actively SLASHES his claws or BITES with his fangs —
+    // ONLY vulnerable once per attack when he actively SLASHES his claws or BITES with his fangs —
     // NOT when he stomps, does a 360 tail whip, shoots his fire beam, or hovers idle!
-    return boss.state === 'clawing' || boss.state === 'biting_platform';
+    return (
+      !boss.crownBroken &&
+      !boss.crownHitThisAttack &&
+      (boss.state === 'clawing' || boss.state === 'biting_platform')
+    );
   }
 
   private getCockatriceCrownBox(boss: CockatriceBoss) {
@@ -5645,59 +5671,100 @@ export class GameEngine {
   }
 
   private hitCockatriceGoldCrown(boss: CockatriceBoss) {
-    if (boss.invulnerableTimer > 0 || boss.state === 'defeated') return;
+    if (boss.invulnerableTimer > 0 || boss.state === 'defeated' || boss.crownBroken) return;
 
     const crownBox = this.getCockatriceCrownBox(boss);
     if (!this.isCockatriceCrownVulnerable(boss)) {
       audio.playRockSmash();
-      this.addFloatingText('👑 CROWN LOCKED! HIT ON CLAW SLASH OR FANG BITE! 👑', crownBox.cx, crownBox.cy - 22, '#fde047');
+      if (boss.crownHitThisAttack && (boss.state === 'clawing' || boss.state === 'biting_platform')) {
+        this.addFloatingText('👑 1 HIT PER ATTACK! WAIT FOR NEXT OPENING! 👑', crownBox.cx, crownBox.cy - 22, '#fde047');
+      } else {
+        this.addFloatingText('👑 CROWN LOCKED! HIT ON CLAW SLASH OR FANG BITE! 👑', crownBox.cx, crownBox.cy - 22, '#fde047');
+      }
       return;
     }
 
-    // ONE decisive strike while he bites or slashes immediately shatters his crown & defeats him!
+    // Only 1 hit allowed per claw slash or fang bite; each strike removes 2 Health Cubes (40 HP / 200 Max HP = 5 hits total)!
+    boss.crownHitThisAttack = true;
     boss.invulnerableTimer = 0.85;
     boss.crownHitFlash = 0.65;
-    boss.crownHits = 1;
-    boss.crownBroken = true;
-    boss.health = 0;
+    boss.crownHits = (boss.crownHits ?? 0) + 1;
+    const crownDamage = 40;
+    boss.health = Math.max(0, boss.health - crownDamage);
+    this.player.invulnerableTimer = Math.max(this.player.invulnerableTimer, 0.4);
 
-    // Gleaming golden crown shard & jewel spark burst!
-    for (let i = 0; i < 36; i++) {
-      this.particles.push({
-        x: crownBox.cx + (Math.random() - 0.5) * 44,
-        y: crownBox.cy + (Math.random() - 0.5) * 28,
-        vx: (Math.random() - 0.5) * 320,
-        vy: -Math.random() * 240 - 50,
-        size: 3.5 + Math.random() * 3.5,
-        color: i % 4 === 0 ? '#ef4444' : i % 4 === 1 ? '#ffffff' : i % 4 === 2 ? '#fde047' : '#f59e0b',
-        life: 0.65,
-        maxLife: 0.65,
-        gravity: 260,
-      });
+    if (boss.health <= 65) {
+      boss.phase = 3;
+      boss.rageMode = 'max rage';
+    } else if (boss.health <= 130) {
+      boss.phase = 2;
+      boss.rageMode = 'inferno rage';
     }
 
-    for (let s = 0; s < 42; s++) {
-      const ang = (s / 42) * Math.PI * 2;
-      const spd = 120 + Math.random() * 260;
+    this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
+
+    if (boss.health <= 0) {
+      boss.crownBroken = true;
+
+      // Gleaming golden crown shard & jewel spark burst!
+      for (let i = 0; i < 36; i++) {
+        this.particles.push({
+          x: crownBox.cx + (Math.random() - 0.5) * 44,
+          y: crownBox.cy + (Math.random() - 0.5) * 28,
+          vx: (Math.random() - 0.5) * 320,
+          vy: -Math.random() * 240 - 50,
+          size: 3.5 + Math.random() * 3.5,
+          color: i % 4 === 0 ? '#ef4444' : i % 4 === 1 ? '#ffffff' : i % 4 === 2 ? '#fde047' : '#f59e0b',
+          life: 0.65,
+          maxLife: 0.65,
+          gravity: 260,
+        });
+      }
+
+      for (let s = 0; s < 42; s++) {
+        const ang = (s / 42) * Math.PI * 2;
+        const spd = 120 + Math.random() * 260;
+        this.particles.push({
+          x: crownBox.cx,
+          y: crownBox.cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 95,
+          size: 4.5 + Math.random() * 4,
+          color: s % 3 === 0 ? '#fde047' : s % 3 === 1 ? '#f59e0b' : '#ef4444',
+          life: 0.85,
+          maxLife: 0.85,
+          gravity: 240,
+        });
+      }
+
+      audio.playFireDeflect();
+      audio.playEnemyDefeat();
+      audio.playCockatriceScreech();
+      this.triggerScreenShake(11, 0.38);
+      this.addFloatingText('👑 CROWN SHATTERED! BOSS DEFEATED! 👑', crownBox.cx, crownBox.cy - 28, '#fde047');
+      this.defeatCockatrice(boss);
+      return;
+    }
+
+    // Non-lethal crown hit feedback: golden jewel sparks + sound + hit counter!
+    for (let i = 0; i < 20; i++) {
       this.particles.push({
-        x: crownBox.cx,
-        y: crownBox.cy,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 95,
-        size: 4.5 + Math.random() * 4,
-        color: s % 3 === 0 ? '#fde047' : s % 3 === 1 ? '#f59e0b' : '#ef4444',
-        life: 0.85,
-        maxLife: 0.85,
+        x: crownBox.cx + (Math.random() - 0.5) * 34,
+        y: crownBox.cy + (Math.random() - 0.5) * 22,
+        vx: (Math.random() - 0.5) * 230,
+        vy: -Math.random() * 170 - 35,
+        size: 3 + Math.random() * 3,
+        color: i % 3 === 0 ? '#fde047' : i % 3 === 1 ? '#ffffff' : '#10b981',
+        life: 0.48,
+        maxLife: 0.48,
         gravity: 240,
       });
     }
 
     audio.playFireDeflect();
-    audio.playEnemyDefeat();
-    audio.playCockatriceScreech();
-    this.triggerScreenShake(11, 0.38);
-    this.addFloatingText('👑 ONE-HIT CROWN SHATTER! BOSS DEFEATED! 👑', crownBox.cx, crownBox.cy - 28, '#fde047');
-    this.defeatCockatrice(boss);
+    audio.playRockSmash();
+    this.triggerScreenShake(7.5, 0.24);
+    this.addFloatingText(`👑 CROWN HIT! (${boss.crownHits}/5) 👑`, crownBox.cx, crownBox.cy - 24, '#fde047');
   }
 
   private defeatCockatrice(boss: CockatriceBoss) {

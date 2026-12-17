@@ -10971,9 +10971,11 @@ export class GameRenderer {
       const crownFlash = (boss.crownHitFlash ?? 0) > 0;
       const crownHits = boss.crownHits ?? 0;
       const isCrownVulnerable =
-        boss.state === 'clawing' ||
-        boss.state === 'biting_platform';
+        !boss.crownHitThisAttack &&
+        (boss.state === 'clawing' ||
+        boss.state === 'biting_platform');
       const isCrownShielded =
+        boss.crownHitThisAttack ||
         boss.state === 'prepare_stomp' ||
         boss.state === 'stomping_platform' ||
         boss.state === 'prepare_tail_whip' ||
@@ -11027,7 +11029,7 @@ export class GameRenderer {
       }
       ctx.lineTo(headX - 7, headY - (crownHits >= 2 ? 32 : 39));
       ctx.lineTo(headX - 2, headY - 24);
-      ctx.lineTo(headX + 1, headY - 44); // Tallest regal center spire
+      ctx.lineTo(headX + 1, headY - (crownHits >= 4 ? 36 : (crownHits >= 3 ? 40 : 44))); // Tallest regal center spire
       ctx.lineTo(headX + 5, headY - 24);
       ctx.lineTo(headX + 10, headY - (crownHits >= 1 ? 30 : 38));
       if (crownHits < 1) {
@@ -11052,7 +11054,7 @@ export class GameRenderer {
       ctx.fillRect(headX - 15, headY - 18, 30, 2);
 
       // Glowing crown gems (Ruby center, Emerald flanks)
-      ctx.fillStyle = '#ef4444';
+      ctx.fillStyle = crownHits >= 4 ? '#450a0a' : (crownHits >= 3 ? '#b91c1c' : '#ef4444');
       ctx.beginPath();
       ctx.arc(headX + 1, headY - 15.2, 2.8, 0, Math.PI * 2);
       ctx.fill();
@@ -11068,7 +11070,7 @@ export class GameRenderer {
       // Golden orb tips on intact spires
       ctx.fillStyle = '#fef9c3';
       ctx.beginPath();
-      ctx.arc(headX + 1, headY - 44, 2.4, 0, Math.PI * 2);
+      if (crownHits < 4) ctx.arc(headX + 1, headY - (crownHits >= 3 ? 40 : 44), 2.4, 0, Math.PI * 2);
       if (crownHits < 2) ctx.arc(headX - 7, headY - 39, 1.9, 0, Math.PI * 2);
       if (crownHits < 1) ctx.arc(headX + 10, headY - 38, 1.9, 0, Math.PI * 2);
       ctx.fill();
@@ -11257,8 +11259,8 @@ export class GameRenderer {
       }, 1.45);
       ctx.restore();
 
-      // Crisp world-space Weak-Point Target Ring & Callout directly over the Gold Crown ONLY during Claw Slash & Fang Bite!
-      if (!boss.crownBroken && (boss.state === 'clawing' || boss.state === 'biting_platform')) {
+      // Crisp world-space Weak-Point Target Ring & Callout directly over the Gold Crown ONLY during Claw Slash & Fang Bite (before 1 hit is landed)!
+      if (!boss.crownBroken && !boss.crownHitThisAttack && (boss.state === 'clawing' || boss.state === 'biting_platform')) {
         const dir = boss.facing === 'right' ? 1 : -1;
         const headXLocal = boss.state === 'biting_platform' ? 44 : 38;
         const crownWorldX = cx + dir * (headXLocal * bossScale);
