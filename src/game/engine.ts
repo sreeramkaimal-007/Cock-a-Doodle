@@ -1144,6 +1144,7 @@ export class GameEngine {
         );
         const attackable =
           rep.state === 'lunging' ||
+          rep.state === 'tail_sweep' ||
           rep.state === 'telegraph' ||
           rep.state === 'submerging' ||
           rep.state === 'climbing_to_land' ||
@@ -4330,15 +4331,26 @@ export class GameEngine {
         if (rep.x <= rep.patrolLeft) rep.facing = 'right';
         if (rep.x >= rep.patrolRight) rep.facing = 'left';
 
-        // 1. Ambush the passing player raft!
+        // 1. Ambush the passing player raft with either a Lunge out of water or a heavy Tail Sweep!
         let triggered = false;
         if (p.onRaft && raft && raft.state === 'sailing') {
           const dx = (raft.x + raft.width * 0.5) - rep.x;
-          if (Math.abs(dx) < (isGator ? 168 : 192) && rep.timer <= 0) {
+          const absDx = Math.abs(dx);
+          if (absDx < (isGator ? 168 : 192) && rep.timer <= 0) {
             rep.facing = dx >= 0 ? 'right' : 'left';
+            const closeForSweep = absDx < (isGator ? 132 : 122);
+            const sweepChance = closeForSweep ? (isGator ? 0.62 : 0.38) : (isGator ? 0.25 : 0.14);
+            const chosenAttack: 'lunge' | 'tail_sweep' = Math.random() < sweepChance ? 'tail_sweep' : 'lunge';
+            const telegraphDur = chosenAttack === 'tail_sweep'
+              ? (isGator ? 0.82 : 0.72)
+              : (isGator ? 0.85 : 0.75);
             rep.state = 'telegraph';
+            rep.attackType = chosenAttack;
+            rep.telegraphDuration = telegraphDur;
+            rep.attackPhase = 0;
+            rep.hasDealtAttackDamage = false;
             rep.targetFishId = undefined;
-            rep.timer = isGator ? 0.72 : 0.62;
+            rep.timer = telegraphDur;
             rep.baseY = Math.max(waterLevelY - 108, Math.min(waterLevelY + 102, raft.y + 18));
             rep.y = rep.baseY;
             audio.playCrocBellow(rep.kind);
@@ -4476,12 +4488,20 @@ export class GameEngine {
         const elapsed = 2.9 - rep.timer;
         if (elapsed >= 0.75 && dist < 58) {
           rep.state = 'telegraph';
+          rep.attackType = 'lunge';
+          rep.telegraphDuration = 0.52;
+          rep.attackPhase = 0;
+          rep.hasDealtAttackDamage = false;
           rep.timer = 0.52;
           rep.baseY = huntedFish.y;
           rep.y = huntedFish.y;
         }
       } else if (rep.state === 'telegraph') {
         rep.timer -= dt;
+        const totalDur = rep.telegraphDuration || (isGator ? 0.82 : 0.72);
+        const progress = Math.max(0, Math.min(1, 1 - rep.timer / totalDur));
+        rep.attackPhase = progress;
+        const isTailSweep = !rep.targetFishId && rep.attackType === 'tail_sweep';
         const huntedFish = rep.targetFishId
           ? this.level.seaFish?.find(f => f.id === rep.targetFishId && !f.caught)
           : undefined;
@@ -4491,33 +4511,92 @@ export class GameEngine {
           rep.y += (huntedFish.y - rep.y) * Math.min(1, dt * 3.2);
           rep.baseY = rep.y;
         } else if (raft) {
-          rep.x += ((raft.x + raft.width * 0.6) - rep.x) * Math.min(1, dt * 2.2);
+          // Track raft gently during early telegraph, lock direction near launch so player can dodge!
+          const trackRate = progress < 0.65 ? (isTailSweep ? 1.8 : 2.1) : 0.45;
+          rep.x += ((raft.x + raft.width * 0.55) - rep.x) * Math.min(1, dt * trackRate);
+          if (progress < 0.55) {
+            rep.facing = (raft.x + raft.width * 0.5) >= rep.x ? 'right' : 'left';
+          }
         }
-        if (Math.random() < 0.45) {
+        // Escalating warning churn particles
+        if (Math.random() < 0.35 + progress * 0.45) {
+          const offsetX = isTailSweep
+            ? (Math.random() - 0.5) * 92
+            : (Math.random() - 0.5) * 42;
           this.particles.push({
-            x: rep.x + (Math.random() - 0.5) * 34,
-            y: rep.y - 4,
-            vx: (Math.random() - 0.5) * 28,
-            vy: -30 - Math.random() * 40,
-            size: 3,
-            color: rep.targetFishId ? '#bef264' : '#fca5a5',
+            x: rep.x + offsetX,
+            y: rep.y - 2,
+            vx: isTailSweep ? (Math.random() - 0.5) * 95 : (Math.random() - 0.5) * 34,
+            vy: -28 - progress * 46 - Math.random() * 28,
+            size: 2.6 + progress * 2.0,
+            color: rep.targetFishId
+              ? '#bef264'
+              : (progress > 0.65 ? '#f87171' : '#fde047'),
             life: 0.34,
             maxLife: 0.34,
           });
         }
         if (rep.timer <= 0) {
-          rep.state = 'lunging';
-          rep.vy = (rep.targetFishId ? -160 : -295) * diffMult;
-          rep.timer = rep.targetFishId ? 0.72 : 0.9;
-          audio.playCrocSnap(rep.kind);
+          rep.hasDealtAttackDamage = false;
+          rep.attackPhase = 0;
+          if (isTailSweep) {
+            const sweepDur = isGator ? 0.58 : 0.5;
+            rep.state = 'tail_sweep';
+            rep.telegraphDuration = sweepDur;
+            rep.timer = sweepDur;
+            rep.vy = 0;
+            audio.playCrocTailSweep(rep.kind);
+            this.triggerScreenShake(2.8, 0.14);
+          } else {
+            rep.state = 'lunging';
+            rep.telegraphDuration = rep.targetFishId ? 0.72 : 0.92;
+            rep.vy = (rep.targetFishId ? -168 : -318) * diffMult;
+            rep.timer = rep.telegraphDuration;
+            audio.playCrocSnap(rep.kind);
+            if (!rep.targetFishId) {
+              this.triggerScreenShake(3.2, 0.16);
+            }
+            // Explosive breach splash crown right as jaws burst from the swamp!
+            const burstCount = rep.targetFishId ? 8 : 16;
+            for (let sp = 0; sp < burstCount; sp++) {
+              const side = sp % 2 === 0 ? 1 : -1;
+              this.particles.push({
+                x: rep.x + (Math.random() - 0.5) * 36,
+                y: rep.baseY - 4,
+                vx: side * (45 + Math.random() * 125),
+                vy: -85 - Math.random() * 120,
+                size: 3 + Math.random() * 2.4,
+                color: sp % 3 === 0 ? '#fef9c3' : '#a7f3d0',
+                life: 0.48,
+                maxLife: 0.48,
+                gravity: 260,
+              });
+            }
+          }
         }
       } else if (rep.state === 'lunging') {
         rep.timer -= dt;
+        const totalDur = rep.telegraphDuration || (rep.targetFishId ? 0.72 : 0.92);
+        rep.attackPhase = Math.max(0, Math.min(1, 1 - rep.timer / totalDur));
         const huntedFish = rep.targetFishId
           ? this.level.seaFish?.find(f => f.id === rep.targetFishId && !f.caught)
           : undefined;
         rep.vy += (rep.targetFishId ? 430 : 620) * dt;
         rep.y += rep.vy * dt;
+        // Trailing water droplets flying off scales during breach
+        if (Math.random() < 0.55) {
+          this.particles.push({
+            x: rep.x + (Math.random() - 0.5) * 44,
+            y: rep.y + 4,
+            vx: (Math.random() - 0.5) * 55,
+            vy: -12 - Math.random() * 45,
+            size: 2.5 + Math.random() * 1.5,
+            color: '#d9f99d',
+            life: 0.36,
+            maxLife: 0.36,
+            gravity: 230,
+          });
+        }
         if (huntedFish) {
           const dxFish = huntedFish.x - rep.x;
           rep.facing = dxFish >= 0 ? 'right' : 'left';
@@ -4528,6 +4607,8 @@ export class GameEngine {
             rep.targetFishId = undefined;
             rep.hungerTimer = 13.0 + Math.random() * 9.0;
             rep.state = 'submerging';
+            rep.attackType = undefined;
+            rep.attackPhase = 0;
             rep.vy = 110;
             audio.playBossBiteCrunch();
             this.addFloatingText('SNAP!', huntedFish.x, huntedFish.y - 16, '#bef264');
@@ -4546,20 +4627,74 @@ export class GameEngine {
             }
           }
         } else {
-          rep.x += (rep.facing === 'right' ? 68 : -68) * dt;
+          rep.x += (rep.facing === 'right' ? 76 : -76) * dt;
         }
 
         const distPlayer = Math.hypot((p.x + p.width / 2) - rep.x, (p.y + p.height / 2) - rep.y);
-        if (distPlayer < (rep.targetFishId ? 28 : 42) && p.invulnerableTimer <= 0) {
+        if (!rep.hasDealtAttackDamage && distPlayer < (rep.targetFishId ? 28 : 44) && p.invulnerableTimer <= 0) {
+          rep.hasDealtAttackDamage = true;
           this.takeDamage(1.5, 0, rep.kind, 'mauled');
           rep.targetFishId = undefined;
           rep.state = 'submerging';
+          rep.attackType = undefined;
+          rep.attackPhase = 0;
           rep.vy = 135;
         }
 
         if (rep.y >= rep.baseY + 26 && rep.vy > 0) {
           rep.targetFishId = undefined;
           rep.state = 'submerging';
+          rep.attackType = undefined;
+          rep.attackPhase = 0;
+        }
+      } else if (rep.state === 'tail_sweep') {
+        rep.timer -= dt;
+        const totalDur = rep.telegraphDuration || (isGator ? 0.58 : 0.5);
+        const phase = Math.max(0, Math.min(1, 1 - rep.timer / totalDur));
+        rep.attackPhase = phase;
+        const dir = rep.facing === 'right' ? 1 : -1;
+
+        // Slight surge forward and upward arc at peak whip
+        rep.x += dir * (isGator ? 46 : 56) * (1 - phase * 0.6) * dt;
+        rep.y = rep.baseY - Math.sin(phase * Math.PI) * 26;
+
+        // Fanning swamp water spray droplets sweeping along the tail arc
+        if (phase >= 0.14 && phase <= 0.86) {
+          for (let sp = 0; sp < 2; sp++) {
+            const arcAngle = -dir * Math.PI * 0.1 + dir * (phase - 0.5) * Math.PI * 1.1;
+            const rDist = 48 + Math.random() * 44;
+            this.particles.push({
+              x: rep.x + Math.cos(arcAngle) * rDist * dir * -1,
+              y: rep.baseY - 4 - Math.sin(phase * Math.PI) * 18,
+              vx: dir * (70 + Math.random() * 140),
+              vy: -65 - Math.random() * 105,
+              size: 2.8 + Math.random() * 2.2,
+              color: sp === 0 ? '#fef08a' : '#86efac',
+              life: 0.42,
+              maxLife: 0.42,
+              gravity: 250,
+            });
+          }
+        }
+
+        // Active tail-sweep hitbox across the whipping crescent
+        if (!rep.hasDealtAttackDamage && phase >= 0.25 && phase <= 0.72 && p.invulnerableTimer <= 0) {
+          const pcx = p.x + p.width / 2;
+          const pcy = p.y + p.height / 2;
+          const relX = pcx - rep.x;
+          const relY = Math.abs(pcy - (rep.baseY - 12));
+          if (Math.abs(relX) < 98 && relY < 54) {
+            rep.hasDealtAttackDamage = true;
+            this.takeDamage(1, relX >= 0 ? 1 : -1, rep.kind, 'mauled');
+            this.triggerScreenShake(4.8, 0.2);
+          }
+        }
+
+        if (rep.timer <= 0) {
+          rep.state = 'submerging';
+          rep.attackType = undefined;
+          rep.attackPhase = 0;
+          rep.hasDealtAttackDamage = false;
         }
       } else if (rep.state === 'submerging') {
         const destY = Math.max(waterLevelY - 102, Math.min(waterLevelY + 95, rep.baseY));
@@ -4567,6 +4702,9 @@ export class GameEngine {
         if (Math.abs(rep.y - destY) < 8) {
           rep.state = 'stalking';
           rep.targetFishId = undefined;
+          rep.attackType = undefined;
+          rep.attackPhase = 0;
+          rep.hasDealtAttackDamage = false;
           rep.timer = 1.9 + Math.random() * 1.2;
         }
       }

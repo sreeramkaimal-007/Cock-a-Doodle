@@ -19377,15 +19377,16 @@ export class GameRenderer {
     scale: number = 1,
     flipLeft: boolean = false,
     variantIndex: number = 0,
-    pose: 'swimming' | 'walking' | 'resting' | 'lunging' = 'swimming'
+    pose: 'swimming' | 'walking' | 'resting' | 'lunging' | 'tail_sweep' = 'swimming'
   ) {
     const s = Math.max(0.75, Math.abs(scale));
-    const bw = Math.ceil(128 * s);
-    const bh = Math.ceil(74 * s);
+    const isSweep = pose === 'tail_sweep';
+    const bw = Math.ceil((isSweep ? 142 : 128) * s);
+    const bh = Math.ceil((isSweep ? 86 : 74) * s);
     const thickness = Math.max(1.5, Math.min(2.5, 1.75 * Math.sqrt(s)));
     const safeVariant = ((variantIndex % 3) + 3) % 3;
     if (this.lastRenderTime > 0) {
-      const freq = pose === 'lunging' ? 14 : pose === 'walking' ? 9 : pose === 'resting' ? 1.4 : 6.2;
+      const freq = pose === 'tail_sweep' ? 18 : pose === 'lunging' ? 14 : pose === 'walking' ? 9 : pose === 'resting' ? 1.4 : 6.2;
       const period = (Math.PI * 2) / freq;
       const norm = ((animTime % period) + period) % period;
       const frameIdx = Math.floor((norm / period) * 10) % 10;
@@ -19423,7 +19424,7 @@ export class GameRenderer {
     scale: number = 1,
     flipLeft: boolean = false,
     variantIndex: number = 0,
-    pose: 'swimming' | 'walking' | 'resting' | 'lunging' = 'swimming'
+    pose: 'swimming' | 'walking' | 'resting' | 'lunging' | 'tail_sweep' = 'swimming'
   ) {
     const isCroc = kind === 'crocodile';
     // Handcrafted Studio Palettes matching Sharks, Wolves, Bears & Falcons!
@@ -19440,39 +19441,48 @@ export class GameRenderer {
         ];
     const pal = palettes[Math.abs(variantIndex) % palettes.length];
     const s = Math.max(0.75, Math.abs(scale));
-    const tailWag = pose === 'resting' ? Math.sin(animTime * 1.4) * 1.5 : Math.sin(animTime * (pose === 'lunging' ? 14 : 6.2)) * 5.2;
+    const isSweep = pose === 'tail_sweep';
+    const tailWag = isSweep
+      ? Math.sin(animTime * 18) * 14.5
+      : (pose === 'resting' ? Math.sin(animTime * 1.4) * 1.5 : Math.sin(animTime * (pose === 'lunging' ? 14 : 6.2)) * 5.2);
     const step = pose === 'walking' ? Math.sin(animTime * 9) * 5.2 : 0;
     const breath = pose === 'resting' ? Math.sin(animTime * 1.4) * 0.65 : 0;
-    const jawOpen = pose === 'lunging' ? 0.42 : (pose === 'resting' ? 0.02 : 0.07 + Math.sin(animTime * 6.2) * 0.02);
+    const jawOpen = pose === 'lunging'
+      ? 0.44
+      : isSweep
+      ? 0.16 + Math.abs(Math.sin(animTime * 18)) * 0.08
+      : (pose === 'resting' ? 0.02 : 0.07 + Math.sin(animTime * 6.2) * 0.02);
 
     octx.save();
     octx.scale(flipLeft ? -s : s, s);
 
-    // 1. Tapered Muscular Armored Tail with Countershading & Sawtooth Crest Plates
-    const tailGrad = octx.createLinearGradient(-48, -8, -12, 8);
-    tailGrad.addColorStop(0, pal.low);
+    // 1. Tapered Muscular Armored Tail with Countershading & Sawtooth Crest Plates (extra whip reach during tail_sweep!)
+    const tailLen = isSweep ? -57 : -48;
+    const tailGrad = octx.createLinearGradient(tailLen, -8, -12, 8);
+    tailGrad.addColorStop(0, isSweep ? pal.scuteHi : pal.low);
     tailGrad.addColorStop(0.55, pal.mid);
     tailGrad.addColorStop(1, pal.top);
     octx.fillStyle = tailGrad;
     octx.beginPath();
-    octx.moveTo(-13, -6);
-    octx.quadraticCurveTo(-30, -4.5 + tailWag * 0.38, -48, tailWag);
-    octx.quadraticCurveTo(-32, 6.5 + tailWag * 0.42, -13, 7.5);
+    octx.moveTo(-13, isSweep ? -7.5 : -6);
+    octx.quadraticCurveTo(-31, -5.5 + tailWag * 0.48, tailLen, tailWag);
+    octx.quadraticCurveTo(-32, 7.5 + tailWag * 0.52, -13, 7.5);
     octx.closePath();
     octx.fill();
     // Tail pale under-edge
     octx.fillStyle = pal.bellyShade;
     octx.beginPath();
     octx.moveTo(-14, 4);
-    octx.quadraticCurveTo(-29, 5.2 + tailWag * 0.4, -44, tailWag + 1.2);
-    octx.quadraticCurveTo(-30, 6.8 + tailWag * 0.42, -14, 7.5);
+    octx.quadraticCurveTo(-30, 5.8 + tailWag * 0.48, tailLen + 4, tailWag + 1.2);
+    octx.quadraticCurveTo(-30, 7.2 + tailWag * 0.52, -14, 7.5);
     octx.closePath();
     octx.fill();
     // Sawtooth caudal ridge osteoderms
-    for (let i = 0; i < 5; i++) {
-      const tx = -18 - i * 6;
-      const ty = tailWag * (i / 5.5) - 4.2 + i * 0.35;
-      const th = 5.4 - i * 0.55;
+    const scuteCount = isSweep ? 6 : 5;
+    for (let i = 0; i < scuteCount; i++) {
+      const tx = -18 - i * (isSweep ? 6.4 : 6);
+      const ty = tailWag * (i / (scuteCount + 0.3)) - 4.2 + i * 0.32;
+      const th = (isSweep ? 6.4 : 5.4) - i * 0.52;
       octx.fillStyle = pal.scute;
       octx.beginPath();
       octx.moveTo(tx - 2.8, ty + 2.5);
@@ -19484,8 +19494,8 @@ export class GameRenderer {
       octx.fillRect(tx - 0.6, ty - th + 1.4, 1.2, th * 0.65);
     }
 
-    // 2. Back legs (slightly darker for 3D depth)
-    const legDrop = pose === 'walking' ? 11.5 : (pose === 'resting' ? 6.5 : 5);
+    // 2. Back legs (tucked tightly during tail sweep spin, slightly darker for 3D depth)
+    const legDrop = pose === 'walking' ? 11.5 : (pose === 'resting' ? 6.5 : isSweep ? 3.8 : 5);
     const drawLeg = (lx: number, ly: number, isFront: boolean, backShade: boolean) => {
       octx.fillStyle = backShade ? pal.low : pal.mid;
       octx.beginPath();
@@ -19659,8 +19669,8 @@ export class GameRenderer {
     octx.ellipse(headLen * 0.56, -headH * 0.25, headLen * 0.28, 1.2, 0.08, 0, Math.PI * 2);
     octx.fill();
 
-    // Upper serrated fangs (always visible on crocs & when lunging!)
-    if (pose === 'lunging' || isCroc) {
+    // Upper serrated fangs (always visible on crocs, lunges, & tail sweeps!)
+    if (pose === 'lunging' || pose === 'tail_sweep' || isCroc) {
       octx.fillStyle = '#ffffff';
       for (let t = 0; t < toothCount; t++) {
         const tx = 6 + t * (headLen - 10) / toothCount;
@@ -19794,13 +19804,76 @@ export class GameRenderer {
     ctx.fillRect(eyeX - 1.4, sy - 6.6 + bob, 1.0, 1.0);
   }
 
+  private drawSwampWarningBadge(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    progress: number,
+    time: number
+  ) {
+    const urgent = progress > 0.6;
+    const pulse = 1 + Math.sin(time * (urgent ? 32 : 18)) * (urgent ? 0.16 : 0.1);
+    const jitterX = urgent ? Math.sin(time * 58) * 2.2 : 0;
+    const bobY = Math.sin(time * 12) * 3 - progress * 6;
+    const fill = urgent ? '#ef4444' : '#facc15';
+    const glow = urgent ? 'rgba(239, 68, 68, 0.42)' : 'rgba(250, 204, 21, 0.36)';
+
+    ctx.save();
+    ctx.translate(x + jitterX, y + bobY);
+    ctx.scale(pulse, pulse);
+
+    // Ambient halo glow for instant readability over swamp foliage
+    const rad = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
+    rad.addColorStop(0, glow);
+    rad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cartoon-outlined rounded warning triangle
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -13);
+    ctx.lineTo(13, 10);
+    ctx.lineTo(-13, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Crisp inner highlight bevel
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -9.2);
+    ctx.lineTo(8.5, 6.2);
+    ctx.stroke();
+
+    // Bold exclamation mark
+    ctx.fillStyle = urgent ? '#ffffff' : '#09090b';
+    ctx.beginPath();
+    ctx.roundRect(-2, -6.2, 4, 8.8, 1.5);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 5.8, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   public renderSwampReptiles(reptiles: SwampReptile[], camera: Camera, time: number) {
     const ctx = this.ctx;
     reptiles.forEach(r => {
       if (r.health <= 0 || r.state === 'defeated') return;
       const sx = Math.round(r.x - camera.x);
       const sy = Math.round(r.y - camera.y);
-      if (sx < -140 || sx > this.canvas.width + 140) return;
+      if (sx < -180 || sx > this.canvas.width + 180) return;
+
+      const dir = r.facing === 'right' ? 1 : -1;
+      const baseScreenY = Math.round((r.baseY ?? r.y) - camera.y);
 
       ctx.save();
       if (r.hurtTimer > 0) {
@@ -19818,23 +19891,263 @@ export class GameRenderer {
         // heading to land to rest, OR slipping back into the water!
         this.drawSneakingSwampReptile(ctx, r, sx, sy, time);
       } else if (r.state === 'telegraph') {
-        // Churning mud-green warning ring before ambush lunge!
-        const pulse = 1 + Math.sin(time * 24) * 0.16;
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.ellipse(sx, sy + 2, 34 * pulse, 15 * pulse, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.save();
-        ctx.translate(sx, sy - 2);
-        this.drawSwampReptileSprite(ctx, r.kind, r.animTimer, 0.96, r.facing === 'left', r.variantIndex, 'swimming');
-        ctx.restore();
+        const totalDur = r.telegraphDuration || 0.75;
+        const progress = Math.max(0, Math.min(1, r.attackPhase ?? (1 - r.timer / totalDur)));
+        const isFishHunt = Boolean(r.targetFishId);
+        const isTailSweep = !isFishHunt && r.attackType === 'tail_sweep';
+        const urgent = progress > 0.62;
+        const pulse = 1 + Math.sin(time * 26) * 0.14;
+        const shakeX = isFishHunt ? 0 : Math.sin(time * 52) * (1.2 + progress * 2.6);
+
+        if (isFishHunt) {
+          // Subtle aqua-lime ripple ring when ambushing a fish (no red player alarm)
+          ctx.strokeStyle = 'rgba(190, 242, 100, 0.85)';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 2, 32 * pulse, 13 * pulse, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.save();
+          ctx.translate(sx, sy - 2);
+          this.drawSwampReptileSprite(ctx, r.kind, r.animTimer, 0.96, r.facing === 'left', r.variantIndex, 'swimming');
+          ctx.restore();
+        } else if (isTailSweep) {
+          // --- TAIL SWEEP WARNING INDICATOR: Wide crescent sweep zone + animated direction chevrons + coiled body + ! badge ---
+          const sweepRadius = 94;
+          const warnColor = urgent ? `rgba(239, 68, 68, ${(0.55 + progress * 0.4).toFixed(2)})` : `rgba(250, 204, 21, ${(0.5 + progress * 0.35).toFixed(2)})`;
+          const fillAlpha = 0.12 + progress * 0.24;
+
+          ctx.save();
+          // Translucent filled danger arc across full whip hitbox
+          ctx.fillStyle = urgent ? `rgba(239, 68, 68, ${fillAlpha.toFixed(2)})` : `rgba(250, 204, 21, ${fillAlpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(sx, baseScreenY + 2, sweepRadius, 24, 0, Math.PI, Math.PI * 2);
+          ctx.ellipse(sx, baseScreenY + 2, 22, 9, 0, Math.PI * 2, Math.PI, true);
+          ctx.closePath();
+          ctx.fill();
+
+          // Bold dashed outer whip perimeter
+          ctx.strokeStyle = warnColor;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([9, 6]);
+          ctx.lineDashOffset = -dir * time * 55;
+          ctx.beginPath();
+          ctx.ellipse(sx, baseScreenY + 2, sweepRadius, 24, 0, Math.PI * 0.95, Math.PI * 2.05);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Inner tightening charge ring showing exact sweep release moment
+          const innerR = 24 + (sweepRadius - 24) * progress;
+          ctx.strokeStyle = urgent ? 'rgba(254, 202, 202, 0.95)' : 'rgba(254, 240, 138, 0.9)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.ellipse(sx, baseScreenY + 2, innerR, 24 * (innerR / sweepRadius), 0, Math.PI, Math.PI * 2);
+          ctx.stroke();
+
+          // Two animated sweeping chevrons riding around the crescent
+          for (let c = 0; c < 2; c++) {
+            const t = ((time * 2.1 + c * 0.5) % 1);
+            const ang = dir === 1 ? Math.PI + t * Math.PI : Math.PI * 2 - t * Math.PI;
+            const cx = sx + Math.cos(ang) * (sweepRadius - 6);
+            const cy = baseScreenY + 2 + Math.sin(ang) * 22;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(dir === 1 ? 0 : Math.PI);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-6, -5);
+            ctx.lineTo(4, 0);
+            ctx.lineTo(-6, 5);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.restore();
+
+          // Coiled reptile leaning back before whipping its armored tail
+          ctx.save();
+          ctx.translate(sx + shakeX - dir * (4 + progress * 6), sy - 2 - progress * 4);
+          ctx.rotate(-dir * (0.1 + progress * 0.16));
+          ctx.scale(1 - progress * 0.06, 1 + progress * 0.08);
+          this.drawSwampReptileSprite(ctx, r.kind, r.animTimer, 1.0, r.facing === 'left', r.variantIndex, 'tail_sweep');
+          ctx.restore();
+
+          // Bold floating ! warning badge
+          this.drawSwampWarningBadge(ctx, sx, sy - 46, progress, time);
+        } else {
+          // --- LUNGE WARNING INDICATOR: Concentric lock-on rings + parabolic breach arc + climbing chevron + ! badge ---
+          const ringColor = urgent ? `rgba(239, 68, 68, ${(0.62 + progress * 0.35).toFixed(2)})` : `rgba(250, 204, 21, ${(0.58 + progress * 0.35).toFixed(2)})`;
+
+          // Outer pulsing water danger ellipse
+          ctx.strokeStyle = ringColor;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.ellipse(sx, baseScreenY + 2, 40 * pulse, 15 * pulse, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Shrinking lock-on inner ring tightening right before breach!
+          const lockScale = 1.45 - progress * 0.85;
+          ctx.strokeStyle = urgent ? 'rgba(254, 202, 202, 0.95)' : 'rgba(254, 240, 138, 0.9)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.ellipse(sx, baseScreenY + 2, 44 * lockScale, 15 * lockScale, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Dashed parabolic lunge trajectory arc rising out of the water
+          const arcEndX = sx + dir * 72;
+          const arcCtrlX = sx + dir * 34;
+          const arcApexY = baseScreenY - 88;
+          ctx.save();
+          ctx.strokeStyle = ringColor;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([7, 6]);
+          ctx.lineDashOffset = -time * 58;
+          ctx.beginPath();
+          ctx.moveTo(sx, baseScreenY - 4);
+          ctx.quadraticCurveTo(arcCtrlX, arcApexY, arcEndX, baseScreenY - 10);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Animated climbing arrowhead along the breach path
+          const bt = (progress * 0.85 + ((time * 1.4) % 0.15));
+          const u = Math.min(0.95, Math.max(0.08, bt));
+          const px = (1 - u) * (1 - u) * sx + 2 * (1 - u) * u * arcCtrlX + u * u * arcEndX;
+          const py = (1 - u) * (1 - u) * (baseScreenY - 4) + 2 * (1 - u) * u * arcApexY + u * u * (baseScreenY - 10);
+          const dxA = 2 * (1 - u) * (arcCtrlX - sx) + 2 * u * (arcEndX - arcCtrlX);
+          const dyA = 2 * (1 - u) * (arcApexY - (baseScreenY - 4)) + 2 * u * ((baseScreenY - 10) - arcApexY);
+          const ang = Math.atan2(dyA, dxA);
+          ctx.translate(px, py);
+          ctx.rotate(ang);
+          ctx.fillStyle = urgent ? '#ef4444' : '#facc15';
+          ctx.strokeStyle = '#09090b';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(9, 0);
+          ctx.lineTo(-6, -6);
+          ctx.lineTo(-3, 0);
+          ctx.lineTo(-6, 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          // Trembling reptile rearing upward with cracking jaws before exploding out of water
+          ctx.save();
+          ctx.translate(sx + shakeX, sy - 2 - progress * 7);
+          ctx.rotate(dir * -(0.06 + progress * 0.18));
+          this.drawSwampReptileSprite(
+            ctx,
+            r.kind,
+            r.animTimer,
+            0.98 + progress * 0.06,
+            r.facing === 'left',
+            r.variantIndex,
+            progress > 0.65 ? 'lunging' : 'swimming'
+          );
+          ctx.restore();
+
+          // Bold floating ! warning badge
+          this.drawSwampWarningBadge(ctx, sx, sy - 48, progress, time);
+        }
       } else if (r.state === 'lunging') {
+        const phase = r.attackPhase ?? 0.35;
+        const isFishHunt = Boolean(r.targetFishId);
+
+        // Twin water-breach plume fans erupting at the waterline during launch!
+        if (phase < 0.52) {
+          const plumeT = phase / 0.52;
+          const plumeAlpha = (1 - plumeT) * 0.85;
+          const spread = 16 + plumeT * 42;
+          const height = Math.sin(plumeT * Math.PI) * (isFishHunt ? 26 : 42);
+          ctx.save();
+          ctx.globalAlpha *= plumeAlpha;
+          ctx.strokeStyle = '#fef9c3';
+          ctx.lineWidth = 3.2;
+          for (const side of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(sx + side * 6, baseScreenY + 2);
+            ctx.quadraticCurveTo(sx + side * (spread * 0.65), baseScreenY - height, sx + side * spread, baseScreenY + 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Subtle translucent motion echo trailing the leaping predator
+        ctx.save();
+        ctx.globalAlpha *= 0.28;
+        ctx.translate(sx - dir * 12, sy - 2 + Math.sign(r.vy || -1) * 6);
+        const pitch = Math.max(-0.44, Math.min(0.46, -(r.vy || -200) * 0.00145));
+        ctx.rotate(dir === 1 ? -pitch : pitch);
+        this.drawSwampReptileSprite(ctx, r.kind, r.animTimer - 0.06, 1.06, r.facing === 'left', r.variantIndex, 'lunging');
+        ctx.restore();
+
+        // Main breaching sprite following exact upward/downward velocity arc
         ctx.save();
         ctx.translate(sx, sy - 8);
-        const pitch = r.targetFishId ? 0.16 : 0.34;
-        ctx.rotate(r.facing === 'right' ? -pitch : pitch);
-        this.drawSwampReptileSprite(ctx, r.kind, r.animTimer, 1.08, r.facing === 'left', r.variantIndex, 'lunging');
+        ctx.rotate(dir === 1 ? -pitch : pitch);
+        this.drawSwampReptileSprite(ctx, r.kind, r.animTimer, isFishHunt ? 1.04 : 1.12, r.facing === 'left', r.variantIndex, 'lunging');
+
+        // Crisp curved jaw-snap bite flash arc at peak breach!
+        if (!isFishHunt && phase > 0.12 && phase < 0.62) {
+          const biteAlpha = Math.sin(((phase - 0.12) / 0.5) * Math.PI) * 0.9;
+          ctx.strokeStyle = `rgba(254, 240, 138, ${biteAlpha.toFixed(2)})`;
+          ctx.lineWidth = 3.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          if (dir === 1) {
+            ctx.arc(42, 2, 18, -Math.PI * 0.42, Math.PI * 0.42);
+          } else {
+            ctx.arc(-42, 2, 18, Math.PI * 0.58, Math.PI * 1.42);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (r.state === 'tail_sweep') {
+        const phase = r.attackPhase ?? 0.5;
+        const arcAlpha = Math.sin(phase * Math.PI) * 0.92;
+        const sweepAngleStart = dir === 1 ? Math.PI * 0.92 : Math.PI * 2.08;
+        const sweepSpan = dir === 1 ? Math.PI * (0.28 + phase * 0.88) : -Math.PI * (0.28 + phase * 0.88);
+
+        // Flat expanding water-slap shock ring at base waterline
+        ctx.save();
+        ctx.globalAlpha *= (1 - phase) * 0.85;
+        ctx.strokeStyle = '#d9f99d';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(sx, baseScreenY + 2, 30 + phase * 82, 10 + phase * 20, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Huge layered motion-blur tail-whip crescent slash across the swamp!
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = `rgba(163, 230, 53, ${(arcAlpha * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 14 * (1 - phase * 0.35);
+        ctx.beginPath();
+        ctx.ellipse(sx, baseScreenY - 12, 92, 28, 0, sweepAngleStart, sweepAngleStart + sweepSpan, dir === -1);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(254, 240, 138, ${(arcAlpha * 0.85).toFixed(2)})`;
+        ctx.lineWidth = 6.5 * (1 - phase * 0.3);
+        ctx.beginPath();
+        ctx.ellipse(sx, baseScreenY - 12, 94, 29, 0, sweepAngleStart + sweepSpan * 0.2, sweepAngleStart + sweepSpan, dir === -1);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(255, 255, 255, ${arcAlpha.toFixed(2)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(sx, baseScreenY - 12, 95, 30, 0, sweepAngleStart + sweepSpan * 0.45, sweepAngleStart + sweepSpan, dir === -1);
+        ctx.stroke();
+        ctx.restore();
+
+        // Dynamic whipping body twist & slight stretch synced to attackPhase
+        ctx.save();
+        ctx.translate(sx, sy - 6);
+        const whipRot = dir * Math.sin(phase * Math.PI * 2) * 0.22;
+        const stretchX = 1 + Math.sin(phase * Math.PI) * 0.1;
+        const stretchY = 1 - Math.sin(phase * Math.PI) * 0.06;
+        ctx.rotate(whipRot);
+        ctx.scale(stretchX, stretchY);
+        this.drawSwampReptileSprite(ctx, r.kind, r.animTimer, 1.12, r.facing === 'left', r.variantIndex, 'tail_sweep');
         ctx.restore();
       } else {
         // resting_on_land: peacefully sunning/napping on the mudbank with drifting zZ sleep bubbles!

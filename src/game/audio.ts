@@ -3684,6 +3684,63 @@ class AudioManager {
     snap.stop(now + 0.27);
   }
 
+  public playCrocTailSweep(kind: 'crocodile' | 'alligator' = 'crocodile') {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const isGator = kind === 'alligator';
+    const jitter = 0.94 + Math.random() * 0.12;
+    const dur = isGator ? 0.44 : 0.36;
+
+    // Sweeping wet bayou tail-whip whoosh
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const env = Math.pow(Math.sin(t * Math.PI), 0.75);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    const startF = (isGator ? 260 : 340) * jitter;
+    filter.frequency.setValueAtTime(startF, now);
+    filter.frequency.exponentialRampToValueAtTime(startF * 3.6, now + dur * 0.36);
+    filter.frequency.exponentialRampToValueAtTime(startF * 1.15, now + dur);
+    filter.Q.setValueAtTime(1.6, now);
+
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.001, now);
+    nGain.gain.linearRampToValueAtTime(0.46, now + 0.06);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(this.sfxGain);
+    noise.start(now);
+
+    // Heavy flat water-slap sub thump at peak whip
+    const thump = this.ctx.createOscillator();
+    const tGain = this.ctx.createGain();
+    thump.type = 'triangle';
+    thump.frequency.setValueAtTime((isGator ? 115 : 145) * jitter, now + 0.055);
+    thump.frequency.exponentialRampToValueAtTime(isGator ? 26 : 34, now + 0.28);
+    tGain.gain.setValueAtTime(0.001, now + 0.055);
+    tGain.gain.linearRampToValueAtTime(isGator ? 0.42 : 0.36, now + 0.075);
+    tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    thump.connect(tGain);
+    tGain.connect(this.sfxGain);
+    thump.start(now + 0.055);
+    thump.stop(now + 0.32);
+
+    // Secondary splash spray crackle
+    this.playNoiseBurst(0.2, (isGator ? 1280 : 1680) * jitter, 'bandpass', 0.26, this.sfxGain, 0.08);
+  }
+
   public playCrocHurt(kind: 'crocodile' | 'alligator' = 'crocodile') {
     if (!this.soundEnabled) return;
     this.initContext();

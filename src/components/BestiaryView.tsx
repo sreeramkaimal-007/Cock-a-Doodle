@@ -384,7 +384,8 @@ const BestiarySpriteCanvas: React.FC<{
         ctx.restore();
       } else if (entryId === 'crocodile' || entryId === 'alligator') {
         const scale = variant === 'hero' ? 2.65 : 0.82;
-        const pose = (Math.floor(time / 2.2) % 3 === 0) ? 'resting' : (Math.floor(time / 2.2) % 3 === 1 ? 'walking' : 'lunging');
+        const cycle = Math.floor(time / 2.2) % 4;
+        const pose = cycle === 0 ? 'resting' : cycle === 1 ? 'walking' : cycle === 2 ? 'lunging' : 'tail_sweep';
         ctx.save();
         ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 10 : 3));
         renderer.drawSwampReptileSprite(ctx, entryId, time * 1.1, scale, flipped, colorVariantIndex, pose);

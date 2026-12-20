@@ -504,6 +504,7 @@ export interface SwampReptile {
     | 'returning_to_water'
     | 'telegraph'
     | 'lunging'
+    | 'tail_sweep'
     | 'submerging'
     | 'defeated';
   timer: number;
@@ -518,6 +519,10 @@ export interface SwampReptile {
   landRestY?: number;
   hungerTimer?: number;
   restCooldown?: number;
+  attackType?: 'lunge' | 'tail_sweep';
+  telegraphDuration?: number;
+  attackPhase?: number;
+  hasDealtAttackDamage?: boolean;
 }
 
 export interface SeaFish {
