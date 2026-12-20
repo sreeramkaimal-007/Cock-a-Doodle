@@ -19305,6 +19305,7 @@ export class GameRenderer {
   public renderSwampFrogs(frogs: SwampFrog[], camera: Camera, time: number) {
     const ctx = this.ctx;
     frogs.forEach(f => {
+      if (f.eaten) return;
       const sx = Math.round(f.x - camera.x);
       const sy = Math.round(f.y - camera.y);
       if (sx < -80 || sx > this.canvas.width + 80) return;
@@ -21154,7 +21155,9 @@ export class GameRenderer {
     variantIndex: number = 0,
     activity: CoastalSeagull['state'] = 'flying',
     hasFish: boolean = false,
-    caughtFishSpecies: SeaFishSpecies = 'silver_mackerel'
+    caughtFishSpecies: SeaFishSpecies = 'silver_mackerel',
+    hasCrab: boolean = false,
+    caughtCrabVariant: number = 0
   ) {
     const s = Math.max(0.75, Math.abs(scale));
     const bw = Math.ceil(108 * s);
@@ -21163,7 +21166,8 @@ export class GameRenderer {
     if (this.lastRenderTime > 0) {
       const frameIdx = Math.floor((((animTime % 0.72) + 0.72) % 0.72) / 0.06);
       const qTime = frameIdx * 0.06;
-      const baseKey = `gull_${Math.abs(variantIndex) % 4}_${flipLeft ? 1 : 0}_${activity}_${hasFish ? caughtFishSpecies : '0'}_${Math.round(s * 6)}`;
+      const preyTag = hasCrab ? `crab${Math.abs(caughtCrabVariant) % 3}` : hasFish ? caughtFishSpecies : '0';
+      const baseKey = `gull_${Math.abs(variantIndex) % 4}_${flipLeft ? 1 : 0}_${activity}_${preyTag}_${Math.round(s * 6)}`;
       ctx.save();
       if (activity !== 'resting_on_raft' && activity !== 'resting_on_rock' && activity !== 'eaten') {
         ctx.translate(0, Math.sin(animTime * 8.5) * 1.6);
@@ -21177,7 +21181,7 @@ export class GameRenderer {
         bh,
         Math.ceil(bw / 2),
         Math.ceil(bh * 0.56),
-        (octx) => this._drawSeagullSprite(octx, qTime, scale, flipLeft, variantIndex, activity, hasFish, caughtFishSpecies),
+        (octx) => this._drawSeagullSprite(octx, qTime, scale, flipLeft, variantIndex, activity, hasFish, caughtFishSpecies, hasCrab, caughtCrabVariant),
         thickness
       );
       ctx.restore();
@@ -21189,7 +21193,7 @@ export class GameRenderer {
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh * 0.56),
-      (octx) => this._drawSeagullSprite(octx, animTime, scale, flipLeft, variantIndex, activity, hasFish, caughtFishSpecies),
+      (octx) => this._drawSeagullSprite(octx, animTime, scale, flipLeft, variantIndex, activity, hasFish, caughtFishSpecies, hasCrab, caughtCrabVariant),
       thickness
     );
   }
@@ -21202,7 +21206,9 @@ export class GameRenderer {
     variantIndex: number = 0,
     activity: CoastalSeagull['state'] = 'flying',
     hasFish: boolean = false,
-    caughtFishSpecies: SeaFishSpecies = 'silver_mackerel'
+    caughtFishSpecies: SeaFishSpecies = 'silver_mackerel',
+    hasCrab: boolean = false,
+    caughtCrabVariant: number = 0
   ) {
     // Stylized Handcrafted Coastal Gulls (Herring, Western, California & Harbor Gulls)
     const palettes = [
@@ -21537,8 +21543,14 @@ export class GameRenderer {
       ctx.arc(18.3, -2.4, 1.1, 0, Math.PI * 2);
       ctx.fill();
 
-      // 5. Exact Caught Sea Fish Species wiggling inside the Seagull's Beak!
-      if (hasFish) {
+      // 5. Exact Caught Sea Fish Species OR Rock Crab wiggling inside the Seagull's Beak!
+      if (hasCrab) {
+        ctx.save();
+        ctx.translate(19.6, 2.2);
+        ctx.rotate(Math.sin(animTime * 14) * 0.16);
+        this._drawRockCrabBody(ctx, animTime * 2.2, 0.72, caughtCrabVariant);
+        ctx.restore();
+      } else if (hasFish) {
         ctx.save();
         ctx.translate(19.8, -1.0);
         ctx.rotate(0.28 + Math.sin(animTime * 15) * 0.14);
@@ -21607,7 +21619,7 @@ export class GameRenderer {
 
       ctx.save();
       ctx.translate(sx, sy);
-      if (g.state === 'diving_fish') {
+      if (g.state === 'diving_fish' || g.state === 'diving_crab') {
         ctx.rotate(g.facing === 'right' ? 0.45 : -0.45);
       }
       const spriteState = g.state === 'resting_on_rock' ? 'resting_on_raft' : g.state;
@@ -21619,7 +21631,9 @@ export class GameRenderer {
         g.variantIndex,
         spriteState,
         g.hasFish,
-        g.caughtFishSpecies || 'silver_mackerel'
+        g.caughtFishSpecies || 'silver_mackerel',
+        Boolean(g.hasCrab),
+        g.caughtCrabVariant ?? 0
       );
       ctx.restore();
     });

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChickenGender, ChickenSkinId } from '../game/types';
-import menuBannerArt from '../assets/images/cock_a_doodle_banner_1797345298559.jpg';
+import menuBannerArt from '../assets/images/swamp_world_banner_v2_1797797178777.jpg';
 
 interface MenuFullBackgroundProps {
   gender: ChickenGender;

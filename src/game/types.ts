@@ -389,6 +389,7 @@ export interface SeaRock {
   hasChest?: boolean;
   hasCrab?: boolean;
   crabVariant?: number;
+  crabRespawnTimer?: number;
   crumbling?: boolean;
   crumbleProgress?: number;
   destroyed?: boolean;
@@ -483,6 +484,8 @@ export interface SwampFrog {
   variantIndex: 0 | 1 | 2;
   onWater: boolean;
   scale: number;
+  eaten?: boolean;
+  respawnTimer?: number;
 }
 
 export interface SwampReptile {
@@ -499,6 +502,7 @@ export interface SwampReptile {
   state:
     | 'stalking'
     | 'hunting_fish'
+    | 'hunting_frog'
     | 'climbing_to_land'
     | 'resting_on_land'
     | 'returning_to_water'
@@ -514,6 +518,7 @@ export interface SwampReptile {
   hurtTimer: number;
   variantIndex: number;
   targetFishId?: string;
+  targetFrogId?: string;
   targetIslandId?: string;
   landRestX?: number;
   landRestY?: number;
@@ -550,12 +555,15 @@ export interface CoastalSeagull {
   homeX: number;
   homeY: number;
   facing: 'left' | 'right';
-  state: 'flying' | 'diving_fish' | 'carrying_fish' | 'approaching_raft' | 'resting_on_raft' | 'resting_on_rock' | 'taking_off' | 'eaten';
+  state: 'flying' | 'diving_fish' | 'carrying_fish' | 'diving_crab' | 'carrying_crab' | 'approaching_raft' | 'resting_on_raft' | 'resting_on_rock' | 'taking_off' | 'eaten';
   stateTimer: number;
   animTimer: number;
   hasFish: boolean;
   targetFishId?: string;
   caughtFishSpecies?: SeaFishSpecies;
+  hasCrab?: boolean;
+  targetCrabRockId?: string;
+  caughtCrabVariant?: number;
   raftOffsetX: number;
   variantIndex: number;
   targetRockId?: string;
