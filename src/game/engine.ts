@@ -187,7 +187,7 @@ export class GameEngine {
       woodTarget: this.level.woodTarget || 0,
       onRaft: false,
       raftPushProgress: 0,
-      hasPaddle: Boolean(this.level.theme === 'coast' && this.level.id > 36),
+      hasPaddle: Boolean((this.level.theme === 'coast' && this.level.id > 36) || this.level.theme === 'swamp'),
       paddleStumpsChopped: 0,
       paddleStumpsTarget: this.level.paddleStumpsTarget || 0,
       paddleStrokePhase: 0,
@@ -227,8 +227,8 @@ export class GameEngine {
       }
     }
 
-    // World 8 (Levels 37-40): Continue sailing directly aboard your already-built raft!
-    if (this.level.theme === 'coast' && this.level.raft && this.level.raft.state === 'sailing') {
+    // World 8 (Levels 37-40) & World 9 (Levels 41-45): Continue sailing directly aboard your wooden raft!
+    if ((this.level.theme === 'coast' || this.level.theme === 'swamp') && this.level.raft && this.level.raft.state === 'sailing') {
       this.player.onRaft = true;
       this.player.x = this.level.raft.x + this.level.raft.width * 0.36;
       this.player.y = this.level.raft.y - this.player.height + 6;
@@ -373,15 +373,18 @@ export class GameEngine {
       }
     });
 
-    // In Desert (World 7) and Sea / Peckerin Coast (World 8), permanently remove only the specific enemies
+    // In Desert (World 7), Peckerin Coast (World 8), and The Swamp Lands (World 9), permanently remove only the specific enemies
     // the player already killed — any enemies missed remain in the level on replay!
-    if (this.level.theme === 'desert' || this.level.theme === 'coast') {
+    if (this.level.theme === 'desert' || this.level.theme === 'coast' || this.level.theme === 'swamp') {
       const defeatedSet = new Set(this.saveData.defeatedWorldEnemyIds || []);
       if (this.level.falcons) {
         this.level.falcons = this.level.falcons.filter(f => !defeatedSet.has(`${levelId}_${f.id}`));
       }
       if (this.level.sharks) {
         this.level.sharks = this.level.sharks.filter(s => !defeatedSet.has(`${levelId}_${s.id}`));
+      }
+      if (this.level.swampReptiles) {
+        this.level.swampReptiles = this.level.swampReptiles.filter(r => !defeatedSet.has(`${levelId}_${r.id}`));
       }
       if (this.level.enemies) {
         this.level.enemies = this.level.enemies.filter(e => !defeatedSet.has(`${levelId}_${e.id}`));
@@ -1130,10 +1133,51 @@ export class GameEngine {
         }
       }
     }
+
+    // World 9: Slash Swamp Crocodiles & Alligators!
+    if (this.level.swampReptiles) {
+      for (const rep of this.level.swampReptiles) {
+        if (rep.state === 'defeated' || rep.hurtTimer > 0) continue;
+        const dist = Math.hypot(
+          (this.player.x + this.player.width / 2) - rep.x,
+          (this.player.y + this.player.height / 2) - rep.y
+        );
+        const attackable =
+          rep.state === 'lunging' ||
+          rep.state === 'telegraph' ||
+          rep.state === 'submerging' ||
+          rep.state === 'climbing_to_land' ||
+          rep.state === 'returning_to_water' ||
+          rep.state === 'resting_on_land';
+        if (dist < 102 && attackable) {
+          rep.health -= 1;
+          rep.hurtTimer = 0.35;
+          if (rep.health <= 0) {
+            audio.playEnemyDefeat();
+            rep.state = 'defeated';
+          } else {
+            audio.playCrocHurt(rep.kind);
+          }
+          this.addFloatingText(`-1 ❤`, rep.x, rep.y - 26, rep.kind === 'crocodile' ? '#84cc16' : '#4ade80');
+          if (rep.health <= 0) {
+            this.recordDefeatedWorldEnemy(rep.id);
+            this.addDefeatExplosion(rep.x, rep.y);
+            this.callbacks.onActionStat?.('enemiesDefeated');
+            this.reportEncounter(rep.kind);
+            this.callbacks.onEnemyDefeated?.(rep.kind);
+            this.triggerScreenShake(5.5, 0.22);
+          } else {
+            rep.state = rep.state === 'resting_on_land' ? 'returning_to_water' : 'submerging';
+            rep.timer = 3.5;
+            rep.vy = 150;
+          }
+        }
+      }
+    }
   }
 
   private recordDefeatedWorldEnemy(enemyInstanceId: string) {
-    if (this.level.theme !== 'desert' && this.level.theme !== 'coast') return;
+    if (this.level.theme !== 'desert' && this.level.theme !== 'coast' && this.level.theme !== 'swamp') return;
     const key = `${this.level.id}_${enemyInstanceId}`;
     const current = this.saveData.defeatedWorldEnemyIds || [];
     if (!current.includes(key)) {
@@ -1293,6 +1337,8 @@ export class GameEngine {
     this.updateDesertFalcons(delta);
     this.updateSandCats(delta);
     this.updatePeckerinCoast(delta);
+    this.updateSwampReptiles(delta);
+    this.updateSwampFrogs(delta);
     this.updateFarmer(delta);
     this.updateCockatrice(delta);
     this.updateSilkieSam(delta);
@@ -1849,6 +1895,7 @@ export class GameEngine {
       this.reportEncounter('meadow_oak_tree');
     } else if (this.level.world === 4) {
       this.reportEncounter('monkey');
+      this.reportEncounter('firefly');
       this.reportEncounter('jungle_palm');
       this.reportEncounter('jungle_fern');
       this.reportEncounter('grass_wildflower');
@@ -1872,6 +1919,23 @@ export class GameEngine {
       this.reportEncounter('sea_starfish');
       this.reportEncounter('coastal_tree');
       this.reportEncounter('sea_kelp_coral');
+    } else if (this.level.world === 9 || this.level.theme === 'swamp') {
+      this.reportEncounter('swamp_fish');
+      this.reportEncounter('swamp_frog');
+      this.reportEncounter('firefly');
+      this.reportEncounter('swamp_cypress');
+      this.reportEncounter('swamp_willow');
+      this.reportEncounter('swamp_mangrove');
+      this.reportEncounter('swamp_lily_cattail');
+      this.reportEncounter('swamp_flytrap');
+      this.reportEncounter('dragonfly');
+      if (this.level.swampReptiles) {
+        for (const r of this.level.swampReptiles) {
+          if (r.state !== 'defeated' && r.x + 70 >= viewLeft && r.x - 70 <= viewRight) {
+            this.reportEncounter(r.kind);
+          }
+        }
+      }
     }
     if (
       this.level.id === 30 &&
@@ -2763,7 +2827,7 @@ export class GameEngine {
     });
   }
 
-  private getSurfaceAt(x: number, feetY: number): 'grass' | 'wood' | 'snow' | 'stone' | 'jungle' | 'desert' | 'coast' {
+  private getSurfaceAt(x: number, feetY: number): 'grass' | 'wood' | 'snow' | 'stone' | 'jungle' | 'desert' | 'coast' | 'swamp' {
     const plat = this.level.platforms.find(
       pl => x >= pl.x - 4 && x <= pl.x + pl.width + 4 && Math.abs(pl.y - feetY) <= 18
     );
@@ -2775,6 +2839,9 @@ export class GameEngine {
     }
     if (this.level.theme === 'coast') {
       return plat && (plat.type === 'wood' || plat.type === 'bridge') ? 'wood' : 'coast';
+    }
+    if (this.level.theme === 'swamp') {
+      return plat && (plat.type === 'wood' || plat.type === 'bridge') ? 'wood' : 'swamp';
     }
     if (plat) {
       if (plat.type === 'wood' || plat.type === 'bridge' || plat.type === 'fence') return 'wood';
@@ -3163,7 +3230,7 @@ export class GameEngine {
   // --- World 8: Peckerin Coast (Axe Stump, Tree Chopping/Falling, Raft Build/Push/Sail, Rocks, Sharks & Seagulls) ---
 
   private updatePeckerinCoast(dt: number) {
-    if (this.level.theme !== 'coast') return;
+    if (this.level.theme !== 'coast' && this.level.theme !== 'swamp') return;
     const p = this.player;
     const pCenterX = p.x + p.width / 2;
     const waterStartX = this.level.waterStartX ?? 840;
@@ -4206,6 +4273,394 @@ export class GameEngine {
     }
   }
 
+  // --- World 9: The Swamp Lands (Amphibious Crocodiles & Alligators walking to mudbanks, resting, & returning to hunt!) ---
+
+  private updateSwampReptiles(dt: number) {
+    if (this.level.theme !== 'swamp' || !this.level.swampReptiles) return;
+    const p = this.player;
+    const raft = this.level.raft;
+    const waterLevelY = this.level.waterLevelY ?? 385;
+    const diffMult = this.saveData.difficulty === 'easy' ? 0.8 : this.saveData.difficulty === 'hard' ? 1.2 : 1.0;
+
+    const targetedFishIds = new Set(
+      this.level.swampReptiles
+        .filter(r => r.state !== 'defeated' && r.targetFishId)
+        .map(r => r.targetFishId as string)
+    );
+
+    for (const rep of this.level.swampReptiles) {
+      if (rep.state === 'defeated') continue;
+      rep.animTimer += dt;
+      if (rep.hurtTimer > 0) rep.hurtTimer = Math.max(0, rep.hurtTimer - dt);
+      if (rep.hungerTimer === undefined) rep.hungerTimer = 7 + Math.random() * 6;
+      if (rep.restCooldown === undefined) rep.restCooldown = 7 + Math.random() * 5;
+
+      const isGator = rep.kind === 'alligator';
+      const swimSpeed = (isGator ? 62 : 76) * diffMult;
+
+      // Subtle distance-attenuated bayou swim ripple SFX while sneaking/patrolling/hunting
+      if (
+        rep.state === 'stalking' ||
+        rep.state === 'climbing_to_land' ||
+        rep.state === 'returning_to_water' ||
+        rep.state === 'hunting_fish'
+      ) {
+        const distPlayer = Math.hypot((p.x + p.width * 0.5) - rep.x, (p.y + p.height * 0.5) - rep.y);
+        if (distPlayer < 420) {
+          const prevT = this.enemyStepTimers.get(rep.id) ?? 0.3;
+          const nextT = prevT + dt;
+          const cadence = rep.state === 'hunting_fish' ? 0.52 : rep.state === 'stalking' ? 0.95 : 0.72;
+          if (nextT >= cadence) {
+            this.enemyStepTimers.set(rep.id, 0);
+            const vol = Math.max(0.08, (1 - distPlayer / 420) * (rep.state === 'hunting_fish' ? 0.85 : 0.52));
+            audio.playCrocSwim(vol, rep.kind);
+          } else {
+            this.enemyStepTimers.set(rep.id, nextT);
+          }
+        }
+      }
+
+      if (rep.state === 'stalking') {
+        rep.timer -= dt;
+        rep.hungerTimer = Math.max(0, rep.hungerTimer - dt);
+        rep.restCooldown = Math.max(0, rep.restCooldown - dt);
+
+        rep.x += (rep.facing === 'right' ? swimSpeed : -swimSpeed) * dt;
+        rep.y = rep.baseY + Math.sin(this.time * 2.6 + rep.x * 0.02) * 4;
+        if (rep.x <= rep.patrolLeft) rep.facing = 'right';
+        if (rep.x >= rep.patrolRight) rep.facing = 'left';
+
+        // 1. Ambush the passing player raft!
+        let triggered = false;
+        if (p.onRaft && raft && raft.state === 'sailing') {
+          const dx = (raft.x + raft.width * 0.5) - rep.x;
+          if (Math.abs(dx) < (isGator ? 168 : 192) && rep.timer <= 0) {
+            rep.facing = dx >= 0 ? 'right' : 'left';
+            rep.state = 'telegraph';
+            rep.targetFishId = undefined;
+            rep.timer = isGator ? 0.72 : 0.62;
+            rep.baseY = Math.max(waterLevelY - 108, Math.min(waterLevelY + 102, raft.y + 18));
+            rep.y = rep.baseY;
+            audio.playCrocBellow(rep.kind);
+            triggered = true;
+          }
+        }
+
+        // 2. When tired of patrolling, haul up onto the muddy resting bank to sunbathe & nap!
+        if (!triggered && rep.restCooldown <= 0 && rep.landRestX !== undefined && rep.landRestY !== undefined) {
+          if (Math.abs(rep.x - rep.landRestX) < 120) {
+            rep.state = 'climbing_to_land';
+            rep.targetFishId = undefined;
+            rep.timer = 4.2;
+            triggered = true;
+          }
+        }
+
+        // 3. When hungry, visibly chase a nearby Swamp Fish (Catfish, Gar, Koi, Bass, Paddlefish)!
+        if (!triggered && rep.hungerTimer <= 0 && rep.timer <= 0 && this.level.seaFish) {
+          let bestFish: typeof this.level.seaFish[number] | null = null;
+          let bestDist = 250;
+          for (const f of this.level.seaFish) {
+            if (f.caught || targetedFishIds.has(f.id)) continue;
+            const fd = Math.hypot(f.x - rep.x, f.y - rep.y);
+            if (fd < bestDist && Math.abs(f.y - rep.y) < 135) {
+              bestDist = fd;
+              bestFish = f;
+            }
+          }
+          if (bestFish) {
+            rep.facing = bestFish.x >= rep.x ? 'right' : 'left';
+            rep.state = 'hunting_fish';
+            rep.targetFishId = bestFish.id;
+            targetedFishIds.add(bestFish.id);
+            rep.timer = 2.9;
+          }
+        }
+      } else if (rep.state === 'climbing_to_land') {
+        rep.timer -= dt;
+        const tx = rep.landRestX ?? rep.x;
+        const ty = rep.landRestY ?? 236;
+        const dx = tx - rep.x;
+        const dy = ty - rep.y;
+        const dist = Math.hypot(dx, dy);
+        rep.facing = dx >= 0 ? 'right' : 'left';
+        if (dist > 6 && rep.timer > 0) {
+          rep.x += (dx / dist) * (swimSpeed * 0.92) * dt;
+          rep.y += (dy / dist) * (swimSpeed * 0.92) * dt;
+          if (Math.abs(rep.y - 250) < 16 && Math.random() < 0.25) {
+            this.particles.push({
+              x: rep.x + (Math.random() - 0.5) * 26,
+              y: 250,
+              vx: (Math.random() - 0.5) * 35,
+              vy: -24 - Math.random() * 28,
+              size: 2.8,
+              color: '#86efac',
+              life: 0.34,
+              maxLife: 0.34,
+            });
+          }
+        } else {
+          rep.x = tx;
+          rep.y = ty;
+          rep.state = 'resting_on_land';
+          rep.timer = isGator ? (5.2 + Math.random() * 2.5) : (4.0 + Math.random() * 2.0);
+        }
+      } else if (rep.state === 'resting_on_land') {
+        rep.timer -= dt;
+        // Wake up early if player sails right beside the mudbank!
+        const playerClose = p.onRaft && raft && Math.abs((raft.x + raft.width * 0.5) - rep.x) < 155;
+        if (rep.timer <= 0 || (playerClose && rep.timer < 2.2)) {
+          rep.state = 'returning_to_water';
+          rep.timer = 4.2;
+          rep.facing = (raft && raft.x + raft.width * 0.5 >= rep.x) ? 'right' : 'left';
+        }
+      } else if (rep.state === 'returning_to_water') {
+        rep.timer -= dt;
+        const targetWaterX = Math.max(
+          rep.patrolLeft,
+          Math.min(rep.patrolRight, rep.x + (rep.facing === 'right' ? 42 : -42))
+        );
+        const ty = (raft && raft.state === 'sailing')
+          ? Math.max(waterLevelY - 102, Math.min(waterLevelY + 92, raft.y + 16))
+          : waterLevelY + 18;
+        const dx = targetWaterX - rep.x;
+        const dy = ty - rep.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 8 && rep.timer > 0) {
+          rep.x += (dx / dist) * (swimSpeed * 0.96) * dt;
+          rep.y += (dy / dist) * (swimSpeed * 0.96) * dt;
+          if (Math.abs(rep.y - 252) < 10 && Math.random() < 0.35) {
+            // Ripple splash back into the swamp!
+            this.particles.push({
+              x: rep.x + (Math.random() - 0.5) * 28,
+              y: 252,
+              vx: (Math.random() - 0.5) * 60,
+              vy: -42 - Math.random() * 35,
+              size: 3.0,
+              color: '#a7f3d0',
+              life: 0.4,
+              maxLife: 0.4,
+              gravity: 190,
+            });
+          }
+        } else {
+          rep.baseY = Math.max(waterLevelY - 102, Math.min(waterLevelY + 92, rep.y));
+          rep.y = rep.baseY;
+          rep.restCooldown = isGator ? (9.5 + Math.random() * 4) : (12.5 + Math.random() * 5);
+          rep.hungerTimer = Math.min(rep.hungerTimer ?? 4, 2.5);
+          rep.state = 'stalking';
+          rep.timer = 0.85; // Slip back hungry to snack!
+        }
+      } else if (rep.state === 'hunting_fish') {
+        rep.timer -= dt;
+        const huntedFish = rep.targetFishId
+          ? this.level.seaFish?.find(f => f.id === rep.targetFishId && !f.caught)
+          : undefined;
+        if (!huntedFish || rep.timer <= 0) {
+          rep.targetFishId = undefined;
+          rep.state = 'stalking';
+          rep.timer = 1.4;
+          rep.hungerTimer = 3.0;
+          continue;
+        }
+        const dx = huntedFish.x - rep.x;
+        const dy = huntedFish.y - rep.y;
+        const dist = Math.hypot(dx, dy);
+        rep.facing = dx >= 0 ? 'right' : 'left';
+        const chaseSpd = (isGator ? 112 : 128) * diffMult;
+        if (dist > 1) {
+          rep.x += (dx / dist) * chaseSpd * dt;
+          rep.y += (dy / dist) * chaseSpd * dt;
+        }
+        rep.baseY = Math.max(waterLevelY - 108, Math.min(waterLevelY + 110, rep.y));
+        const elapsed = 2.9 - rep.timer;
+        if (elapsed >= 0.75 && dist < 58) {
+          rep.state = 'telegraph';
+          rep.timer = 0.52;
+          rep.baseY = huntedFish.y;
+          rep.y = huntedFish.y;
+        }
+      } else if (rep.state === 'telegraph') {
+        rep.timer -= dt;
+        const huntedFish = rep.targetFishId
+          ? this.level.seaFish?.find(f => f.id === rep.targetFishId && !f.caught)
+          : undefined;
+        if (huntedFish) {
+          rep.facing = huntedFish.x >= rep.x ? 'right' : 'left';
+          rep.x += (huntedFish.x - rep.x) * Math.min(1, dt * 3.0);
+          rep.y += (huntedFish.y - rep.y) * Math.min(1, dt * 3.2);
+          rep.baseY = rep.y;
+        } else if (raft) {
+          rep.x += ((raft.x + raft.width * 0.6) - rep.x) * Math.min(1, dt * 2.2);
+        }
+        if (Math.random() < 0.45) {
+          this.particles.push({
+            x: rep.x + (Math.random() - 0.5) * 34,
+            y: rep.y - 4,
+            vx: (Math.random() - 0.5) * 28,
+            vy: -30 - Math.random() * 40,
+            size: 3,
+            color: rep.targetFishId ? '#bef264' : '#fca5a5',
+            life: 0.34,
+            maxLife: 0.34,
+          });
+        }
+        if (rep.timer <= 0) {
+          rep.state = 'lunging';
+          rep.vy = (rep.targetFishId ? -160 : -295) * diffMult;
+          rep.timer = rep.targetFishId ? 0.72 : 0.9;
+          audio.playCrocSnap(rep.kind);
+        }
+      } else if (rep.state === 'lunging') {
+        rep.timer -= dt;
+        const huntedFish = rep.targetFishId
+          ? this.level.seaFish?.find(f => f.id === rep.targetFishId && !f.caught)
+          : undefined;
+        rep.vy += (rep.targetFishId ? 430 : 620) * dt;
+        rep.y += rep.vy * dt;
+        if (huntedFish) {
+          const dxFish = huntedFish.x - rep.x;
+          rep.facing = dxFish >= 0 ? 'right' : 'left';
+          rep.x += Math.max(-165, Math.min(165, dxFish * 4.0)) * dt;
+          if (Math.hypot(huntedFish.x - rep.x, huntedFish.y - rep.y) < 42) {
+            huntedFish.caught = true;
+            huntedFish.respawnTimer = 11.0 + Math.random() * 6.0;
+            rep.targetFishId = undefined;
+            rep.hungerTimer = 13.0 + Math.random() * 9.0;
+            rep.state = 'submerging';
+            rep.vy = 110;
+            audio.playBossBiteCrunch();
+            this.addFloatingText('SNAP!', huntedFish.x, huntedFish.y - 16, '#bef264');
+            for (let fp = 0; fp < 10; fp++) {
+              this.particles.push({
+                x: huntedFish.x + (Math.random() - 0.5) * 14,
+                y: huntedFish.y + (Math.random() - 0.5) * 10,
+                vx: (Math.random() - 0.5) * 130,
+                vy: -35 - Math.random() * 75,
+                size: 3,
+                color: fp % 2 === 0 ? '#a3e635' : '#bbf7d0',
+                life: 0.45,
+                maxLife: 0.45,
+                gravity: 190,
+              });
+            }
+          }
+        } else {
+          rep.x += (rep.facing === 'right' ? 68 : -68) * dt;
+        }
+
+        const distPlayer = Math.hypot((p.x + p.width / 2) - rep.x, (p.y + p.height / 2) - rep.y);
+        if (distPlayer < (rep.targetFishId ? 28 : 42) && p.invulnerableTimer <= 0) {
+          this.takeDamage(1.5, 0, rep.kind, 'mauled');
+          rep.targetFishId = undefined;
+          rep.state = 'submerging';
+          rep.vy = 135;
+        }
+
+        if (rep.y >= rep.baseY + 26 && rep.vy > 0) {
+          rep.targetFishId = undefined;
+          rep.state = 'submerging';
+        }
+      } else if (rep.state === 'submerging') {
+        const destY = Math.max(waterLevelY - 102, Math.min(waterLevelY + 95, rep.baseY));
+        rep.y += (destY - rep.y) * Math.min(1, dt * 4.2);
+        if (Math.abs(rep.y - destY) < 8) {
+          rep.state = 'stalking';
+          rep.targetFishId = undefined;
+          rep.timer = 1.9 + Math.random() * 1.2;
+        }
+      }
+      rep.x = Math.max(48, Math.min(this.level.worldWidth - 64, rep.x));
+    }
+  }
+
+  private updateSwampFrogs(dt: number) {
+    if (this.level.theme !== 'swamp' || !this.level.swampFrogs) return;
+    const p = this.player;
+    const px = p.x + p.width * 0.5;
+    const py = p.y + p.height * 0.5;
+    const lilyPads = this.level.swampPlants?.filter(pl => pl.kind === 'lily_pad') || [];
+
+    for (const frog of this.level.swampFrogs) {
+      if (frog.state === 'idle') {
+        frog.croakAmount = Math.max(0, frog.croakAmount - dt * 3.0);
+        frog.timer -= dt;
+        if (frog.timer <= 0) {
+          const roll = Math.random();
+          if (roll < 0.45) {
+            frog.state = 'croaking';
+            frog.timer = 0.75;
+            frog.croakAmount = 0.2;
+            const dist = Math.hypot(px - frog.x, py - frog.y);
+            if (dist < 420) {
+              const vol = Math.max(0.08, (1 - dist / 420) * 0.52);
+              audio.playFrogCroak(frog.variantIndex, vol);
+            }
+          } else if (roll < 0.76) {
+            frog.state = 'tongue';
+            frog.tongueProgress = 0;
+            frog.timer = 0.34;
+          } else {
+            // Pick a nearby lily pad (if on water) or short mudbank hop
+            let tx = frog.homeX + (Math.random() - 0.5) * 32;
+            let ty = frog.homeY;
+            if (frog.onWater && lilyPads.length > 1) {
+              const nearby = lilyPads.filter(lp => {
+                const d = Math.hypot(lp.x - frog.x, lp.y - frog.y);
+                return d > 40 && d < 280;
+              });
+              if (nearby.length > 0) {
+                const pick = nearby[Math.floor(Math.random() * nearby.length)];
+                tx = pick.x;
+                ty = pick.y - 4;
+              }
+            } else {
+              tx = frog.homeX + (Math.random() - 0.5) * 26;
+              ty = frog.homeY;
+            }
+            frog.facing = tx >= frog.x ? 'right' : 'left';
+            frog.targetX = tx;
+            frog.targetY = ty;
+            frog.hopProgress = 0;
+            frog.state = 'hopping';
+            frog.homeX = frog.x;
+            frog.homeY = frog.y;
+          }
+        }
+      } else if (frog.state === 'croaking') {
+        frog.timer -= dt;
+        frog.croakAmount = Math.max(0, Math.sin(Math.min(1, (0.75 - frog.timer) / 0.75) * Math.PI));
+        if (frog.timer <= 0) {
+          frog.state = 'idle';
+          frog.croakAmount = 0;
+          frog.timer = 3.0 + Math.random() * 4.0;
+        }
+      } else if (frog.state === 'tongue') {
+        frog.timer -= dt;
+        frog.tongueProgress = Math.max(0, Math.min(1, 1 - frog.timer / 0.34));
+        if (frog.timer <= 0) {
+          frog.state = 'idle';
+          frog.tongueProgress = 0;
+          frog.timer = 2.6 + Math.random() * 3.5;
+        }
+      } else if (frog.state === 'hopping') {
+        frog.hopProgress += dt * 1.9;
+        if (frog.hopProgress >= 1) {
+          frog.x = frog.targetX;
+          frog.y = frog.targetY;
+          frog.homeX = frog.targetX;
+          frog.homeY = frog.targetY;
+          frog.hopProgress = 0;
+          frog.state = 'idle';
+          frog.timer = 2.4 + Math.random() * 3.6;
+        } else {
+          frog.x = frog.homeX + (frog.targetX - frog.homeX) * frog.hopProgress;
+          frog.y = frog.homeY + (frog.targetY - frog.homeY) * frog.hopProgress;
+        }
+      }
+    }
+  }
+
   // --- Boss Fight: The Ancient Cockatrice ---
 
   private updateCockatrice(dt: number) {
@@ -4585,7 +5040,7 @@ export class GameEngine {
         boss.rageMode = 'sky rage';
       }
 
-      const trackingSpeed = boss.phase === 3 ? 5.0 : (boss.phase === 2 ? 4.2 : 3.4);
+      const trackingSpeed = boss.phase === 3 ? 4.3 : (boss.phase === 2 ? 3.6 : 2.9);
       const targetHoverY = 188 + Math.sin(boss.animTimer * 3.1) * 28;
       const targetHoverX = this.player.facing === 'right' ? this.player.x + 210 : this.player.x - 210;
       const clampedX = Math.max(140, Math.min(targetHoverX, this.level.worldWidth - boss.width - 140));
@@ -4593,8 +5048,8 @@ export class GameEngine {
       boss.x += (clampedX - boss.x) * trackingSpeed * dt;
       boss.y += (targetHoverY - boss.y) * (trackingSpeed + 0.5) * dt;
 
-      // Brisk, challenging attack cadence
-      const attackWait = boss.phase === 3 ? 0.62 : (boss.phase === 2 ? 0.80 : 0.98);
+      // Brisk, challenging attack cadence (tuned slightly slower for fair reaction windows)
+      const attackWait = boss.phase === 3 ? 0.78 : (boss.phase === 2 ? 0.96 : 1.15);
       if (boss.stateTimer >= attackWait && (!boss.shakeOffTimer || boss.shakeOffTimer <= 0)) {
         boss.stateTimer = 0;
         const aliveSummons = (this.level.enemies || []).filter(e => e.isBossSummon && e.state !== 'defeated');
@@ -4635,7 +5090,7 @@ export class GameEngine {
             boss.bitePlatformId = standingPlat.id;
             boss.biteTargetX = Math.max(standingPlat.x + 80, Math.min(standingPlat.x + standingPlat.width - 80, playerCenter));
             boss.biteTargetY = standingPlat.y;
-            boss.biteTelegraphTimer = boss.phase === 3 ? 0.50 : (boss.phase === 2 ? 0.58 : 0.68);
+            boss.biteTelegraphTimer = boss.phase === 3 ? 0.60 : (boss.phase === 2 ? 0.68 : 0.78);
             audio.playBossBiteCrunch();
             this.addFloatingText('🦷 FANG BITE! JUMP FOR HIS CROWN! 👑', boss.x + boss.width / 2, boss.y - 24, '#fde047');
           } else if (chosen === 'claw') {
@@ -4660,7 +5115,7 @@ export class GameEngine {
             boss.bitePlatformId = standingPlat.id;
             boss.biteTargetX = Math.max(standingPlat.x + 80, Math.min(standingPlat.x + standingPlat.width - 80, playerCenter));
             boss.biteTargetY = standingPlat.y;
-            boss.biteTelegraphTimer = boss.phase === 3 ? 0.50 : (boss.phase === 2 ? 0.60 : 0.72);
+            boss.biteTelegraphTimer = boss.phase === 3 ? 0.60 : (boss.phase === 2 ? 0.70 : 0.82);
             audio.playCockatriceScreech();
             this.addFloatingText('💥 CRUSHING STOMP! DODGE! 💥', boss.x + boss.width / 2, boss.y - 24, '#f87171');
           }
@@ -4819,7 +5274,7 @@ export class GameEngine {
         });
       }
 
-      const windupDuration = boss.phase === 3 ? 0.55 : (boss.phase === 2 ? 0.64 : 0.72);
+      const windupDuration = boss.phase === 3 ? 0.66 : (boss.phase === 2 ? 0.75 : 0.85);
       if (boss.stateTimer >= windupDuration) {
         boss.stateTimer = 0;
         boss.state = 'inferno_flame';
@@ -4863,8 +5318,8 @@ export class GameEngine {
       const angle = Math.atan2(dy, dx);
       const dist = Math.hypot(dx, dy);
 
-      // Spawn streaming fire and smoke particles pointing directly along the flame beam toward the player
-      for (let fp = 0; fp < 3; fp++) {
+      // Spawn streaming fire ember particles at a smooth particle budget
+      if (Math.random() < 0.75) {
         const distAlong = Math.random() * Math.min(dist + 60, 1000);
         const lateralSpread = (Math.random() - 0.5) * (18 + distAlong * 0.08);
         const perpX = -Math.sin(angle) * lateralSpread;
@@ -4876,10 +5331,10 @@ export class GameEngine {
           y: mouthY + Math.sin(angle) * distAlong + perpY,
           vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 40,
           vy: Math.sin(angle) * speed + (Math.random() - 0.5) * 40,
-          size: 4 + Math.random() * 6,
+          size: 4 + Math.random() * 5,
           color: Math.random() > 0.4 ? (Math.random() > 0.5 ? '#f97316' : '#facc15') : (Math.random() > 0.3 ? '#ef4444' : '#ffffff'),
-          life: 0.45,
-          maxLife: 0.45,
+          life: 0.40,
+          maxLife: 0.40,
         });
       }
 
@@ -4897,20 +5352,18 @@ export class GameEngine {
           this.callbacks.onActionStat?.('projectilesDeflected');
 
           // Deflection sparks bursting from the shield
-          if (Math.random() < 0.8) {
+          if (Math.random() < 0.55) {
             const shieldEdgeX = dir > 0 ? this.player.x : this.player.x + this.player.width;
-            for (let sp = 0; sp < 2; sp++) {
-              this.particles.push({
-                x: shieldEdgeX,
-                y: pCenterY + (Math.random() - 0.5) * 35,
-                vx: -dir * (Math.random() * 180 + 90),
-                vy: (Math.random() - 0.5) * 160,
-                size: 3.5 + Math.random() * 3,
-                color: Math.random() > 0.4 ? '#38bdf8' : '#fef08a',
-                life: 0.35,
-                maxLife: 0.35,
-              });
-            }
+            this.particles.push({
+              x: shieldEdgeX,
+              y: pCenterY + (Math.random() - 0.5) * 35,
+              vx: -dir * (Math.random() * 180 + 90),
+              vy: (Math.random() - 0.5) * 160,
+              size: 3.5 + Math.random() * 3,
+              color: Math.random() > 0.4 ? '#38bdf8' : '#fef08a',
+              life: 0.32,
+              maxLife: 0.32,
+            });
           }
 
           if (Math.floor(boss.stateTimer * 4) !== Math.floor((boss.stateTimer - dt) * 4)) {
@@ -4969,7 +5422,7 @@ export class GameEngine {
       boss.y += (approachY - boss.y) * 6.4 * dt;
       boss.biteTargetX = playerCenter;
 
-      const windupDur = boss.phase === 3 ? 0.50 : (boss.phase === 2 ? 0.58 : 0.68);
+      const windupDur = boss.phase === 3 ? 0.60 : (boss.phase === 2 ? 0.68 : 0.78);
       if (boss.stateTimer >= windupDur) {
         boss.facing = playerCenter >= boss.x + boss.width / 2 ? 'right' : 'left';
         boss.state = 'biting_platform';
@@ -4983,8 +5436,8 @@ export class GameEngine {
     // 4.9. BITING LUNGE (Ferocious low fang chomp — CROWN IS VULNERABLE NOW!)
     else if (boss.state === 'biting_platform') {
       const dir = boss.facing === 'right' ? 1 : -1;
-      const lungeSpeed = boss.phase === 3 ? 465 : (boss.phase === 2 ? 430 : 395);
-      if (boss.stateTimer < 0.38) {
+      const lungeSpeed = boss.phase === 3 ? 405 : (boss.phase === 2 ? 375 : 345);
+      if (boss.stateTimer < 0.44) {
         boss.jawOpen = 1.0;
         boss.x = Math.max(70, Math.min(this.level.worldWidth - boss.width - 70, boss.x + dir * lungeSpeed * dt));
         boss.y += (boss.biteTargetY - boss.height + 34 - boss.y) * 14 * dt;
@@ -5003,7 +5456,7 @@ export class GameEngine {
             this.takeDamage(1.5, dir, 'cockatrice_boss', 'mauled');
           }
         }
-      } else if (boss.stateTimer < 0.80) {
+      } else if (boss.stateTimer < 0.90) {
         // Jaws slam shut with crunch & brief reachable recovery pause right above the floor
         boss.y += (boss.biteTargetY - boss.height + 34 - boss.y) * 10 * dt;
         if (boss.bitePlatformId !== 'bite_snapped') {
@@ -5039,7 +5492,7 @@ export class GameEngine {
         boss.jawOpen = 0.15;
       } else {
         boss.y -= 175 * dt;
-        if (boss.stateTimer >= 1.06) {
+        if (boss.stateTimer >= 1.16) {
           boss.state = 'flying_idle';
           boss.stateTimer = 0;
         }
@@ -5051,13 +5504,13 @@ export class GameEngine {
       boss.jawOpen = 0.45;
       boss.wingAngle = Math.sin(boss.stateTimer * 15) * 0.45;
       // Continuously tracks player's horizontal position during early windup so you have to keep moving!
-      if (boss.stateTimer < 0.38) {
+      if (boss.stateTimer < 0.42) {
         boss.biteTargetX = Math.max(90, Math.min(this.level.worldWidth - 90, playerCenter));
       }
-      boss.x += (boss.biteTargetX - boss.width / 2 - boss.x) * 7.8 * dt;
-      boss.y += (boss.biteTargetY - 220 - boss.y) * 7.5 * dt;
+      boss.x += (boss.biteTargetX - boss.width / 2 - boss.x) * 6.8 * dt;
+      boss.y += (boss.biteTargetY - 220 - boss.y) * 6.5 * dt;
 
-      const stompDuration = boss.phase === 3 ? 0.50 : (boss.phase === 2 ? 0.60 : 0.72);
+      const stompDuration = boss.phase === 3 ? 0.60 : (boss.phase === 2 ? 0.70 : 0.82);
       if (boss.stateTimer >= stompDuration) {
         boss.state = 'stomping_platform';
         boss.stateTimer = 0;
@@ -5103,7 +5556,7 @@ export class GameEngine {
 
           // Fast dual ground shockwaves travelling left and right across the arena!
           if (!boss.shockwaves) boss.shockwaves = [];
-          const swSpeed = boss.phase === 3 ? 375 : (boss.phase === 2 ? 345 : 315);
+          const swSpeed = boss.phase === 3 ? 330 : (boss.phase === 2 ? 300 : 275);
           boss.shockwaves.push({
             x: boss.biteTargetX - 30,
             y: boss.biteTargetY - 10,
@@ -5129,7 +5582,7 @@ export class GameEngine {
         }
       } else {
         boss.y -= 180 * dt;
-        if (boss.stateTimer >= 0.90) {
+        if (boss.stateTimer >= 0.94) {
           boss.state = 'flying_idle';
           boss.stateTimer = 0;
         }
@@ -5140,11 +5593,11 @@ export class GameEngine {
     else if (boss.state === 'prepare_claw') {
       const sideOffset = playerCenter < this.level.worldWidth / 2 ? 235 : -235;
       const flySide = Math.max(85, Math.min(this.level.worldWidth - boss.width - 85, playerCenter + sideOffset - boss.width / 2));
-      boss.x += (flySide - boss.x) * 5.6 * dt;
-      boss.y += (boss.biteTargetY - boss.height + 10 - boss.y) * 5.6 * dt;
+      boss.x += (flySide - boss.x) * 5.0 * dt;
+      boss.y += (boss.biteTargetY - boss.height + 10 - boss.y) * 5.0 * dt;
       boss.wingAngle = Math.sin(boss.stateTimer * 14) * 0.55;
 
-      const clawWindup = boss.phase === 3 ? 0.50 : (boss.phase === 2 ? 0.58 : 0.68);
+      const clawWindup = boss.phase === 3 ? 0.60 : (boss.phase === 2 ? 0.68 : 0.78);
       if (boss.stateTimer >= clawWindup) {
         boss.facing = playerCenter >= boss.x + boss.width / 2 ? 'right' : 'left';
         boss.state = 'clawing';
@@ -5157,7 +5610,7 @@ export class GameEngine {
     // 8. CLAWING (FAST LOW SWOOPING CLAW SLASH — CROWN IS VULNERABLE NOW!)
     else if (boss.state === 'clawing') {
       const dir = boss.facing === 'right' ? 1 : -1;
-      const slashSpeed = boss.phase === 3 ? 545 : (boss.phase === 2 ? 510 : 470);
+      const slashSpeed = boss.phase === 3 ? 475 : (boss.phase === 2 ? 445 : 410);
       boss.x = Math.max(70, Math.min(this.level.worldWidth - boss.width - 70, boss.x + dir * slashSpeed * dt));
       const targetSlashY = boss.biteTargetY - boss.height + 32;
       boss.y += (targetSlashY - boss.y) * 12 * dt;
@@ -5165,12 +5618,12 @@ export class GameEngine {
 
       // Spawn crimson claw slash trail
       if (!boss.slashTrails) boss.slashTrails = [];
-      if (Math.random() < 0.65) {
+      if (Math.random() < 0.45) {
         boss.slashTrails.push({
           x: boss.x + (dir > 0 ? boss.width - 10 : 10),
           y: boss.y + boss.height * 0.72,
           vx: dir * 210,
-          timer: 0.34
+          timer: 0.30
         });
       }
 
@@ -5190,7 +5643,7 @@ export class GameEngine {
         }
       }
 
-      if (boss.stateTimer >= 0.85) {
+      if (boss.stateTimer >= 0.96) {
         boss.state = 'flying_idle';
         boss.stateTimer = 0;
       }
@@ -5245,7 +5698,7 @@ export class GameEngine {
       boss.x += (boss.biteTargetX - boss.width / 2 - boss.x) * 6.5 * dt;
       boss.y += (boss.biteTargetY - boss.height + 24 - boss.y) * 6.5 * dt;
 
-      const tailWindup = boss.phase === 3 ? 0.48 : (boss.phase === 2 ? 0.56 : 0.66);
+      const tailWindup = boss.phase === 3 ? 0.58 : (boss.phase === 2 ? 0.66 : 0.76);
       if (boss.stateTimer >= tailWindup) {
         boss.state = 'tail_whipping';
         boss.bitePlatformId = 'tail_spin_start';
@@ -5263,7 +5716,7 @@ export class GameEngine {
       if (boss.bitePlatformId === 'tail_spin_start') {
         boss.bitePlatformId = 'tail_spinning';
         if (!boss.shockwaves) boss.shockwaves = [];
-        const gustSpeed = boss.phase === 3 ? 380 : 340;
+        const gustSpeed = boss.phase === 3 ? 335 : 295;
         const bCx = boss.x + boss.width / 2;
         boss.shockwaves.push({
           x: bCx - 45,
@@ -6471,7 +6924,8 @@ export class GameEngine {
     const cx = chest.x + chest.width / 2;
     const cy = chest.y;
     const isDig = Boolean(chest.isDigSite);
-    const isCoast = this.level.theme === 'coast' || Boolean(chest.isRockChest);
+    const isSwamp = this.level.theme === 'swamp';
+    const isCoast = !isSwamp && (this.level.theme === 'coast' || Boolean(chest.isRockChest));
     const isDesert = this.level.theme === 'desert';
     const worldScale = Math.max(1, this.level.world);
 
@@ -6521,6 +6975,13 @@ export class GameEngine {
             { name: 'PHARAOH RUBY', col: '#f43f5e', mult: 1.7 },
             { name: 'ANCIENT EMERALD', col: '#34d399', mult: 1.6 },
             { name: 'SUNSTONE FOSSIL', col: '#fb923c', mult: 1.4 },
+          ]
+        : isSwamp
+        ? [
+            { name: 'EMERALD LOTUS GEM', col: '#4ade80', mult: 1.65 },
+            { name: 'MOSSY AMBER RELIC', col: '#a3e635', mult: 1.6 },
+            { name: 'GOLDEN CATFISH IDOL', col: '#facc15', mult: 1.75 },
+            { name: 'BAYOU JADE CHARM', col: '#2dd4bf', mult: 1.55 },
           ]
         : isCoast
         ? [
@@ -6847,8 +7308,8 @@ export class GameEngine {
       }
     }
 
-    // Respawn safely on raft for Peckerin Coast levels sailing on open water
-    if (this.level.theme === 'coast' && this.level.raft) {
+    // Respawn safely on raft for Peckerin Coast & Swamp Lands levels sailing on open water
+    if ((this.level.theme === 'coast' || this.level.theme === 'swamp') && this.level.raft) {
       const raft = this.level.raft;
       if (this.level.id > 36 || raft.state === 'sailing') {
         raft.state = 'sailing';
@@ -6903,8 +7364,8 @@ export class GameEngine {
       this.callbacks.onActionStat?.('levelsClearedWithoutDamage');
     }
 
-    if (this.level.id === 40) {
-      // Level 40 finishes Peckerin Coast and displays the "TO BE CONTINUED..." finale sign!
+    if (this.level.id === 45) {
+      // Level 45 finishes The Swamp Lands and displays the "TO BE CONTINUED..." finale sign!
       audio.playVictory();
       this.callbacks.onVictory(this.coinsEarnedThisLevel);
     } else {

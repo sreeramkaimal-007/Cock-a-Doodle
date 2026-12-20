@@ -837,7 +837,7 @@ class AudioManager {
   // --- Player Sound Effects ---
 
   public playFootstep(
-    surface: 'grass' | 'wood' | 'snow' | 'stone' | 'jungle' | 'desert' | 'coast' = 'grass',
+    surface: 'grass' | 'wood' | 'snow' | 'stone' | 'jungle' | 'desert' | 'coast' | 'swamp' = 'grass',
     stage: 'egg' | 'baby' | 'juvenile' | 'teen' | 'adult' = 'baby'
   ) {
     if (!this.soundEnabled) return;
@@ -916,6 +916,14 @@ class AudioManager {
       dur = 0.056;
       vol = 0.2 * weightGain;
       bodyFilter.frequency.setValueAtTime(1100, now);
+    } else if (surface === 'swamp') {
+      // Squelchy bayou peat & mossy mud bank
+      bodyOsc.type = 'sine';
+      baseFreq = 132;
+      endFreq = 52;
+      dur = 0.072;
+      vol = 0.22 * weightGain;
+      bodyFilter.frequency.setValueAtTime(640, now);
     } else if (surface === 'jungle') {
       // Damp humus & mossy forest floor
       bodyOsc.type = 'sine';
@@ -952,6 +960,7 @@ class AudioManager {
       surface === 'snow' ? 0.088 :
       surface === 'desert' ? 0.082 :
       surface === 'coast' ? 0.068 :
+      surface === 'swamp' ? 0.078 :
       surface === 'jungle' ? 0.064 :
       surface === 'grass' ? 0.054 :
       0.036;
@@ -968,9 +977,9 @@ class AudioManager {
         // Fine sifting sand grains sliding under claws
         const env = Math.sin(Math.pow(t, 0.7) * Math.PI);
         data[i] = (Math.random() * 2 - 1) * env * (0.75 + 0.25 * Math.sin(t * 28));
-      } else if (surface === 'coast') {
-        // Damp wet sand grit + slight sea-mist fizz
-        const env = Math.pow(1 - t, 1.5);
+      } else if (surface === 'coast' || surface === 'swamp') {
+        // Damp wet sand/mud grit + slight mist fizz
+        const env = Math.pow(1 - t, surface === 'swamp' ? 1.25 : 1.5);
         data[i] = (Math.random() * 2 - 1) * env * (0.7 + 0.3 * Math.sin(t * 22));
       } else if (surface === 'jungle' || surface === 'grass') {
         // Crisp leaf/blade swish with micro-snaps
@@ -2162,6 +2171,8 @@ class AudioManager {
         return 'ambient_desert';
       case 'coast':
         return 'ambient_coast';
+      case 'swamp':
+        return 'ambient_swamp';
       default:
         return 'ambient_plains';
     }
@@ -2426,7 +2437,7 @@ class AudioManager {
     }
 
     let step = 0;
-    const D2 = 73.42, G2 = 98.00, A2 = 110.00, Bb2 = 116.54;
+    const D2 = 73.42, E2 = 82.41, G2 = 98.00, A2 = 110.00, Bb2 = 116.54, B2 = 123.47;
     const C3 = 130.81, D3 = 146.83, E3 = 164.81, F3 = 174.61, G3 = 196.00, A3 = 220.00, Bb3 = 233.08, B3 = 246.94;
     const C4 = 261.63, D4 = 293.66, E4 = 329.63, F4 = 349.23, Fsharp4 = 369.99, G4 = 392.00, A4 = 440.00, Bb4 = 466.16, B4 = 493.88;
     const C5 = 523.25, D5 = 587.33, E5 = 659.25, F5 = 698.46, G5 = 783.99, A5 = 880.00;
@@ -2692,6 +2703,34 @@ class AudioManager {
       ];
       bass = [G2, D3, G2, D3, C3, G2, D3, G2];
       bpm = 142;
+    } else if (resolvedTheme === 'ambient_swamp') {
+      // Misty bayou marimba, low bullfrog pulse & twilight crickets
+      melody = [
+        E4, 0, G4, 0, A4, 0, G4, 0,
+        Fsharp4, 0, D4, 0, E4, 0, 0, 0,
+        B3, 0, D4, 0, E4, 0, G4, 0,
+        Fsharp4, 0, E4, 0, D4, 0, 0, 0
+      ];
+      harmony = [
+        B3, 0, E4, 0, C4, 0, D4, 0,
+        A3, 0, B3, 0, G3, 0, B3, 0
+      ];
+      bass = [E2, 0, B2, 0, C3, 0, G2, 0, A2, 0, E2, 0, B2, 0, E2, 0];
+      bpm = 84;
+    } else if (resolvedTheme === 'swamp') {
+      // Groovy bayou blues-adventure groove for World 9: The Swamp Lands
+      melody = [
+        E4, G4, A4, Bb3, A4, G4, E4, 0,
+        D4, E4, G4, A4, G4, 0, E4, 0,
+        E4, G4, B4, A4, G4, E4, D4, 0,
+        E4, D4, B3, D4, E4, 0, G4, 0
+      ];
+      harmony = [
+        B3, E4, G4, E4, D4, B3, A3, 0,
+        B3, D4, E4, D4, B3, 0, G3, 0
+      ];
+      bass = [E2, E2, G2, A2, E2, B2, A2, G2];
+      bpm = 126;
     } else if (resolvedTheme === 'menu_epic') {
       // Heroic golden-dawn adventure overture in D Major for the Main Menu
       const Fsharp3 = 185.00;
@@ -3027,7 +3066,7 @@ class AudioManager {
   public playEnemyStep(
     type: 'wolf' | 'fox' | 'bear' | 'snake',
     volumeScale = 1.0,
-    surface: 'grass' | 'wood' | 'snow' | 'stone' | 'jungle' | 'desert' | 'coast' = 'grass'
+    surface: 'grass' | 'wood' | 'snow' | 'stone' | 'jungle' | 'desert' | 'coast' | 'swamp' = 'grass'
   ) {
     if (!this.soundEnabled || volumeScale <= 0.04) return;
     this.initContext();
@@ -3232,7 +3271,7 @@ class AudioManager {
     noise.start(now);
   }
 
-  public playWildlifeChime(kind: 'sheep' | 'monkey' | 'hare' | 'insect' | 'sand_cat' | 'seagull') {
+  public playWildlifeChime(kind: 'sheep' | 'monkey' | 'hare' | 'insect' | 'sand_cat' | 'seagull' | 'frog') {
     if (!this.soundEnabled) return;
     this.initContext();
     if (!this.ctx || !this.sfxGain) return;
@@ -3243,6 +3282,10 @@ class AudioManager {
     }
     if (kind === 'seagull') {
       this.playSeagullCall();
+      return;
+    }
+    if (kind === 'frog') {
+      this.playFrogCroak(0);
       return;
     }
 
@@ -3554,6 +3597,280 @@ class AudioManager {
     g.connect(this.sfxGain);
     snap.start(now + 0.05);
     snap.stop(now + 0.3);
+  }
+
+  // 4. CROCODILE & ALLIGATOR (Deep bayou chest bellow, jaw-clack snap, scaly hurt hiss, sneaking swim ripple)
+  public playCrocBellow(kind: 'crocodile' | 'alligator' = 'crocodile') {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const isGator = kind === 'alligator';
+    const dur = isGator ? 0.68 : 0.52;
+    const jitter = 0.94 + Math.random() * 0.12;
+
+    // Deep crocodilian vocal-fold rumble + sub-bass water-dance resonance
+    const carrier = this.ctx.createOscillator();
+    const sub = this.ctx.createOscillator();
+    const formant = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    carrier.type = 'sawtooth';
+    sub.type = 'triangle';
+    const baseF = (isGator ? 58 : 78) * jitter;
+    carrier.frequency.setValueAtTime(baseF * 0.92, now);
+    carrier.frequency.linearRampToValueAtTime(baseF * 1.24, now + 0.14);
+    carrier.frequency.exponentialRampToValueAtTime(baseF * 0.58, now + dur);
+
+    sub.frequency.setValueAtTime((isGator ? 36 : 46) * jitter, now);
+    sub.frequency.linearRampToValueAtTime((isGator ? 46 : 58) * jitter, now + 0.16);
+    sub.frequency.exponentialRampToValueAtTime(26, now + dur);
+
+    // Guttural reptilian throat rattle LFO
+    const rattle = this.ctx.createOscillator();
+    const rDepth = this.ctx.createGain();
+    rattle.frequency.setValueAtTime(isGator ? 19 : 27, now);
+    rDepth.gain.setValueAtTime(isGator ? 14 : 20, now);
+    rattle.connect(rDepth);
+    rDepth.connect(carrier.frequency);
+    rattle.start(now);
+    rattle.stop(now + dur + 0.04);
+
+    formant.type = 'bandpass';
+    formant.frequency.setValueAtTime((isGator ? 280 : 420) * jitter, now);
+    formant.frequency.linearRampToValueAtTime((isGator ? 460 : 680) * jitter, now + 0.15);
+    formant.frequency.exponentialRampToValueAtTime(isGator ? 190 : 280, now + dur);
+    formant.Q.value = isGator ? 2.4 : 2.1;
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(isGator ? 0.48 : 0.42, now + 0.065);
+    gain.gain.linearRampToValueAtTime(isGator ? 0.36 : 0.3, now + dur * 0.55);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    carrier.connect(formant);
+    sub.connect(formant);
+    formant.connect(gain);
+    gain.connect(this.sfxGain);
+    carrier.start(now);
+    sub.start(now);
+    carrier.stop(now + dur + 0.03);
+    sub.stop(now + dur + 0.03);
+
+    // Breathy snout hiss + bubbling swamp surface ripple
+    this.playNoiseBurst(dur * 0.72, isGator ? 520 : 1080, 'bandpass', isGator ? 0.2 : 0.26, this.sfxGain, 0.03);
+    this.playNoiseBurst(0.24, isGator ? 340 : 620, 'lowpass', 0.18, this.sfxGain, 0.08);
+  }
+
+  public playCrocSnap(kind: 'crocodile' | 'alligator' = 'crocodile') {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const isGator = kind === 'alligator';
+    const jitter = 0.94 + Math.random() * 0.12;
+    // Deep muddy bayou splash + resonant hollow jaw-clack snap
+    this.playNoiseBurst(isGator ? 0.32 : 0.26, (isGator ? 680 : 940) * jitter, 'bandpass', 0.36, this.sfxGain, 0);
+    this.playNoiseBurst(0.11, (isGator ? 1680 : 2350) * jitter, 'bandpass', 0.44, this.sfxGain, 0.035);
+    const snap = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    snap.type = isGator ? 'triangle' : 'sawtooth';
+    snap.frequency.setValueAtTime((isGator ? 128 : 168) * jitter, now + 0.028);
+    snap.frequency.exponentialRampToValueAtTime(isGator ? 28 : 38, now + 0.23);
+    g.gain.setValueAtTime(isGator ? 0.38 : 0.33, now + 0.028);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    snap.connect(g);
+    g.connect(this.sfxGain);
+    snap.start(now + 0.028);
+    snap.stop(now + 0.27);
+  }
+
+  public playCrocHurt(kind: 'crocodile' | 'alligator' = 'crocodile') {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const isGator = kind === 'alligator';
+    const jitter = 0.94 + Math.random() * 0.12;
+
+    // Armored scale thud + startled defensive reptile hiss-grunt
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime((isGator ? 132 : 172) * jitter, now);
+    osc.frequency.linearRampToValueAtTime((isGator ? 156 : 210) * jitter, now + 0.045);
+    osc.frequency.exponentialRampToValueAtTime(isGator ? 44 : 58, now + 0.26);
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(isGator ? 420 : 620, now);
+    filter.Q.value = 2.2;
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.4, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.3);
+
+    this.playNoiseBurst(0.22, (isGator ? 1450 : 2150) * jitter, 'bandpass', 0.26, this.sfxGain, 0.01);
+  }
+
+  public playCrocSwim(volumeScale = 1.0, kind: 'crocodile' | 'alligator' = 'crocodile') {
+    if (!this.soundEnabled || volumeScale <= 0.04) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const v = Math.min(1, Math.max(0.05, volumeScale));
+    const isGator = kind === 'alligator';
+    const dur = isGator ? 0.34 : 0.28;
+
+    // Quiet muddy bayou tail-swish / surface ripple glide
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const env = Math.sin(t * Math.PI);
+      const lap = 0.65 + 0.35 * Math.sin(t * Math.PI * 5);
+      data[i] = (Math.random() * 2 - 1) * env * lap;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    const baseF = isGator ? 520 : 680;
+    filter.frequency.setValueAtTime(baseF + Math.random() * 110, now);
+    filter.frequency.linearRampToValueAtTime(baseF * 1.38, now + dur * 0.45);
+    filter.frequency.exponentialRampToValueAtTime(baseF * 0.68, now + dur);
+    filter.Q.setValueAtTime(1.8, now);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.24 * v, now + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.sfxGain);
+    noise.start(now);
+  }
+
+  public playFrogCroak(variantIndex = 0, volumeScale = 1.0) {
+    if (!this.soundEnabled || volumeScale <= 0.04) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const v = Math.min(1, Math.max(0.06, volumeScale));
+    const species = ((variantIndex % 3) + 3) % 3;
+    const jitter = 0.94 + Math.random() * 0.12;
+
+    if (species === 0) {
+      // Deep Bayou Bullfrog resonant double-croak ("jug-o-rum")
+      [0, 0.21].forEach((offset, idx) => {
+        if (!this.ctx || !this.sfxGain) return;
+        const t = now + offset;
+        const dur = idx === 0 ? 0.16 : 0.24;
+        const osc = this.ctx.createOscillator();
+        const sub = this.ctx.createOscillator();
+        const formant = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        sub.type = 'triangle';
+        const f0 = (idx === 0 ? 112 : 98) * jitter;
+        osc.frequency.setValueAtTime(f0, t);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 1.18, t + 0.04);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 0.72, t + dur);
+        sub.frequency.setValueAtTime(f0 * 0.5, t);
+        sub.frequency.exponentialRampToValueAtTime(f0 * 0.38, t + dur);
+
+        // Vocal sac pulse rattle
+        const lfo = this.ctx.createOscillator();
+        const lfoG = this.ctx.createGain();
+        lfo.frequency.setValueAtTime(24, t);
+        lfoG.gain.setValueAtTime(16, t);
+        lfo.connect(lfoG);
+        lfoG.connect(osc.frequency);
+        lfo.start(t);
+        lfo.stop(t + dur + 0.02);
+
+        formant.type = 'bandpass';
+        formant.frequency.setValueAtTime(360 * jitter, t);
+        formant.frequency.exponentialRampToValueAtTime(260 * jitter, t + dur);
+        formant.Q.value = 3.2;
+
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.26 * v, t + 0.022);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+        osc.connect(formant);
+        sub.connect(formant);
+        formant.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t);
+        sub.start(t);
+        osc.stop(t + dur + 0.02);
+        sub.stop(t + dur + 0.02);
+      });
+    } else if (species === 1) {
+      // Bright Mossy Tree Frog crisp upward "rib-bit!" chirp
+      [0, 0.11].forEach((offset, idx) => {
+        if (!this.ctx || !this.sfxGain) return;
+        const t = now + offset;
+        const osc = this.ctx.createOscillator();
+        const filt = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        const base = (idx === 0 ? 520 : 690) * jitter;
+        osc.frequency.setValueAtTime(base, t);
+        osc.frequency.exponentialRampToValueAtTime(base * 1.48, t + 0.05);
+        osc.frequency.exponentialRampToValueAtTime(base * 0.92, t + 0.095);
+        filt.type = 'bandpass';
+        filt.frequency.setValueAtTime(1180 * jitter, t);
+        filt.Q.value = 2.6;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.22 * v, t + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+        osc.connect(filt);
+        filt.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.11);
+      });
+    } else {
+      // Golden Marsh Toad rhythmic buzzing trill
+      const dur = 0.28;
+      const osc = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoG = this.ctx.createGain();
+      const filt = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(240 * jitter, now);
+      osc.frequency.linearRampToValueAtTime(280 * jitter, now + dur * 0.5);
+      osc.frequency.exponentialRampToValueAtTime(190 * jitter, now + dur);
+      lfo.frequency.setValueAtTime(34, now);
+      lfoG.gain.setValueAtTime(32, now);
+      lfo.connect(lfoG);
+      lfoG.connect(osc.frequency);
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(640 * jitter, now);
+      filt.Q.value = 2.8;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24 * v, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(filt);
+      filt.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + dur + 0.02);
+      lfo.stop(now + dur + 0.02);
+    }
   }
 
   public playSeagullCall() {

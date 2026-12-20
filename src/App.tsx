@@ -100,7 +100,7 @@ export default function App() {
   const [isMenuIntroPlaying, setIsMenuIntroPlaying] = useState<boolean>(false);
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const [lastDeathMessage, setLastDeathMessage] = useState<DeathMessage>(() => pickDeathMessage('generic'));
-  // Smooth black fade & un-fade transition (Post-Boss -> Sam's Shop, and Level 40 completion -> Farmer Jed's Shed)
+  // Smooth black fade & un-fade transition (Post-Boss -> Sam's Shop, and Level 45 completion -> Farmer Jed's Shed)
   const [blackFadePhase, setBlackFadePhase] = useState<'idle' | 'fading_out' | 'holding' | 'fading_in'>('idle');
   const [pendingPostBossNextLevel, setPendingPostBossNextLevel] = useState<number | null>(null);
   const blackFadeTimersRef = useRef<number[]>([]);
@@ -148,7 +148,9 @@ export default function App() {
           const mergedSave: SaveData = {
             ...prev,
             ...mergedProfile,
-            unlockedLevel: typeof remote.unlockedLevel === 'number' ? remote.unlockedLevel : prev.unlockedLevel,
+            unlockedLevel: typeof remote.unlockedLevel === 'number'
+              ? Math.max(prev.unlockedLevel, Math.max(1, Math.min(45, Math.round(remote.unlockedLevel))))
+              : prev.unlockedLevel,
             totalCoins: typeof remote.totalCoins === 'number' ? remote.totalCoins : prev.totalCoins,
             gender: remote.gender === 'hen' ? 'hen' : (remote.gender === 'rooster' ? 'rooster' : prev.gender),
             armor: 'none',
@@ -497,7 +499,7 @@ export default function App() {
     const safeCombArmor = isValidCombArmor(next.comb_armor) ? next.comb_armor : 'none';
     const safeSword = next.sword === 'iron' ? 'iron' : 'none';
     const safeGender = next.gender === 'hen' ? 'hen' : 'rooster';
-    const safeLevel = Math.max(1, Math.min(40, Math.round(Number(next.unlockedLevel) || 1)));
+    const safeLevel = Math.max(1, Math.min(45, Math.round(Number(next.unlockedLevel) || 1)));
     const safeCoins = Math.max(0, Math.floor(Number(next.totalCoins) || 0));
     const safeUnlockedArmors: string[] = [];
     const safeUnlockedCombArmors = Array.from(
@@ -785,17 +787,17 @@ export default function App() {
             isAdultPlayer &&
             (latestSave.hasFinishedEntireGame ||
               (latestSave.hasCompletedGame &&
-                ((latestSave.unlockedLevel || 1) >= 40 || completedLevelId < (latestSave.unlockedLevel || 1))))
+                ((latestSave.unlockedLevel || 1) >= 45 || completedLevelId < (latestSave.unlockedLevel || 1))))
           );
 
           updateSaveData(prev => {
-            const nextLvl = Math.min(40, Math.max(prev.unlockedLevel, completedLevelId + 1));
+            const nextLvl = Math.min(45, Math.max(prev.unlockedLevel, completedLevelId + 1));
             return {
               ...prev,
               unlockedLevel: nextLvl,
               totalCoins: prev.totalCoins + earnedCoins,
               hasCompletedGame: prev.hasCompletedGame || completedLevelId >= 30,
-              hasFinishedEntireGame: prev.hasFinishedEntireGame || completedLevelId >= 40,
+              hasFinishedEntireGame: prev.hasFinishedEntireGame || completedLevelId >= 45,
               armor: 'none',
               sword: engineRef.current?.swordType === 'iron' && completedLevelId === 30 ? 'iron' : 'none',
               hasShield: engineRef.current?.hasShield || (completedLevelId < 31 ? prev.hasShield : false),
@@ -807,7 +809,7 @@ export default function App() {
           // When replaying the game as an adult after finishing it, skip the big Level Clear modal,
           // Evolution popups, and Next World loading screen — advance straight into the next level!
           // If the Cockatrice boss (Level 30) was already defeated in this run, skip straight past Level 30 to Level 31!
-          if (isSeamlessAdultReplay && completedLevelId < 40) {
+          if (isSeamlessAdultReplay && completedLevelId < 45) {
             const nextLvl = (completedLevelId === 29 && latestSave.hasCompletedGame) ? 31 : completedLevelId + 1;
             if (completedLevelId === 30) {
               // After defeating the Cockatrice boss, fade to black and automatically visit Sam's Shop before entering Level 31!
@@ -839,14 +841,14 @@ export default function App() {
         },
         onEvolution: (stage) => {
           flushLocalSave();
-          const nextLvl = Math.min(40, levelId + 1);
+          const nextLvl = Math.min(45, levelId + 1);
           const latestSave = saveDataRef.current;
           const isAdultPlayer = engineRef.current?.player.stage === 'adult' || (latestSave.unlockedLevel || 1) >= 20;
           const isSeamlessAdultReplay = Boolean(
             isAdultPlayer &&
             (latestSave.hasFinishedEntireGame ||
               (latestSave.hasCompletedGame &&
-                ((latestSave.unlockedLevel || 1) >= 40 || levelId < (latestSave.unlockedLevel || 1))))
+                ((latestSave.unlockedLevel || 1) >= 45 || levelId < (latestSave.unlockedLevel || 1))))
           );
 
           updateSaveData(prev => {
@@ -859,7 +861,7 @@ export default function App() {
             };
           });
 
-          if (isSeamlessAdultReplay && levelId < 40) {
+          if (isSeamlessAdultReplay && levelId < 45) {
             queueMicrotask(() => {
               initLevelEngineRef.current(nextLvl);
               setScreen('PLAYING');
@@ -879,15 +881,15 @@ export default function App() {
         onVictory: (earnedCoins) => {
           updateSaveData(prev => ({
             ...prev,
-            unlockedLevel: Math.min(40, Math.max(prev.unlockedLevel, levelId + 1)),
+            unlockedLevel: Math.min(45, Math.max(prev.unlockedLevel, levelId + 1)),
             totalCoins: prev.totalCoins + earnedCoins,
             hasCompletedGame: true,
-            hasFinishedEntireGame: prev.hasFinishedEntireGame || levelId >= 40,
+            hasFinishedEntireGame: prev.hasFinishedEntireGame || levelId >= 45,
             dailyChallenges: incrementDailyChallengeProgress(prev.dailyChallenges, 'levels_cleared', 1),
           }));
           setCoinsEarned(earnedCoins);
-          if (levelId >= 40) {
-            // Done with all 40 levels -> fade to black and return to Farmer Jed's Shed (Level 1), then un-fade!
+          if (levelId >= 45) {
+            // Done with all 45 levels -> fade to black and return to Farmer Jed's Shed (Level 1), then un-fade!
             transitionToFarmerJedShedRef.current();
           } else {
             setScreen('LEVEL_CLEAR');
@@ -1122,7 +1124,7 @@ export default function App() {
         if (engineRef.current) {
           engineRef.current.isPaused = false;
           engineRef.current.addFloatingText(
-            "★ ALL 40 LEVELS COMPLETE! BACK AT FARMER JED'S SHED! ★",
+            "★ ALL 45 LEVELS COMPLETE! BACK AT FARMER JED'S SHED! ★",
             engineRef.current.player.x + engineRef.current.player.width / 2 + 60,
             engineRef.current.player.y - 34,
             '#fde047'
@@ -1173,7 +1175,7 @@ export default function App() {
       isAdultPlayer &&
       (latestSave.hasFinishedEntireGame ||
         (latestSave.hasCompletedGame &&
-          ((latestSave.unlockedLevel || 1) >= 40 || activeLevelId < (latestSave.unlockedLevel || 1))))
+          ((latestSave.unlockedLevel || 1) >= 45 || activeLevelId < (latestSave.unlockedLevel || 1))))
     );
 
     // If clicking "CONTINUE ADVENTURE!" on the EVOLUTION screen, show the 1% -> 100% world loading screen first (unless adult replay)!
@@ -1198,7 +1200,7 @@ export default function App() {
       return;
     }
 
-    if (nextLvl > 40) {
+    if (nextLvl > 45) {
       transitionToFarmerJedShed();
     } else if (isSeamlessAdultReplay) {
       // Skip Evolution and Next World Loading screens when repeating as an adult!
@@ -1587,7 +1589,7 @@ export default function App() {
       const currLvl = LEVELS.find(l => l.id === activeLevelId);
       const nextLvl = LEVELS.find(l => l.id === activeLevelId + 1);
       const isWorldBoundaryOrGameEnd =
-        activeLevelId >= 40 || !nextLvl || (currLvl && nextLvl.world !== currLvl.world);
+        activeLevelId >= 45 || !nextLvl || (currLvl && nextLvl.world !== currLvl.world);
       if (!isWorldBoundaryOrGameEnd) {
         triggerAdInterstitial(
           'achievement_level_clear',
@@ -1881,6 +1883,32 @@ export default function App() {
           }
         }
 
+        // World 9: The Swamp Lands murky bayou water, swimming swamp fish, water plants & resting mudbank islands
+        if (engine.level.theme === 'swamp' && engine.level.waterStartX !== undefined && engine.level.waterLevelY !== undefined) {
+          renderer.renderSwampWater(
+            engine.level.waterStartX,
+            engine.level.waterLevelY,
+            engine.level.worldWidth,
+            engine.camera,
+            engine.time
+          );
+          if (engine.level.seaFish) {
+            renderer.renderSeaFish(engine.level.seaFish, engine.camera, engine.time);
+          }
+          if (engine.level.swampPlants) {
+            renderer.renderSwampPlants(engine.level.swampPlants, engine.camera, engine.time, 'water');
+          }
+          if (engine.level.swampIslands) {
+            renderer.renderSwampIslands(engine.level.swampIslands, engine.camera, engine.time);
+          }
+          if (engine.level.swampPlants) {
+            renderer.renderSwampPlants(engine.level.swampPlants, engine.camera, engine.time, 'back');
+          }
+          if (engine.level.swampFrogs) {
+            renderer.renderSwampFrogs(engine.level.swampFrogs, engine.camera, engine.time);
+          }
+        }
+
         // Starting Chicken Coop: ONLY appears on Level 1, and never floats (firmly on ground platform)
         if (engine.level.id === 1) {
           renderer.renderStartingCoop(engine.level.spawnPoint, engine.camera, engine.time, engine.level.platforms, engine.player);
@@ -1964,6 +1992,9 @@ export default function App() {
         });
         if (engine.level.sharks) {
           renderer.renderSeaSharks(engine.level.sharks, engine.camera, engine.time);
+        }
+        if (engine.level.swampReptiles) {
+          renderer.renderSwampReptiles(engine.level.swampReptiles, engine.camera, engine.time);
         }
         if (engine.level.raft) {
           renderer.renderCoastalRaft(
@@ -2116,8 +2147,18 @@ export default function App() {
   }, []);
 
   const handleReturnToMenuSimple = useCallback(() => {
+    flushLocalSave();
+    if (firestoreSyncTimerRef.current !== null) {
+      window.clearTimeout(firestoreSyncTimerRef.current);
+      firestoreSyncTimerRef.current = null;
+    }
+    if (pendingFirestoreSaveRef.current) {
+      const toFlush = pendingFirestoreSaveRef.current;
+      pendingFirestoreSaveRef.current = null;
+      flushFirestoreSave(toFlush);
+    }
     setScreen('MENU');
-  }, []);
+  }, [flushLocalSave, flushFirestoreSave]);
 
   const handleToggleEmoteTray = useCallback(() => {
     setEmoteTrayOpen(prev => !prev);
@@ -2323,7 +2364,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setPendingPostBossNextLevel(null);
-                setScreen('MENU');
+                handleReturnToMenuSimple();
               }}
               className="px-2.5 py-1.5 bg-slate-900/95 hover:bg-slate-800 border-2 border-amber-400 text-yellow-300 font-pixel text-[8px] sm:text-[9px] shadow-[2px_2px_0_#000] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer flex items-center gap-1.5"
               title="Back to Main Menu"
@@ -2381,7 +2422,7 @@ export default function App() {
         />
       ) : null}
 
-      {/* Cinematic Black Fade & Un-Fade Curtain (Post-Boss Sam's Shop & Post-40 Return to Farmer Jed's Shed) */}
+      {/* Cinematic Black Fade & Un-Fade Curtain (Post-Boss Sam's Shop & Post-45 Return to Farmer Jed's Shed) */}
       <div
         aria-hidden="true"
         className={`fixed inset-0 z-[120] bg-black transition-opacity ${

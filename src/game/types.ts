@@ -437,7 +437,88 @@ export type SeaFishSpecies =
   | 'blue_tang'
   | 'red_snapper'
   | 'golden_angelfish'
-  | 'silver_mackerel';
+  | 'silver_mackerel'
+  | 'catfish'
+  | 'alligator_gar'
+  | 'golden_koi'
+  | 'bayou_bass'
+  | 'spoonbill_paddlefish';
+
+export type SwampReptileKind = 'crocodile' | 'alligator';
+
+export interface SwampIsland {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  variant: 0 | 1 | 2;
+}
+
+export interface SwampPlant {
+  id: string;
+  x: number;
+  y: number;
+  kind: 'cypress' | 'willow' | 'mangrove' | 'cattails' | 'lily_pad' | 'venus_flytrap' | 'swamp_fern';
+  scale: number;
+  variant: number;
+  hasFlower?: boolean;
+  onWater?: boolean;
+}
+
+export interface SwampFrog {
+  id: string;
+  x: number;
+  y: number;
+  homeX: number;
+  homeY: number;
+  targetX: number;
+  targetY: number;
+  hopProgress: number;
+  facing: 'left' | 'right';
+  state: 'idle' | 'croaking' | 'hopping' | 'tongue';
+  timer: number;
+  croakAmount: number;
+  tongueProgress: number;
+  variantIndex: 0 | 1 | 2;
+  onWater: boolean;
+  scale: number;
+}
+
+export interface SwampReptile {
+  id: string;
+  kind: SwampReptileKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  baseY: number;
+  patrolLeft: number;
+  patrolRight: number;
+  facing: 'left' | 'right';
+  state:
+    | 'stalking'
+    | 'hunting_fish'
+    | 'climbing_to_land'
+    | 'resting_on_land'
+    | 'returning_to_water'
+    | 'telegraph'
+    | 'lunging'
+    | 'submerging'
+    | 'defeated';
+  timer: number;
+  animTimer: number;
+  health: number;
+  maxHealth: number;
+  hurtTimer: number;
+  variantIndex: number;
+  targetFishId?: string;
+  targetIslandId?: string;
+  landRestX?: number;
+  landRestY?: number;
+  hungerTimer?: number;
+  restCooldown?: number;
+}
 
 export interface SeaFish {
   id: string;
@@ -704,7 +785,7 @@ export interface LevelConfig {
   worldHeight: number;
   spawnPoint: { x: number; y: number };
   exitPoint: { x: number; y: number };
-  theme: 'coop' | 'trail' | 'juvenile' | 'jungle' | 'storm' | 'snowy' | 'fields' | 'desert' | 'coast';
+  theme: 'coop' | 'trail' | 'juvenile' | 'jungle' | 'storm' | 'snowy' | 'fields' | 'desert' | 'coast' | 'swamp';
   platforms: Platform[];
   coins: Coin[];
   chests: TreasureChest[];
@@ -738,6 +819,11 @@ export interface LevelConfig {
   waterLevelY?: number;
   woodTarget?: number;
   paddleStumpsTarget?: number;
+  // World 9: The Swamp Lands
+  swampIslands?: SwampIsland[];
+  swampReptiles?: SwampReptile[];
+  swampPlants?: SwampPlant[];
+  swampFrogs?: SwampFrog[];
   // Archaeology Brush pickup (shown on Level 1 to dig buried treasure mounds)
   brushPickup?: BrushPickup;
 }
@@ -847,5 +933,5 @@ export interface SaveData {
   profileFrameStyle?: 'gold' | 'wood' | 'flame' | 'frost' | 'jungle' | 'starlight';
   profileTitle?: string;
   profileBio?: string;
-  profileBannerTheme?: 'meadow' | 'forest' | 'jungle' | 'arctic' | 'volcano' | 'desert' | 'coast';
+  profileBannerTheme?: 'meadow' | 'forest' | 'jungle' | 'arctic' | 'volcano' | 'desert' | 'coast' | 'swamp';
 }

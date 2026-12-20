@@ -1,4 +1,8 @@
-import { LevelConfig, Platform, Coin, TreasureChest, Checkpoint, VolcanoHazard, BoulderHazard, ThundercloudHazard, Enemy, FarmerMiniBoss, SeaFish, SeaFishSpecies } from './types';
+import {
+  LevelConfig, Platform, Coin, TreasureChest, Checkpoint, VolcanoHazard, BoulderHazard,
+  ThundercloudHazard, Enemy, FarmerMiniBoss, SeaFish, SeaFishSpecies,
+  SwampIsland, SwampReptile, SwampPlant, SwampFrog,
+} from './types';
 
 function hashId(id: string): number {
   let h = 2166136261;
@@ -2214,6 +2218,456 @@ export const LEVELS: LevelConfig[] = [
       hint: isFirstCoastLevel
         ? 'Grab the Axe from the big stump, chop down trees for your Raft, chop 2 fallen tree stumps (any side!) for your Paddle, then push off to sea!'
         : 'Row your Paddle aboard the Raft! Steer ▲▼ across the open sea to dodge rocks & Sharks and sail straight into the next stretch!',
+    };
+  }),
+
+  // =========================================================================
+  // WORLD 9: The Swamp Lands (Stages 41 - 45)
+  // Sail your raft through misty cypress bayous!
+  // Crocodiles & Alligators haul up onto muddy resting islands to bask,
+  // then slide back into the water to hunt Catfish & 4 more swamp fish — and snack on you!
+  // =========================================================================
+  ...[
+    {
+      id: 41,
+      title: 'Cypress Bayou',
+      subtitle: 'Enter The Swamp Lands! Dodge prowling Crocodiles, basking Alligators, and mossy bayou logs!',
+      worldWidth: 3300,
+      islandXs: [640, 1280, 1980, 2660],
+      reptileSpecs: [
+        { kind: 'alligator' as const, left: 520, right: 1020, islandIdx: 0 },
+        { kind: 'crocodile' as const, left: 1120, right: 1680, islandIdx: 1 },
+        { kind: 'alligator' as const, left: 1820, right: 2380, islandIdx: 2 },
+        { kind: 'crocodile' as const, left: 2480, right: 2980, islandIdx: 3 },
+      ],
+      rockSpecs: [
+        { x: 960, laneY: 78 },
+        { x: 1460, laneY: -62 },
+        { x: 1840, laneY: 64 },
+        { x: 2260, laneY: -48 },
+        { x: 2620, laneY: 74 },
+      ],
+    },
+    {
+      id: 42,
+      title: 'Gator Bank',
+      subtitle: 'Alligators climb onto the mudbanks to nap—pass quickly before they slide back in hungry!',
+      worldWidth: 3500,
+      islandXs: [560, 1140, 1740, 2320, 2900],
+      reptileSpecs: [
+        { kind: 'alligator' as const, left: 440, right: 940, islandIdx: 0 },
+        { kind: 'alligator' as const, left: 980, right: 1480, islandIdx: 1 },
+        { kind: 'crocodile' as const, left: 1560, right: 2100, islandIdx: 2 },
+        { kind: 'alligator' as const, left: 2160, right: 2680, islandIdx: 3 },
+        { kind: 'crocodile' as const, left: 2740, right: 3200, islandIdx: 4 },
+      ],
+      rockSpecs: [
+        { x: 760, laneY: -56 },
+        { x: 1080, laneY: 86 },
+        { x: 1390, laneY: 22 },
+        { x: 1700, laneY: -78 },
+        { x: 2040, laneY: 84 },
+        { x: 2400, laneY: -36 },
+        { x: 2760, laneY: 70 },
+      ],
+    },
+    {
+      id: 43,
+      title: 'Catfish Lagoon',
+      subtitle: 'Spotted Alligator Gar, Golden Koi, Bayou Bass, Paddlefish & whiskered Catfish fill these waters!',
+      worldWidth: 3650,
+      islandXs: [620, 1260, 1900, 2540, 3100],
+      reptileSpecs: [
+        { kind: 'crocodile' as const, left: 480, right: 1020, islandIdx: 0 },
+        { kind: 'alligator' as const, left: 1080, right: 1620, islandIdx: 1 },
+        { kind: 'crocodile' as const, left: 1720, right: 2280, islandIdx: 2 },
+        { kind: 'alligator' as const, left: 2360, right: 2880, islandIdx: 3 },
+        { kind: 'crocodile' as const, left: 2920, right: 3360, islandIdx: 4 },
+      ],
+      rockSpecs: [
+        { x: 720, laneY: 82 },
+        { x: 1020, laneY: -44 },
+        { x: 1340, laneY: 58 },
+        { x: 1640, laneY: -82 },
+        { x: 1980, laneY: 76 },
+        { x: 2300, laneY: -22 },
+        { x: 2620, laneY: 86 },
+        { x: 2960, laneY: -56 },
+      ],
+    },
+    {
+      id: 44,
+      title: 'Flytrap Marsh',
+      subtitle: 'Snapping Venus Flytraps line the mossy banks while swift Crocodiles patrol every channel!',
+      worldWidth: 3800,
+      islandXs: [540, 1120, 1700, 2280, 2860, 3360],
+      reptileSpecs: [
+        { kind: 'crocodile' as const, left: 420, right: 920, islandIdx: 0 },
+        { kind: 'alligator' as const, left: 980, right: 1480, islandIdx: 1 },
+        { kind: 'crocodile' as const, left: 1560, right: 2060, islandIdx: 2 },
+        { kind: 'crocodile' as const, left: 2140, right: 2640, islandIdx: 3 },
+        { kind: 'alligator' as const, left: 2720, right: 3200, islandIdx: 4 },
+        { kind: 'crocodile' as const, left: 3180, right: 3560, islandIdx: 5 },
+      ],
+      rockSpecs: [
+        { x: 680, laneY: -68 },
+        { x: 960, laneY: 74 },
+        { x: 1240, laneY: 4 },
+        { x: 1520, laneY: -84 },
+        { x: 1800, laneY: 86 },
+        { x: 2080, laneY: -30 },
+        { x: 2380, laneY: 78 },
+        { x: 2660, laneY: -76 },
+        { x: 2960, laneY: 36 },
+        { x: 3240, laneY: -52 },
+      ],
+    },
+    {
+      id: 45,
+      title: 'Ancient Mangrove Finale',
+      subtitle: 'Conquer the deepest heart of The Swamp Lands past resting Gators and fierce Crocodiles!',
+      worldWidth: 4000,
+      islandXs: [560, 1120, 1680, 2240, 2800, 3380],
+      reptileSpecs: [
+        { kind: 'crocodile' as const, left: 440, right: 940, islandIdx: 0 },
+        { kind: 'alligator' as const, left: 980, right: 1480, islandIdx: 1 },
+        { kind: 'crocodile' as const, left: 1540, right: 2040, islandIdx: 2 },
+        { kind: 'alligator' as const, left: 2100, right: 2600, islandIdx: 3 },
+        { kind: 'crocodile' as const, left: 2660, right: 3180, islandIdx: 4 },
+        { kind: 'alligator' as const, left: 3200, right: 3720, islandIdx: 5 },
+      ],
+      rockSpecs: [
+        { x: 680, laneY: 76 },
+        { x: 940, laneY: -74 },
+        { x: 1200, laneY: 16 },
+        { x: 1460, laneY: 88 },
+        { x: 1720, laneY: -80 },
+        { x: 1980, laneY: 42 },
+        { x: 2240, laneY: -62 },
+        { x: 2520, laneY: 86 },
+        { x: 2800, laneY: -28 },
+        { x: 3080, laneY: 76 },
+        { x: 3360, laneY: -72 },
+      ],
+    },
+  ].map((spec, idx): LevelConfig => {
+    const w = spec.worldWidth;
+    const waterStartX = 0;
+    const waterLevelY = 385;
+    const seaEndX = w - 60;
+
+    // Mossy muddy resting banks right along the upper swamp waterline (y=244)
+    const swampIslands: SwampIsland[] = spec.islandXs.map((ix, iIdx) => ({
+      id: `swamp_island_${spec.id}_${iIdx}`,
+      x: ix,
+      y: 238,
+      width: 170 + (iIdx % 3) * 28,
+      height: 36,
+      variant: (iIdx % 3) as 0 | 1 | 2,
+    }));
+
+    // Rich Swamp Flora placed both on mudbanks and floating along the waterline
+    const swampPlants: SwampPlant[] = [];
+    swampIslands.forEach((isl, iIdx) => {
+      // Tall Bald Cypress, Weeping Willow, or Bayou Mangrove anchoring each mudbank
+      const treeKinds: SwampPlant['kind'][] = ['cypress', 'willow', 'mangrove'];
+      swampPlants.push({
+        id: `sp_tree_${spec.id}_${iIdx}`,
+        x: isl.x + (iIdx % 2 === 0 ? 32 : isl.width - 34),
+        y: isl.y + 4,
+        kind: treeKinds[(iIdx + idx) % treeKinds.length],
+        scale: 1.05 + (iIdx % 2) * 0.14,
+        variant: iIdx % 3,
+      });
+      // Snapping Venus Flytrap guarding opposite side of the bank
+      swampPlants.push({
+        id: `sp_fly_${spec.id}_${iIdx}`,
+        x: isl.x + (iIdx % 2 === 0 ? isl.width - 30 : 30),
+        y: isl.y + 5,
+        kind: 'venus_flytrap',
+        scale: 0.95 + (iIdx % 2) * 0.12,
+        variant: (iIdx + idx) % 3,
+      });
+      // Cattails & Bog Ferns framing each resting island
+      swampPlants.push({
+        id: `sp_cat_${spec.id}_${iIdx}`,
+        x: isl.x + 12,
+        y: isl.y + 7,
+        kind: 'cattails',
+        scale: 0.95,
+        variant: iIdx % 3,
+      });
+      swampPlants.push({
+        id: `sp_fern_${spec.id}_${iIdx}`,
+        x: isl.x + Math.round(isl.width * 0.52),
+        y: isl.y + 6,
+        kind: 'swamp_fern',
+        scale: 0.95,
+        variant: (iIdx + 1) % 3,
+      });
+    });
+
+    // Floating blooming Lily Pads & shoreline Cattails across open murky water
+    for (let lx = 260; lx < seaEndX - 120; lx += 210) {
+      const pIdx = Math.floor(lx / 210);
+      swampPlants.push({
+        id: `sp_lily_${spec.id}_${pIdx}`,
+        x: lx + ((pIdx * 37) % 60) - 30,
+        y: 266 + (pIdx % 4) * 58,
+        kind: 'lily_pad',
+        scale: 0.92 + (pIdx % 3) * 0.18,
+        variant: pIdx % 3,
+        hasFlower: pIdx % 2 === 0,
+        onWater: true,
+      });
+      if (pIdx % 2 === 0) {
+        swampPlants.push({
+          id: `sp_reed_${spec.id}_${pIdx}`,
+          x: lx + 88,
+          y: 248,
+          kind: 'cattails',
+          scale: 0.92 + (pIdx % 2) * 0.14,
+          variant: pIdx % 3,
+          onWater: true,
+        });
+      }
+    }
+
+    // Swamp Frogs perched on blooming lily pads & mossy mudbanks!
+    const swampFrogs: SwampFrog[] = [];
+    const lilyPads = swampPlants.filter(pl => pl.kind === 'lily_pad');
+    lilyPads.forEach((pad, fIdx) => {
+      if (fIdx % 2 !== 0 && idx < 2) return;
+      swampFrogs.push({
+        id: `frog_pad_${spec.id}_${fIdx}`,
+        x: pad.x,
+        y: pad.y - 4,
+        homeX: pad.x,
+        homeY: pad.y - 4,
+        targetX: pad.x,
+        targetY: pad.y - 4,
+        hopProgress: 0,
+        facing: (fIdx % 2 === 0 ? 'right' : 'left') as 'left' | 'right',
+        state: 'idle',
+        timer: 1.4 + (fIdx % 4) * 1.1,
+        croakAmount: 0,
+        tongueProgress: 0,
+        variantIndex: ((fIdx + idx) % 3) as 0 | 1 | 2,
+        onWater: true,
+        scale: 0.92 + (fIdx % 2) * 0.14,
+      });
+    });
+    swampIslands.forEach((isl, iIdx) => {
+      const fx = isl.x + Math.round(isl.width * (iIdx % 2 === 0 ? 0.28 : 0.72));
+      const fy = isl.y + 4;
+      swampFrogs.push({
+        id: `frog_isl_${spec.id}_${iIdx}`,
+        x: fx,
+        y: fy,
+        homeX: fx,
+        homeY: fy,
+        targetX: fx,
+        targetY: fy,
+        hopProgress: 0,
+        facing: (iIdx % 2 === 0 ? 'right' : 'left') as 'left' | 'right',
+        state: 'idle',
+        timer: 2.0 + (iIdx % 3) * 1.2,
+        croakAmount: 0,
+        tongueProgress: 0,
+        variantIndex: ((iIdx + idx + 1) % 3) as 0 | 1 | 2,
+        onWater: false,
+        scale: 1.0 + (iIdx % 2) * 0.12,
+      });
+    });
+
+    // Crocodiles & Alligators that patrol water, walk up onto mudbanks to rest, and return to water!
+    const swampReptiles: SwampReptile[] = spec.reptileSpecs.map((rs, rIdx) => {
+      const isl = swampIslands[rs.islandIdx % swampIslands.length];
+      const startResting = rIdx % 2 === 1;
+      const restX = isl.x + isl.width * 0.5;
+      const restY = isl.y - 2;
+      const waterY = waterLevelY + 18 + ((rIdx % 3) - 1) * 40;
+      return {
+        id: `${rs.kind}_${spec.id}_${rIdx}`,
+        kind: rs.kind,
+        x: startResting ? restX : (rs.left + rs.right) / 2,
+        y: startResting ? restY : waterY,
+        vx: 0,
+        vy: 0,
+        baseY: waterY,
+        patrolLeft: rs.left,
+        patrolRight: rs.right,
+        facing: (rIdx % 2 === 0 ? 'right' : 'left') as 'left' | 'right',
+        state: (startResting ? 'resting_on_land' : 'stalking') as SwampReptile['state'],
+        timer: startResting ? 2.8 + rIdx * 0.5 : 1.6 + rIdx * 0.5,
+        animTimer: rIdx * 0.9,
+        health: rs.kind === 'alligator' ? 9 : 8,
+        maxHealth: rs.kind === 'alligator' ? 9 : 8,
+        hurtTimer: 0,
+        variantIndex: (rIdx + idx) % 3,
+        targetIslandId: isl.id,
+        landRestX: restX,
+        landRestY: restY,
+        hungerTimer: 6 + rIdx * 3.5,
+        restCooldown: 8 + rIdx * 2.5,
+      };
+    });
+
+    // Mossy bayou boulders/logs acting as sailing hazards & chest perches
+    const chestRockIndex = Math.min(2, Math.max(0, spec.rockSpecs.length - 1));
+    const seaRocks = spec.rockSpecs.map((rs, rIdx) => {
+      const hasChest = rIdx === chestRockIndex;
+      return {
+        id: `swamp_rock_${spec.id}_${rIdx}`,
+        x: rs.x,
+        y: waterLevelY + rs.laneY,
+        laneY: rs.laneY,
+        width: 48 + (rIdx % 2) * 12,
+        height: 30 + (rIdx % 2) * 6,
+        hitCooldown: 0,
+        variant: rIdx % 3,
+        foamPhase: rIdx * 1.1,
+        hasChest,
+        hasCrab: !hasChest && (rIdx + idx) % 3 === 0,
+        crabVariant: (rIdx + idx) % 3,
+      };
+    });
+    const chestRock = seaRocks[chestRockIndex];
+
+    // Coins arranged in clear safe sailing lanes
+    const coins: LevelConfig['coins'] = [];
+    const candidateLanes = [-72, -24, 24, 72];
+    let ribbonIdx = 0;
+    for (let rx = 320; rx < seaEndX - 180; rx += 265) {
+      const ribbonCenterX = rx + 42;
+      const nearbyRocks = seaRocks.filter(r => Math.abs((r.x + r.width * 0.5) - ribbonCenterX) < 135);
+      const preferredOrder = [
+        candidateLanes[(ribbonIdx + idx) % candidateLanes.length],
+        ...candidateLanes.filter(l => l !== candidateLanes[(ribbonIdx + idx) % candidateLanes.length]),
+      ];
+      let chosenLane = preferredOrder[0];
+      let bestClearance = -1;
+      for (const lane of preferredOrder) {
+        const minClearance = nearbyRocks.length === 0
+          ? 999
+          : Math.min(...nearbyRocks.map(r => Math.abs(r.laneY - lane)));
+        if (minClearance >= 64) {
+          chosenLane = lane;
+          break;
+        }
+        if (minClearance > bestClearance) {
+          bestClearance = minClearance;
+          chosenLane = lane;
+        }
+      }
+      for (let k = 0; k < 3; k++) {
+        coins.push({
+          id: `c_sw${spec.id}_${ribbonIdx}_${k}`,
+          x: rx + k * 42,
+          y: waterLevelY + chosenLane - 12,
+          collected: false,
+          radius: 10,
+          animOffset: (ribbonIdx * 3 + k) * 0.35,
+        });
+      }
+      ribbonIdx++;
+    }
+
+    // 5 Distinct Swamp Fish Species: Channel Catfish + 4 more freshwater swamp fish!
+    const swampFishSpecies: SeaFishSpecies[] = [
+      'catfish',
+      'alligator_gar',
+      'golden_koi',
+      'bayou_bass',
+      'spoonbill_paddlefish',
+    ];
+    const fishCount = 22 + idx * 2;
+    const waterSpan = Math.max(400, (seaEndX - 40) - 60);
+    const seaFish: SeaFish[] = Array.from({ length: fishCount }).map((_, fIdx) => {
+      const fx = 75 + Math.round((fIdx / fishCount) * waterSpan + ((fIdx * 59) % 70) - 35);
+      const depthBand = fIdx % 5;
+      const baseY = 272 + depthBand * 49 + ((fIdx * 17) % 22);
+      const dir = fIdx % 2 === 0 ? 1 : -1;
+      const patrolHalf = 135 + (fIdx % 3) * 55;
+      const minX = Math.max(36, fx - patrolHalf);
+      const maxX = Math.min(seaEndX - 24, fx + patrolHalf);
+      const speed = 26 + (fIdx % 4) * 10;
+      return {
+        id: `sfish_${spec.id}_${fIdx}`,
+        x: Math.max(minX, Math.min(maxX, fx)),
+        y: baseY,
+        baseY,
+        vx: dir * speed,
+        minX,
+        maxX,
+        species: swampFishSpecies[(fIdx + idx) % swampFishSpecies.length],
+        facing: (dir > 0 ? 'right' : 'left') as 'left' | 'right',
+        swimPhase: fIdx * 1.15,
+        size: 0.96 + (fIdx % 3) * 0.16,
+        caught: false,
+      };
+    });
+
+    return {
+      id: spec.id,
+      world: 9,
+      worldName: 'The Swamp Lands',
+      title: spec.title,
+      subtitle: spec.subtitle,
+      worldWidth: w,
+      worldHeight: 540,
+      spawnPoint: { x: 120, y: waterLevelY - 40 },
+      exitPoint: { x: w - 80, y: waterLevelY },
+      theme: 'swamp',
+      platforms: [],
+      coins,
+      chests: [
+        ...(chestRock ? [{
+          id: `ch_swamp_${spec.id}`,
+          x: Math.round(chestRock.x + chestRock.width / 2 - 18),
+          y: Math.round(chestRock.y - 26),
+          width: 36,
+          height: 32,
+          opened: false,
+          rewardType: 'coins' as const,
+          rewardAmount: 95,
+          animProgress: 0,
+          isRockChest: true,
+          rockId: chestRock.id,
+        }] : []),
+      ],
+      checkpoints: [],
+      enemies: [],
+      raft: {
+        x: 90,
+        y: waterLevelY,
+        width: 102,
+        height: 22,
+        state: 'sailing',
+        buildProgress: 1,
+        pushProgress: 1,
+        health: 5,
+        maxHealth: 5,
+        invulnTimer: 0,
+        bobPhase: 0,
+        laneOffsetY: 0,
+        vx: 112,
+        vy: 0,
+        dockX: w + 120,
+      },
+      seaRocks,
+      sharks: [],
+      seagulls: [],
+      seaFish,
+      swampIslands,
+      swampReptiles,
+      swampPlants,
+      swampFrogs,
+      waterStartX,
+      waterLevelY,
+      woodTarget: 0,
+      paddleStumpsTarget: 0,
+      hint: 'Steer ▲▼ past mossy rocks! Crocodiles & Alligators climb onto mudbanks to rest, then slide back in to hunt Catfish & ambush you!',
     };
   }),
 ];

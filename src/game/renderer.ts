@@ -3,7 +3,8 @@ import {
   VolcanoHazard, BoulderHazard, ThundercloudHazard, Enemy, Particle, FloatingText, Camera, LevelConfig,
   ChickenGender, ArmorType, CombArmorType, SwordType, GrowthStage, CockatriceBoss, BossFireProjectile, SilkieSamFriend, FarmerMiniBoss,
   DesertFalcon, DesertBonePile, SandCatWildlife, DesertCactus, ShieldSnatchCutscene,
-  AxeStump, ChoppableTree, WoodLogPickup, CoastalRaft, SeaRock, SeafloorCrab, SeaShark, CoastalSeagull, SeaFish, SeaFishSpecies
+  AxeStump, ChoppableTree, WoodLogPickup, CoastalRaft, SeaRock, SeafloorCrab, SeaShark, CoastalSeagull, SeaFish, SeaFishSpecies,
+  SwampIsland, SwampReptile, SwampReptileKind, SwampPlant, SwampFrog
 } from './types';
 import { getSkinPalette } from './skins';
 import { getCombArmorDefinition } from './combArmor';
@@ -388,6 +389,8 @@ export class GameRenderer {
       this.renderDesertBackground(camera, time, levelId);
     } else if (theme === 'coast') {
       this.renderCoastBackground(camera, time, levelId);
+    } else if (theme === 'swamp') {
+      this.renderSwampBackground(camera, time, levelId);
     } else if (theme === 'jungle') {
       this.renderJungleBackground(camera, time, levelId, isBossDefeated, isCheering);
     } else if (theme === 'snowy' || theme === 'storm') {
@@ -1918,40 +1921,56 @@ export class GameRenderer {
         ctx.stroke();
       }
 
-      // 2. Ominous Pulsing Blood-Red Eclipse
+      // 2. Ominous Pulsing Blood-Red Eclipse (cached starburst + halo to avoid 14x full-screen overdraw)
       const sunX = w * 0.75;
       const sunY = 92;
-      const pulse = Math.sin(time * 2.8) * 10;
+      const pulse = Math.sin(time * 2.8) * 6;
 
-      // Sinister rotating blood rays radiating from the eclipse
-      ctx.save();
-      ctx.translate(sunX, sunY);
-      ctx.rotate(-time * 0.08);
-      for (let i = 0; i < 14; i++) {
-        const angle = (i / 14) * Math.PI * 2;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(220, 38, 38, 0.20)' : 'rgba(127, 29, 29, 0.16)';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(angle - 0.07) * (w + h), Math.sin(angle - 0.07) * (w + h));
-        ctx.lineTo(Math.cos(angle + 0.07) * (w + h), Math.sin(angle + 0.07) * (w + h));
-        ctx.closePath();
-        ctx.fill();
+      const eclipseCacheKey = 'l30_blood_eclipse_v1';
+      let eclipseStamp = this.spriteStampCache.get(eclipseCacheKey);
+      if (!eclipseStamp && typeof document !== 'undefined') {
+        const ecSize = 360;
+        const ecCanvas = document.createElement('canvas');
+        ecCanvas.width = ecSize;
+        ecCanvas.height = ecSize;
+        const ectx = ecCanvas.getContext('2d');
+        if (ectx) {
+          ectx.translate(ecSize / 2, ecSize / 2);
+          for (let i = 0; i < 12; i++) {
+            const angle = (i / 12) * Math.PI * 2;
+            ectx.fillStyle = i % 2 === 0 ? 'rgba(220, 38, 38, 0.22)' : 'rgba(127, 29, 29, 0.16)';
+            ectx.beginPath();
+            ectx.moveTo(0, 0);
+            ectx.lineTo(Math.cos(angle - 0.08) * 180, Math.sin(angle - 0.08) * 180);
+            ectx.lineTo(Math.cos(angle + 0.08) * 180, Math.sin(angle + 0.08) * 180);
+            ectx.closePath();
+            ectx.fill();
+          }
+          ectx.fillStyle = 'rgba(127, 29, 29, 0.28)';
+          ectx.beginPath();
+          ectx.arc(0, 0, 122, 0, Math.PI * 2);
+          ectx.fill();
+          ectx.fillStyle = 'rgba(185, 28, 28, 0.45)';
+          ectx.beginPath();
+          ectx.arc(0, 0, 84, 0, Math.PI * 2);
+          ectx.fill();
+          ectx.fillStyle = 'rgba(239, 68, 68, 0.68)';
+          ectx.beginPath();
+          ectx.arc(0, 0, 58, 0, Math.PI * 2);
+          ectx.fill();
+          eclipseStamp = { canvas: ecCanvas, anchorX: ecSize / 2, anchorY: ecSize / 2 };
+          this.spriteStampCache.set(eclipseCacheKey, eclipseStamp);
+        }
       }
-      ctx.restore();
-
-      // Outer crimson blood aura (3 crisp layered rings, zero radial gradient)
-      ctx.fillStyle = 'rgba(127, 29, 29, 0.28)';
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 122 + pulse, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(185, 28, 28, 0.45)';
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 84 + pulse * 0.65, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.68)';
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 58 + pulse * 0.35, 0, Math.PI * 2);
-      ctx.fill();
+      if (eclipseStamp) {
+        ctx.save();
+        ctx.translate(sunX, sunY);
+        ctx.rotate(-time * 0.08);
+        const sScale = 1 + pulse * 0.008;
+        ctx.scale(sScale, sScale);
+        ctx.drawImage(eclipseStamp.canvas, -eclipseStamp.anchorX, -eclipseStamp.anchorY);
+        ctx.restore();
+      }
 
       // Blazing red eclipse ring with crisp black cartoon outline
       ctx.fillStyle = '#ef4444';
@@ -1974,7 +1993,7 @@ export class GameRenderer {
 
       // Sinister glowing red slit eye pulsing faintly inside the dark eclipse!
       const eyeGlow = 0.35 + Math.sin(time * 3.5) * 0.25;
-      ctx.fillStyle = `rgba(239, 68, 68, ${eyeGlow})`;
+      ctx.fillStyle = `rgba(239, 68, 68, ${eyeGlow.toFixed(2)})`;
       ctx.beginPath();
       ctx.ellipse(sunX - 2, sunY + 1, 14, 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -1982,8 +2001,8 @@ export class GameRenderer {
       ctx.fillRect(sunX - 3.5, sunY - 3, 3, 8);
 
       // 3. Dark Charred-Crimson Nightmare Clouds with black cartoon outlines
-      for (let i = 0; i < 7; i++) {
-        const cx = (((i * 250) + time * 12 - (camera.x * 0.04)) % (w + 260)) - 100;
+      for (let i = 0; i < 5; i++) {
+        const cx = (((i * 290) + time * 12 - (camera.x * 0.04)) % (w + 260)) - 100;
         const cy = 18 + (i % 3) * 32;
         ctx.fillStyle = i % 2 === 0 ? 'rgba(30, 4, 8, 0.85)' : 'rgba(69, 10, 14, 0.78)';
         ctx.beginPath();
@@ -1994,7 +2013,6 @@ export class GameRenderer {
         ctx.strokeStyle = '#09090b';
         ctx.lineWidth = 2.2;
         ctx.stroke();
-        // Red underlit rim on clouds
         ctx.fillStyle = 'rgba(220, 38, 38, 0.35)';
         ctx.fillRect(cx + 8, cy + 20, 74, 3);
       }
@@ -2003,7 +2021,7 @@ export class GameRenderer {
       ctx.fillStyle = '#140205';
       ctx.beginPath();
       ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 14) {
+      for (let x = 0; x <= w + 32; x += 32) {
         const worldX = x + camera.x * 0.08;
         const peakY = h - 295
           + Math.sin(worldX * 0.0026) * 80
@@ -2019,7 +2037,7 @@ export class GameRenderer {
       ctx.fillStyle = '#240509';
       ctx.beginPath();
       ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 16) {
+      for (let x = 0; x <= w + 32; x += 32) {
         const worldX = x + camera.x * 0.12;
         const ridgeY = h - 245 + Math.sin(worldX * 0.0034 + 1.2) * 65 + Math.cos(worldX * 0.008) * 30;
         ctx.lineTo(x, ridgeY);
@@ -2029,7 +2047,7 @@ export class GameRenderer {
       ctx.fill();
 
       // Razor-Sharp Obsidian Spires with Pulsing Red Magma Cracks
-      for (let pIdx = 0; pIdx < 7; pIdx++) {
+      for (let pIdx = 0; pIdx < 6; pIdx++) {
         const peakBaseWorldX = pIdx * 420 + 110;
         const peakScreenX = (((peakBaseWorldX - camera.x * 0.09) % (w + 380)) + (w + 380)) % (w + 380) - 90;
         const peakScreenY = h - 335 - (pIdx % 3) * 32;
@@ -2052,7 +2070,7 @@ export class GameRenderer {
         ctx.fill();
 
         // Glowing crimson lava vein splitting down the spire
-        ctx.strokeStyle = `rgba(239, 68, 68, ${0.65 + Math.sin(time * 4 + pIdx) * 0.25})`;
+        ctx.strokeStyle = `rgba(239, 68, 68, ${(0.65 + Math.sin(time * 4 + pIdx) * 0.25).toFixed(2)})`;
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(peakScreenX, peakScreenY + 18);
@@ -2072,21 +2090,17 @@ export class GameRenderer {
         if (fx < -80 || fx > w + 80) return;
         const fallH = lf.basinY - lf.originY;
 
-        // Charred rock chute
         ctx.fillStyle = '#090103';
         ctx.fillRect(fx - lf.width / 2 - 7, lf.originY, lf.width + 14, fallH);
-        // Molten scarlet cascade
         ctx.fillStyle = '#b91c1c';
         ctx.fillRect(fx - lf.width / 2, lf.originY, lf.width, fallH);
         ctx.fillStyle = '#ef4444';
         ctx.fillRect(fx - lf.width / 4, lf.originY, lf.width / 2, fallH);
-        // Churning incandescent magma streaks
         ctx.fillStyle = '#fca5a5';
-        for (let fy = lf.originY + 8; fy < lf.basinY; fy += 14) {
+        for (let fy = lf.originY + 8; fy < lf.basinY; fy += 20) {
           const offset = (time * 135 + fy * 3 + idx * 17) % 14;
           ctx.fillRect(fx - lf.width / 3, fy + offset * 0.3, lf.width * 0.66, 3);
         }
-        // Boiling crimson mist at base
         ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
         ctx.beginPath();
         ctx.ellipse(fx, lf.basinY, lf.width * 1.4, 9, 0, 0, Math.PI * 2);
@@ -2097,7 +2111,7 @@ export class GameRenderer {
       ctx.fillStyle = '#1b0306';
       ctx.beginPath();
       ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 18) {
+      for (let x = 0; x <= w + 32; x += 32) {
         const worldX = x + camera.x * 0.26;
         const hillY = h - 140 + Math.sin(worldX * 0.004 + 1.1) * 30;
         ctx.lineTo(x, hillY);
@@ -2110,13 +2124,13 @@ export class GameRenderer {
       ctx.fillStyle = '#991b1b';
       ctx.beginPath();
       ctx.moveTo(0, h - 88);
-      for (let x = 0; x <= w; x += 20) {
+      for (let x = 0; x <= w + 36; x += 36) {
         const worldX = x + camera.x * 0.26;
         const riverY = h - 92 + Math.sin(worldX * 0.0045 + time * 1.6) * 7;
         ctx.lineTo(x, riverY);
       }
       ctx.lineTo(w, h - 66);
-      for (let x = w; x >= 0; x -= 20) {
+      for (let x = w; x >= 0; x -= 36) {
         const worldX = x + camera.x * 0.26;
         const riverY = h - 73 + Math.sin(worldX * 0.0045 + time * 1.6) * 7;
         ctx.lineTo(x, riverY);
@@ -2125,7 +2139,7 @@ export class GameRenderer {
       ctx.fill();
 
       // Glowing molten lava ripples & bursting magma bubbles
-      for (let rx = 10; rx < w; rx += 38) {
+      for (let rx = 10; rx < w; rx += 58) {
         const rippleX = (time * 48 + rx * 2) % w;
         const ry = h - 84 + Math.sin(rx * 0.06 + time * 3) * 4;
         ctx.fillStyle = '#ef4444';
@@ -2135,8 +2149,8 @@ export class GameRenderer {
       }
 
       // Haunted Twisted Dead Trees & Sharp Obsidian Thorns along the ridge
-      for (let t = 0; t < 6; t++) {
-        const tx = (((t * 250 + 70 - camera.x * 0.34) % (w + 220)) + (w + 220)) % (w + 220) - 60;
+      for (let t = 0; t < 5; t++) {
+        const tx = (((t * 280 + 70 - camera.x * 0.34) % (w + 220)) + (w + 220)) % (w + 220) - 60;
         const wx = tx + camera.x * 0.34;
         const ty = h - 134 + Math.sin(wx * 0.004 + 1.1) * 26;
         ctx.strokeStyle = '#090102';
@@ -2151,7 +2165,6 @@ export class GameRenderer {
         ctx.lineTo(tx + 20, ty - 31);
         ctx.stroke();
 
-        // Eerie pair of glowing red watching eyes blinking in dark hollows!
         const blinkCycle = (time + t * 1.9) % 5.2;
         if (blinkCycle > 0.35 && blinkCycle < 4.5) {
           ctx.fillStyle = '#ff2222';
@@ -2164,7 +2177,7 @@ export class GameRenderer {
       ctx.fillStyle = '#110204';
       ctx.beginPath();
       ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 14) {
+      for (let x = 0; x <= w + 28; x += 28) {
         const worldX = x + camera.x * 0.45;
         const fgY = h - 74 + Math.sin(worldX * 0.006 + 2.2) * 18;
         ctx.lineTo(x, fgY);
@@ -2173,7 +2186,7 @@ export class GameRenderer {
       ctx.closePath();
       ctx.fill();
 
-      // Scorched Ember Bushes (exact Bestiary Log model!) & eerie skulls lining World 6: the Boss
+      // Scorched Ember Bushes (cached stamps!) & eerie skulls lining World 6: the Boss
       const emberStride = 112;
       const firstEmber = Math.floor((camera.x * 0.45 - 60) / emberStride);
       const lastEmber = Math.ceil((camera.x * 0.45 + w + 60) / emberStride);
@@ -2186,7 +2199,6 @@ export class GameRenderer {
         this.drawPlantSprite(ctx, 'volcanic_ember_bush', time + idx * 0.6, 0.92, Math.abs(idx) % 3, false);
         ctx.restore();
 
-        // Occasional eerie pale skull embedded in the dark ash
         if (Math.abs(idx) % 2 === 0) {
           ctx.fillStyle = '#09090b';
           ctx.fillRect(ex + 22, hillY - 5, 9, 7);
@@ -2199,7 +2211,7 @@ export class GameRenderer {
       }
 
       // 8. Rising Crimson Embers & Falling Charred Ash Flakes
-      for (let e = 0; e < 34; e++) {
+      for (let e = 0; e < 18; e++) {
         const emberX = (((e * 59 + Math.sin(time * 1.6 + e) * 24 + time * 16) % (w + 60)) + (w + 60)) % (w + 60) - 30;
         const emberY = h - (((e * 41 + time * (38 + (e % 3) * 14)) % (h * 0.92)));
         const eSize = 1.6 + (e % 3) * 0.9;
@@ -6295,24 +6307,143 @@ export class GameRenderer {
       return;
     }
 
-    // 2. PECKERIN COAST SEA ROCK TREASURE CHEST (May contain Coral Armor!)
+    // 2. PECKERIN COAST CORAL CHEST / SWAMP LANDS LUSH CHEST
     if (chest.isRockChest) {
-      const bob = Math.sin(time * 3.2) * 1.5;
+      const isSwamp = levelTheme === 'swamp';
+      const bob = Math.sin(time * 3.0) * 1.5;
       const ry = sy + bob;
       ctx.save();
 
-      // Reef glow halo behind unopened Sea Rock Chest
+      // Zero-alloc soft glowing aura behind unopened chest
       if (!chest.opened) {
-        const glow = ctx.createRadialGradient(sx + chest.width / 2, ry + 14, 4, sx + chest.width / 2, ry + 14, 38);
-        glow.addColorStop(0, 'rgba(251, 113, 133, 0.45)');
-        glow.addColorStop(0.55, 'rgba(45, 212, 191, 0.25)');
-        glow.addColorStop(1, 'rgba(45, 212, 191, 0)');
-        ctx.fillStyle = glow;
+        const pulse = 0.92 + Math.sin(time * 3.4) * 0.08;
+        ctx.fillStyle = isSwamp ? 'rgba(132, 204, 22, 0.16)' : 'rgba(45, 212, 191, 0.16)';
         ctx.beginPath();
-        ctx.arc(sx + chest.width / 2, ry + 14, 38, 0, Math.PI * 2);
+        ctx.arc(sx + chest.width / 2, ry + 14, 34 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = isSwamp ? 'rgba(250, 204, 21, 0.18)' : 'rgba(251, 113, 133, 0.22)';
+        ctx.beginPath();
+        ctx.arc(sx + chest.width / 2, ry + 14, 22 * pulse, 0, Math.PI * 2);
         ctx.fill();
       }
 
+      if (isSwamp) {
+        // ── WORLD 9: LUSH CHEST (Mossy Bayou Timber, Hanging Vines, Lotus Buds & Firefly Glow!) ──
+        // Outer outline & dark ancient moss-wood base
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(sx - 3, ry + 5, chest.width + 6, chest.height - 3);
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(sx - 1, ry + 7, chest.width + 2, chest.height - 6);
+        ctx.fillStyle = '#3f2e21';
+        ctx.fillRect(sx, ry + 8, chest.width, chest.height - 8);
+        // Warm carved timber plank highlights
+        ctx.fillStyle = '#5c4028';
+        ctx.fillRect(sx + 2, ry + 11, chest.width - 4, 4);
+        ctx.fillRect(sx + 2, ry + 19, chest.width - 4, 3);
+        // Lush gold-olive bronze straps
+        ctx.fillStyle = '#a3e635';
+        ctx.fillRect(sx + 3, ry + 8, 4, chest.height - 8);
+        ctx.fillRect(sx + chest.width - 7, ry + 8, 4, chest.height - 8);
+        ctx.fillRect(sx, ry + chest.height - 4, chest.width, 4);
+        ctx.fillStyle = '#65a30d';
+        ctx.fillRect(sx + 3, ry + chest.height - 4, 4, 4);
+        ctx.fillRect(sx + chest.width - 7, ry + chest.height - 4, 4, 4);
+
+        // Creeping emerald ivy vines & drooping moss draping over corners
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(sx - 4, ry + 6, 6, 13);
+        ctx.fillRect(sx + chest.width - 2, ry + 7, 6, 14);
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(sx - 3, ry + 7, 4, 11);
+        ctx.fillRect(sx + chest.width - 1, ry + 8, 4, 12);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(sx - 2, ry + 7, 2, 5);
+        ctx.fillRect(sx + chest.width, ry + 8, 2, 6);
+        // Tiny moss pads along lower base
+        ctx.fillStyle = '#65a30d';
+        ctx.fillRect(sx + 1, ry + chest.height - 7, 7, 3);
+        ctx.fillRect(sx + chest.width - 11, ry + chest.height - 6, 8, 3);
+
+        // Glowing golden-amber leaf clasp lock
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(sx + chest.width / 2 - 4, ry + 10, 8, 7);
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(sx + chest.width / 2 - 4, ry + 10, 8, 7);
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(sx + chest.width / 2 - 2, ry + 12, 4, 3);
+
+        if (chest.opened) {
+          // Opened mossy lid with golden-lime spore sunbeam
+          ctx.fillStyle = '#166534';
+          ctx.beginPath();
+          ctx.moveTo(sx, ry + 8);
+          ctx.lineTo(sx - 4, ry - 8);
+          ctx.lineTo(sx + chest.width + 4, ry - 8);
+          ctx.lineTo(sx + chest.width, ry + 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#09090b';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.globalAlpha = 0.5 + Math.sin(time * 6) * 0.18;
+          ctx.fillStyle = '#bef264';
+          ctx.beginPath();
+          ctx.moveTo(sx + 4, ry + 10);
+          ctx.lineTo(sx - 8, ry - 24);
+          ctx.lineTo(sx + chest.width + 8, ry - 24);
+          ctx.lineTo(sx + chest.width - 4, ry + 10);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          // Closed domed lush-moss lid with sprouting fern leaves & pink lotus bloom!
+          ctx.fillStyle = '#166534';
+          ctx.fillRect(sx, ry, chest.width, 11);
+          ctx.strokeStyle = '#09090b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(sx, ry, chest.width, 11);
+          ctx.fillStyle = '#65a30d';
+          ctx.fillRect(sx + 2, ry + 1, chest.width - 4, 4);
+          ctx.fillStyle = '#a3e635';
+          ctx.fillRect(sx + 4, ry, 4, 11);
+          ctx.fillRect(sx + chest.width - 8, ry, 4, 11);
+          // Sprouting top fern tuft & blooming lotus bud
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(sx + 7, ry - 5, 8, 6);
+          ctx.fillRect(sx + 19, ry - 6, 9, 7);
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(sx + 8, ry - 4, 6, 4);
+          ctx.fillStyle = '#22c55e';
+          ctx.fillRect(sx + 20, ry - 3, 7, 3);
+          ctx.fillStyle = '#f472b6';
+          ctx.fillRect(sx + 21, ry - 5, 5, 3);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(sx + 22.5, ry - 4, 2, 2);
+
+          // Tiny orbiting firefly pollen speck
+          const fpx = sx + chest.width / 2 + Math.cos(time * 2.8) * 20;
+          const fpy = ry + 2 + Math.sin(time * 4.2) * 6;
+          ctx.fillStyle = '#fef9c3';
+          ctx.fillRect(Math.round(fpx), Math.round(fpy), 2.5, 2.5);
+
+          // Floating tag: LUSH CHEST?
+          const tagY = Math.round(ry - 24 + Math.sin(time * 4.5) * 2.5);
+          ctx.fillStyle = 'rgba(10, 31, 22, 0.92)';
+          ctx.fillRect(Math.round(sx - 24), tagY, 84, 15);
+          ctx.strokeStyle = '#84cc16';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(Math.round(sx - 24), tagY, 84, 15);
+          ctx.fillStyle = '#ecfccb';
+          ctx.font = '700 7.5px "Silkscreen", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('LUSH CHEST?', sx + chest.width / 2, tagY + 10.5);
+        }
+
+        ctx.restore();
+        return;
+      }
+
+      // ── WORLD 8: PECKERIN COAST CORAL CHEST ──
       // Weathered sea-driftwood chest body with crisp black cartoon outline & turquoise copper straps
       ctx.fillStyle = '#09090b';
       ctx.fillRect(sx - 3, ry + 5, chest.width + 6, chest.height - 3);
@@ -8953,59 +9084,101 @@ export class GameRenderer {
     const morph = ((variantIndex % 4) + 4) % 4;
     const species = [
       // 0: Monarch (Danaus plexippus)
-      { upper: '#ea580c', lower: '#f97316', rim: '#1c1917', spots: '#ffffff' },
+      { upper: '#ea580c', upperHi: '#fdba74', lower: '#f97316', lowerHi: '#fed7aa', rim: '#1c1917', spots: '#ffffff', vein: 'rgba(28, 25, 23, 0.72)' },
       // 1: Blue Morpho (Morpho menelaus)
-      { upper: '#0284c7', lower: '#38bdf8', rim: '#0f172a', spots: '#e0f2fe' },
+      { upper: '#0284c7', upperHi: '#7dd3fc', lower: '#38bdf8', lowerHi: '#bae6fd', rim: '#0f172a', spots: '#f0f9ff', vein: 'rgba(15, 23, 42, 0.52)' },
       // 2: Emerald Swallowtail (Papilio palinurus)
-      { upper: '#059669', lower: '#34d399', rim: '#064e3b', spots: '#fef08a' },
+      { upper: '#059669', upperHi: '#6ee7b7', lower: '#10b981', lowerHi: '#a7f3d0', rim: '#064e3b', spots: '#fef08a', vein: 'rgba(6, 78, 59, 0.62)' },
       // 3: Clouded Sulphur (Colias philodice)
-      { upper: '#eab308', lower: '#fde047', rim: '#422006', spots: '#ffffff' },
+      { upper: '#ca8a04', upperHi: '#fef08a', lower: '#eab308', lowerHi: '#fef9c3', rim: '#422006', spots: '#ffffff', vein: 'rgba(66, 32, 6, 0.45)' },
     ];
     const sp = species[morph];
 
     const flap = 0.25 + Math.abs(Math.sin(time * 10)) * 0.75;
-    const wingW = Math.max(2, 8 * flap);
+    const wingW = Math.max(2.2, 8.6 * flap);
 
-    // Lower hindwings
-    ctx.fillStyle = sp.lower;
+    // Lower hindwings with iridescent 2-stop gradient & swallowtail scallops
+    const lGrad = ctx.createLinearGradient(0, 0, 0, 7);
+    lGrad.addColorStop(0, sp.lower);
+    lGrad.addColorStop(1, sp.lowerHi);
+    ctx.fillStyle = lGrad;
     ctx.strokeStyle = sp.rim;
-    ctx.lineWidth = 0.9;
-    ctx.beginPath();
-    ctx.ellipse(-wingW * 0.44 - 0.5, 2.2, wingW * 0.42, 4.2, 0.25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(wingW * 0.44 + 0.5, 2.2, wingW * 0.42, 4.2, -0.25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.lineWidth = 1.05;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(side * (wingW * 0.44 + 0.6), 2.3, wingW * 0.44, 4.4, side * -0.26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Inner vein stroke
+      ctx.strokeStyle = sp.vein;
+      ctx.lineWidth = 0.55;
+      ctx.beginPath();
+      ctx.moveTo(side * 0.8, 0.8);
+      ctx.lineTo(side * (wingW * 0.72), 3.9);
+      ctx.stroke();
+      ctx.strokeStyle = sp.rim;
+      ctx.lineWidth = 1.05;
+    }
 
-    // Upper forewings
-    ctx.fillStyle = sp.upper;
-    ctx.beginPath();
-    ctx.ellipse(-wingW * 0.55 - 0.5, -2.5, wingW * 0.56, 5.6, -0.28, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(wingW * 0.55 + 0.5, -2.5, wingW * 0.56, 5.6, 0.28, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    // Upper forewings with rich gradient sheen & dark border veining
+    const uGrad = ctx.createLinearGradient(0, -8, 0, 2);
+    uGrad.addColorStop(0, sp.upperHi);
+    uGrad.addColorStop(0.55, sp.upper);
+    uGrad.addColorStop(1, sp.rim);
+    ctx.fillStyle = uGrad;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(side * (wingW * 0.58 + 0.6), -2.4, wingW * 0.6, 5.8, side * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Delicate wing veins
+      ctx.strokeStyle = sp.vein;
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(side * 0.9, -1.6);
+      ctx.lineTo(side * (wingW * 0.95), -4.5);
+      ctx.moveTo(side * 0.9, -0.8);
+      ctx.lineTo(side * (wingW * 0.86), -1.8);
+      ctx.stroke();
+      ctx.strokeStyle = sp.rim;
+      ctx.lineWidth = 1.05;
+      // Specular translucent shimmer crescent
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(side * (wingW * 0.45 + 0.5), -4.3, wingW * 0.25, 1.1, side * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = uGrad;
+    }
 
-    // Crisp wing margin spots
+    // Crisp rim pearl spots
     ctx.fillStyle = sp.spots;
-    ctx.fillRect(-wingW * 0.65 - 0.8, -4.2, 1.6, 1.6);
-    ctx.fillRect(wingW * 0.65 - 0.8, -4.2, 1.6, 1.6);
-    ctx.fillRect(-wingW * 0.45 - 0.6, 1.8, 1.2, 1.2);
-    ctx.fillRect(wingW * 0.45 - 0.6, 1.8, 1.2, 1.2);
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(side * (wingW * 0.72 + 0.7), -4.1, 0.85, 0, Math.PI * 2);
+      ctx.arc(side * (wingW * 0.8 + 0.6), -2.0, 0.72, 0, Math.PI * 2);
+      ctx.arc(side * (wingW * 0.52 + 0.6), 3.0, 0.68, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    // Slim thorax/abdomen & clubbed antennae
+    // Velvety thorax/abdomen with light dorsal bands & clubbed antennae
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-1, -5, 2, 9.5);
+    ctx.beginPath();
+    ctx.ellipse(0, 0.2, 1.2, 4.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.fillRect(-0.5, -2.5, 0.8, 1.1);
+    ctx.fillRect(-0.4, 0.2, 0.7, 1.0);
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 0.85;
     ctx.beginPath();
-    ctx.moveTo(-0.8, -5); ctx.lineTo(-3.4, -8.5);
-    ctx.moveTo(0.8, -5); ctx.lineTo(3.4, -8.5);
+    ctx.moveTo(-0.7, -4.6); ctx.quadraticCurveTo(-2.6, -6.8, -3.6, -8.5);
+    ctx.moveTo(0.7, -4.6); ctx.quadraticCurveTo(2.6, -6.8, 3.6, -8.5);
     ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(-3.6, -8.5, 0.7, 0, Math.PI * 2);
+    ctx.arc(3.6, -8.5, 0.7, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   }
@@ -9067,56 +9240,233 @@ export class GameRenderer {
     const morph = ((variantIndex % 3) + 3) % 3;
     const species = [
       // 0: Azure Emperor (Anax imperator)
-      { body: '#0284c7', band: '#38bdf8', thorax: '#0ea5e9', wing: 'rgba(224, 242, 254, 0.85)', vein: 'rgba(56, 189, 248, 0.55)', eye: '#0c4a6e' },
+      { bodyDark: '#0369a1', body: '#0284c7', band: '#7dd3fc', thorax: '#0ea5e9', wing: 'rgba(224, 242, 254, 0.86)', vein: 'rgba(14, 165, 233, 0.62)', eye: '#0c4a6e', eyeRim: '#38bdf8' },
       // 1: Emerald Darner (Anax junius)
-      { body: '#059669', band: '#34d399', thorax: '#10b981', wing: 'rgba(236, 253, 245, 0.84)', vein: 'rgba(16, 185, 129, 0.52)', eye: '#064e3b' },
+      { bodyDark: '#047857', body: '#059669', band: '#6ee7b7', thorax: '#10b981', wing: 'rgba(236, 253, 245, 0.86)', vein: 'rgba(16, 185, 129, 0.62)', eye: '#064e3b', eyeRim: '#34d399' },
       // 2: Scarlet Skimmer (Crocothemis erythraea)
-      { body: '#dc2626', band: '#f87171', thorax: '#ef4444', wing: 'rgba(254, 242, 242, 0.84)', vein: 'rgba(248, 113, 113, 0.5)', eye: '#7f1d1d' },
+      { bodyDark: '#b91c1c', body: '#dc2626', band: '#fca5a5', thorax: '#ef4444', wing: 'rgba(254, 242, 242, 0.86)', vein: 'rgba(239, 68, 68, 0.56)', eye: '#7f1d1d', eyeRim: '#f87171' },
     ];
     const sp = species[morph];
 
-    // Translucent veined forewings & hindwings
-    const dFlap = Math.sin(time * 36) * 1.05;
-    ctx.fillStyle = sp.wing;
-    ctx.strokeStyle = sp.vein;
-    ctx.lineWidth = 0.6;
-    // Forewings
-    ctx.beginPath();
-    ctx.ellipse(-6.5, -2.8 + dFlap, 6.2, 1.5, -0.08, 0, Math.PI * 2);
-    ctx.ellipse(6.5, -2.8 + dFlap, 6.2, 1.5, 0.08, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Hindwings
-    ctx.beginPath();
-    ctx.ellipse(-5.5, 0.2 - dFlap, 5.2, 1.35, 0.1, 0, Math.PI * 2);
-    ctx.ellipse(5.5, 0.2 - dFlap, 5.2, 1.35, -0.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Segmented slender abdomen
-    ctx.fillStyle = sp.body;
-    ctx.beginPath();
-    ctx.roundRect(-1.1, -2.5, 2.2, 11.8, 1);
-    ctx.fill();
-    ctx.fillStyle = sp.band;
-    for (let seg = 0; seg < 4; seg++) {
-      ctx.fillRect(-0.9, 0 + seg * 2.3, 1.8, 1.0);
+    // Translucent iridescent veined forewings & hindwings
+    const dFlap = Math.sin(time * 36) * 1.15;
+    for (const side of [-1, 1]) {
+      const wGrad = ctx.createLinearGradient(0, -4, side * 14, 2);
+      wGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+      wGrad.addColorStop(0.65, sp.wing);
+      wGrad.addColorStop(1, 'rgba(255, 255, 255, 0.35)');
+      ctx.fillStyle = wGrad;
+      ctx.strokeStyle = sp.vein;
+      ctx.lineWidth = 0.65;
+      // Forewing
+      ctx.beginPath();
+      ctx.ellipse(side * 7.2, -2.9 + dFlap, 6.8, 1.75, side * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Wingtip stigma mark
+      ctx.fillStyle = sp.bodyDark;
+      ctx.fillRect(side > 0 ? 11.1 : -12.6, -3.1 + dFlap, 1.5, 0.85);
+      // Cross-vein detail
+      ctx.beginPath();
+      ctx.moveTo(side * 1.2, -2.9 + dFlap * 0.2);
+      ctx.lineTo(side * 12.2, -2.8 + dFlap);
+      ctx.stroke();
+      // Hindwing
+      ctx.fillStyle = wGrad;
+      ctx.beginPath();
+      ctx.ellipse(side * 6.0, 0.3 - dFlap, 5.7, 1.55, side * -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
 
-    // Iridescent thorax & broad compound-eye head
-    ctx.fillStyle = sp.thorax;
+    // Metallic gradient segmented abdomen with forked tail clasps
+    const abGrad = ctx.createLinearGradient(-1.3, 0, 1.3, 0);
+    abGrad.addColorStop(0, sp.bodyDark);
+    abGrad.addColorStop(0.5, sp.band);
+    abGrad.addColorStop(1, sp.body);
+    ctx.fillStyle = abGrad;
     ctx.beginPath();
-    ctx.ellipse(0, -3.5, 2.1, 2.4, 0, 0, Math.PI * 2);
+    ctx.roundRect(-1.25, -2.6, 2.5, 12.4, 1.2);
     ctx.fill();
-    ctx.fillStyle = sp.eye;
+    ctx.fillStyle = '#09090b';
+    for (let seg = 0; seg < 4; seg++) {
+      ctx.fillRect(-1.25, -0.3 + seg * 2.4, 2.5, 0.55);
+    }
+    // Tail cerci
+    ctx.strokeStyle = sp.bodyDark;
+    ctx.lineWidth = 0.7;
     ctx.beginPath();
-    ctx.arc(-1.4, -6.2, 1.5, 0, Math.PI * 2);
-    ctx.arc(1.4, -6.2, 1.5, 0, Math.PI * 2);
+    ctx.moveTo(-0.5, 9.6); ctx.lineTo(-1.2, 11.2);
+    ctx.moveTo(0.5, 9.6); ctx.lineTo(1.2, 11.2);
+    ctx.stroke();
+
+    // Iridescent muscular thorax with sheen highlight
+    const thGrad = ctx.createLinearGradient(-2.3, -5.8, 2.3, -1.2);
+    thGrad.addColorStop(0, sp.band);
+    thGrad.addColorStop(0.55, sp.thorax);
+    thGrad.addColorStop(1, sp.bodyDark);
+    ctx.fillStyle = thGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -3.5, 2.35, 2.65, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Compound eye gloss
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.fillRect(-1.9, -6.9, 0.8, 0.8);
-    ctx.fillRect(0.9, -6.9, 0.8, 0.8);
+
+    // Broad wraparound jewel compound eyes with twin specular glints
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = sp.eyeRim;
+      ctx.beginPath();
+      ctx.arc(side * 1.45, -6.2, 1.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = sp.eye;
+      ctx.beginPath();
+      ctx.arc(side * 1.4, -6.1, 1.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.beginPath();
+      ctx.arc(side * 1.4 - 0.38, -6.6, 0.52, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // Studio-crafted bioluminescent Firefly / Lightning Bug (3 morphs: Bayou Lime, Lantern Gold, Marsh Aqua)
+  public drawFireflySprite(
+    ctx: CanvasRenderingContext2D,
+    time: number,
+    scale: number = 1,
+    variantIndex: number = 0
+  ) {
+    const s = Math.max(0.65, Math.abs(scale));
+    const safeV = ((variantIndex % 3) + 3) % 3;
+    const glowPal = [
+      { outer: 'rgba(190, 242, 100, ', mid: 'rgba(217, 249, 157, ', core: '#fef9c3' },
+      { outer: 'rgba(250, 204, 21, ', mid: 'rgba(254, 240, 138, ', core: '#fffbeb' },
+      { outer: 'rgba(103, 232, 249, ', mid: 'rgba(165, 243, 252, ', core: '#ecfeff' },
+    ][safeV];
+    const pulse = 0.32 + 0.68 * Math.pow(0.5 + 0.5 * Math.sin(time * 3.8 + safeV * 1.7), 1.6);
+
+    // Zero-alloc pulsing bioluminescent lantern halo beneath the beetle sprite
+    ctx.save();
+    ctx.translate(0, Math.sin(time * 4.2 + safeV) * 2.2 * s);
+    ctx.fillStyle = `${glowPal.outer}${(pulse * 0.24).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(-4.2 * s, 2.2 * s, 12.5 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `${glowPal.mid}${(pulse * 0.38).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(-4.2 * s, 2.2 * s, 6.8 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    const bw = Math.ceil(54 * s);
+    const bh = Math.ceil(46 * s);
+    const thickness = Math.max(1.2, Math.min(2.0, 1.38 * Math.sqrt(s)));
+    if (this.lastRenderTime > 0) {
+      const period = 0.32;
+      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 6) % 6;
+      const qTime = (frameIdx / 6) * period;
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        `ffly_${safeV}_${Math.round(s * 6)}`,
+        frameIdx,
+        6,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => this._drawFireflySprite(octx, qTime, scale, safeV, glowPal.core),
+        thickness
+      );
+    } else {
+      this.drawCartoonOutlined(
+        ctx,
+        bw,
+        bh,
+        Math.ceil(bw / 2),
+        Math.ceil(bh / 2),
+        (octx) => this._drawFireflySprite(octx, time, scale, safeV, glowPal.core),
+        thickness
+      );
+    }
+    ctx.restore();
+  }
+
+  private _drawFireflySprite(
+    ctx: CanvasRenderingContext2D,
+    time: number,
+    scale: number,
+    variantIndex: number,
+    coreColor: string
+  ) {
+    ctx.save();
+    ctx.scale(scale, scale);
+    const wingBeat = Math.sin(time * 28) * 2.2;
+    const shellPal = [
+      { wing: '#365314', wingHi: '#65a30d', collar: '#f97316', lantern: '#bef264' },
+      { wing: '#451a03', wingHi: '#92400e', collar: '#fbbf24', lantern: '#fde047' },
+      { wing: '#164e63', wingHi: '#0e7490', collar: '#38bdf8', lantern: '#67e8f9' },
+    ][variantIndex];
+
+    // Fluttering translucent hindwings beneath raised elytra
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+    ctx.lineWidth = 0.55;
+    ctx.beginPath();
+    ctx.ellipse(-1.2, -4.4 + wingBeat * 0.45, 5.4, 2.0, -0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tucked beetle legs
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(0.8, 1.5); ctx.lineTo(-0.2, 4.4);
+    ctx.moveTo(2.4, 1.3); ctx.lineTo(2.1, 4.1);
+    ctx.stroke();
+
+    // Segmented glowing lantern abdomen tip
+    const abGrad = ctx.createLinearGradient(-7.6, -1, -1.6, 3.8);
+    abGrad.addColorStop(0, coreColor);
+    abGrad.addColorStop(0.55, shellPal.lantern);
+    abGrad.addColorStop(1, '#3f3f46');
+    ctx.fillStyle = abGrad;
+    ctx.beginPath();
+    ctx.ellipse(-4.0, 1.5, 4.2, 2.5, -0.22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Raised glossy elytra wing casing with gradient sheen
+    const elGrad = ctx.createLinearGradient(-4, -3.5, 2.5, 1.2);
+    elGrad.addColorStop(0, shellPal.wingHi);
+    elGrad.addColorStop(1, shellPal.wing);
+    ctx.fillStyle = elGrad;
+    ctx.beginPath();
+    ctx.ellipse(-0.2, -1.2, 4.9, 2.2, -0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(-0.6, -2.0, 2.2, 0.65, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Warm pronotum shield collar
+    ctx.fillStyle = shellPal.collar;
+    ctx.beginPath();
+    ctx.ellipse(3.6, -0.4, 2.1, 2.3, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark head, glossy eye & curved antennae
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.arc(5.4, 0.1, 1.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.beginPath();
+    ctx.arc(5.8, -0.35, 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(6.2, -0.8); ctx.quadraticCurveTo(7.4, -2.6, 8.6, -3.1);
+    ctx.moveTo(6.4, 0.2); ctx.quadraticCurveTo(7.9, -0.6, 8.9, -1.4);
+    ctx.stroke();
 
     ctx.restore();
   }
@@ -9203,8 +9553,12 @@ export class GameRenderer {
     ctx.arc(0.8, 3.9, 1.1, 0, Math.PI * 2);
     ctx.fill();
 
-    // Fuzzy striped abdomen
-    ctx.fillStyle = sp.body;
+    // Fuzzy striped abdomen with 3-stop golden gradient sheen
+    const beeGrad = ctx.createLinearGradient(0, -sp.ry, 0, sp.ry);
+    beeGrad.addColorStop(0, sp.pollen);
+    beeGrad.addColorStop(0.5, sp.body);
+    beeGrad.addColorStop(1, sp.thorax);
+    ctx.fillStyle = beeGrad;
     ctx.beginPath();
     ctx.ellipse(-0.4, 0.2, sp.rx, sp.ry, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -9212,17 +9566,23 @@ export class GameRenderer {
     // Velvety thorax collar
     ctx.fillStyle = sp.thorax;
     ctx.beginPath();
-    ctx.ellipse(2.4, -0.1, 2.3, 2.9, 0, 0, Math.PI * 2);
+    ctx.ellipse(2.4, -0.1, 2.4, 3.05, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(2.2, -1.6, 1.4, 0.85, -0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisp black bands & stinger
+    // Crisp contoured black bands & stinger
     ctx.fillStyle = sp.stripe;
-    ctx.fillRect(-3.2, -3.2, 1.5, 6.6);
-    ctx.fillRect(-0.6, -3.5, 1.6, 7.2);
     ctx.beginPath();
-    ctx.moveTo(-sp.rx - 0.2, 0.2);
-    ctx.lineTo(-sp.rx - 2.3, 0.4);
-    ctx.lineTo(-sp.rx - 0.2, 1.1);
+    ctx.ellipse(-3.0, 0.2, 0.95, sp.ry * 0.86, 0, 0, Math.PI * 2);
+    ctx.ellipse(-0.2, 0.2, 0.95, sp.ry * 0.96, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-sp.rx - 0.1, 0.1);
+    ctx.lineTo(-sp.rx - 2.4, 0.45);
+    ctx.lineTo(-sp.rx - 0.1, 1.15);
     ctx.closePath();
     ctx.fill();
 
@@ -9308,12 +9668,16 @@ export class GameRenderer {
     ctx.fillRect(-0.6, 3.9, 1.3, 2.1);
     ctx.fillRect(2.8, 3.6, 1.3, 2.1);
 
-    // Glossy domed elytra shell
-    ctx.fillStyle = sp.shell;
+    // Glossy domed elytra shell with 2-stop radial lacquer sheen
+    const ladyGrad = ctx.createRadialGradient(-2.0, -2.2, 0.8, -0.3, 0, 6.0);
+    ladyGrad.addColorStop(0, '#ffffff');
+    ladyGrad.addColorStop(0.22, sp.shell);
+    ladyGrad.addColorStop(1, sp.rim);
+    ctx.fillStyle = ladyGrad;
     ctx.strokeStyle = sp.rim;
-    ctx.lineWidth = 0.8;
+    ctx.lineWidth = 0.85;
     ctx.beginPath();
-    ctx.ellipse(-0.3, 0, 5.4, 4.7, 0, 0, Math.PI * 2);
+    ctx.ellipse(-0.3, 0, 5.5, 4.8, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
@@ -10427,80 +10791,88 @@ export class GameRenderer {
         ctx.globalAlpha = 0.45;
       }
 
-      // Scale OUTSIDE drawCartoonOutlined so the offscreen outline buffer is 2.76x smaller (276x248 vs 460x410)
+      // Scale & orientation OUTSIDE cached stamp so Left/Right facing and 360 spin share cached outline buffers!
       ctx.scale(bossScale, bossScale);
-      this.drawCartoonOutlined(ctx, 276, 248, 138, 130, (ctx) => {
 
       const isLeft = boss.facing === 'left';
-      if (isLeft) ctx.scale(-1, 1);
-
       const isStunned = boss.state === 'stunned';
       const isPreparingFire = boss.state === 'prepare_fire' || boss.state === 'inferno_flame';
       const isSlumpedLookingDown = false;
       const isEnragedLookingAtPlayer = false;
       const isFlyingAway = isDefeated && defeatSub === 'fly_away';
-    
-    // The boss ONLY gets burnt marks when we deflect his own fireballs at him!
-    // 1 fireball deflected: 1 burnt mark
-    // 2 fireballs deflected: 2 burnt marks
-    // 3 fireballs deflected: 3 burnt marks
-    const marks = boss.burntMarksCount ?? 0;
-    const isShakingOff = Boolean(boss.isShakingOff || (boss.shakeOffTimer && boss.shakeOffTimer > 0));
-    const isRegrowing = Boolean(boss.regrowGlowTimer && boss.regrowGlowTimer > 0);
+      const marks = boss.burntMarksCount ?? 0;
+      const isShakingOff = Boolean(boss.isShakingOff || (boss.shakeOffTimer && boss.shakeOffTimer > 0));
+      const isRegrowing = Boolean(boss.regrowGlowTimer && boss.regrowGlowTimer > 0);
+      const isTailWhipping = boss.state === 'tail_whipping';
+      const isPrepareTailWhip = boss.state === 'prepare_tail_whip';
 
-    // Rapid shake wobble when shaking off charred feathers and scales
-    if (isShakingOff) {
-      const shakeOffset = Math.sin(time * 50) * 6;
-      ctx.translate(shakeOffset, 0);
-    }
-
-    const tailSway = isStunned ? 0 : Math.sin(time * 5) * 0.28;
-
-    const isTailWhipping = boss.state === 'tail_whipping';
-    const isPrepareTailWhip = boss.state === 'prepare_tail_whip';
-
-    // 360 Tail Whip Spin Animation
-    let spinAngle = 0;
-    if (isTailWhipping) {
-      const progress = Math.min(1, boss.stateTimer / 0.75);
-      spinAngle = progress * Math.PI * 2; // Full 360 degree spin!
-      ctx.rotate(spinAngle);
-
-      // 360 Degree Whirlwind Slash Vortex Ring (layered translucent bands, zero radial gradient)
-      ctx.save();
-      ctx.rotate(-spinAngle);
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
-      ctx.lineWidth = 22;
-      ctx.beginPath();
-      ctx.arc(0, 0, 74, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.52)';
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.arc(0, 0, 82, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Spiraling 360 wind slash arcs
-      for (let a = 0; a < 4; a++) {
-        const arcStart = spinAngle * 2.5 + a * (Math.PI / 2);
-        ctx.strokeStyle = a % 2 === 0 ? '#38bdf8' : '#fde047';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 80 + a * 4, arcStart, arcStart + 1.1);
-        ctx.stroke();
+      if (isShakingOff) {
+        const shakeOffset = Math.sin(time * 50) * 6;
+        ctx.translate(shakeOffset, 0);
       }
-      ctx.restore();
-    } else if (isPrepareTailWhip) {
-      // Coiling windup tension before unleashing the 360 spin
-      const coil = Math.sin(boss.stateTimer * 16) * 0.15;
-      ctx.rotate(-0.35 + coil);
-    }
+
+      if (isTailWhipping) {
+        const progress = Math.min(1, boss.stateTimer / 0.75);
+        const spinAngle = progress * Math.PI * 2;
+        // 360 Degree Whirlwind Slash Vortex Ring (drawn smoothly outside stamp)
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+        ctx.lineWidth = 22;
+        ctx.beginPath();
+        ctx.arc(0, 0, 74, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.52)';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(0, 0, 82, 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (let a = 0; a < 4; a++) {
+          const arcStart = spinAngle * 2.5 + a * (Math.PI / 2);
+          ctx.strokeStyle = a % 2 === 0 ? '#38bdf8' : '#fde047';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 80 + a * 4, arcStart, arcStart + 1.1);
+          ctx.stroke();
+        }
+        ctx.rotate(spinAngle);
+      } else if (isPrepareTailWhip) {
+        const coil = Math.sin(boss.stateTimer * 16) * 0.15;
+        ctx.rotate(-0.35 + coil);
+      }
+
+      if (isLeft) ctx.scale(-1, 1);
+
+      const frameCount = 6;
+      const frameIdx = Math.floor(time * 9) % frameCount;
+      const poseTag =
+        isDefeated ? (isFlyingAway ? 'df' : 'dt') :
+        isStunned ? 'st' :
+        boss.state === 'clawing' ? 'cl' :
+        boss.state === 'prepare_claw' ? 'cp' :
+        boss.state === 'biting_platform' ? 'bt' :
+        boss.state === 'prepare_bite' ? 'bp' :
+        isPreparingFire ? 'fi' :
+        isTailWhipping ? 'tw' :
+        isPrepareTailWhip ? 'tp' :
+        'id';
+      const crownTier = boss.crownBroken ? 'b' : Math.min(4, boss.crownHits ?? 0);
+      const isCrownFlashing = (boss.crownHitFlash ?? 0) > 0;
+      const isVuln = !boss.crownBroken && !boss.crownHitThisAttack && (boss.state === 'clawing' || boss.state === 'biting_platform');
+      const isShielded = boss.crownHitThisAttack || boss.state === 'prepare_stomp' || boss.state === 'stomping_platform' || isPrepareTailWhip || isTailWhipping || isPreparingFire;
+      const crownVis = isVuln ? (Math.floor(time * 14) % 2 === 0 ? 'v0' : 'v1') : (isShielded ? 's' : 'n');
+      const stampKey = `cockatrice_${poseTag}_m${marks}_c${crownTier}_${crownVis}_f${isCrownFlashing ? 1 : 0}_r${isRegrowing ? 1 : 0}`;
+      const animPhase = (frameIdx / frameCount) * Math.PI * 2;
+      const cTime = animPhase / 5;
+
+      this.drawCyclicOutlinedStamp(ctx, stampKey, frameIdx, frameCount, 276, 248, 138, 130, (ctx) => {
+        const time = cTime;
+        const tailSway = isStunned ? 0 : Math.sin(animPhase) * 0.28;
 
     // 1. Serpentine Dragon Tail (Tapered S-curve emerald scales, golden dorsal barbs & fiery mace plume)
     let tailAngle = -0.35 + tailSway;
     let tailScaleW = 1;
     if (isTailWhipping) {
-      tailAngle = Math.sin(boss.stateTimer * 32) * 0.85;
+      tailAngle = Math.sin(animPhase * 2) * 0.85;
       tailScaleW = 1.35; // Elongated high-speed whip stretch!
     } else if (isPrepareTailWhip) {
       tailAngle = 0.75; // Coiled spring
@@ -10768,13 +11140,13 @@ export class GameRenderer {
     drawCockatriceLeg(15, true);
 
     // 4. Colossal Feathered Wyvern Wings (Swept Bone Spar, Magma Membrane & Jade Flight Plumes)
-    let wingFlap = isStunned ? 0.25 : boss.wingAngle;
+    let wingFlap = isStunned ? 0.25 : Math.sin(animPhase * 2) * 0.45;
     if (isSlumpedLookingDown) {
       wingFlap = 0.82;
     } else if (isEnragedLookingAtPlayer) {
       wingFlap = 0.15;
     } else if (isFlyingAway) {
-      wingFlap = Math.sin((boss.defeatTimer || 0) * 28) * 0.9;
+      wingFlap = Math.sin(animPhase * 2) * 0.85;
     }
 
     ctx.save();
@@ -10968,20 +11340,10 @@ export class GameRenderer {
 
     // GLEAMING ROYAL GOLD CROWN (Weak-Point Crown — ONLY vulnerable during Claw Slash & Fang Bite!)
     if (!boss.crownBroken) {
-      const crownFlash = (boss.crownHitFlash ?? 0) > 0;
+      const crownFlash = isCrownFlashing;
       const crownHits = boss.crownHits ?? 0;
-      const isCrownVulnerable =
-        !boss.crownHitThisAttack &&
-        (boss.state === 'clawing' ||
-        boss.state === 'biting_platform');
-      const isCrownShielded =
-        boss.crownHitThisAttack ||
-        boss.state === 'prepare_stomp' ||
-        boss.state === 'stomping_platform' ||
-        boss.state === 'prepare_tail_whip' ||
-        boss.state === 'tail_whipping' ||
-        boss.state === 'prepare_fire' ||
-        boss.state === 'inferno_flame';
+      const isCrownVulnerable = isVuln;
+      const isCrownShielded = isShielded;
       const crownPulse = 0.55 + Math.sin(time * (isCrownVulnerable ? 16 : 6)) * 0.38;
 
       // Radiant golden aura when vulnerable; dark protective barrier sheen when locked during Stomp/Tail Whip/Fire Beam
@@ -11015,7 +11377,7 @@ export class GameRenderer {
       ctx.restore();
 
       // Royal 5-Point Solid Gold Crown Spires
-      ctx.fillStyle = crownFlash || (isCrownVulnerable && Math.floor(time * 14) % 2 === 0)
+      ctx.fillStyle = crownFlash || crownVis === 'v0'
         ? '#fef08a'
         : (isCrownShielded ? '#d97706' : '#facc15');
       ctx.beginPath();
@@ -11110,7 +11472,8 @@ export class GameRenderer {
     ctx.fill();
 
     // Lower Beak / Jaw (Unhinges dramatically during roar, speech, and bite!)
-    const jawDrop = (isEnragedLookingAtPlayer ? 0.9 : (boss.jawOpen || 0)) * 18;
+    const stampJaw = isPreparingFire ? 1.0 : (boss.state === 'biting_platform' ? 0.85 : (boss.state === 'prepare_bite' ? (0.7 + Math.sin(animPhase * 2) * 0.2) : (isDefeated ? 0.9 : 0)));
+    const jawDrop = (isEnragedLookingAtPlayer ? 0.9 : stampJaw) * 18;
     ctx.fillStyle = '#d97706';
     ctx.beginPath();
     ctx.moveTo(headX + 10, headY + 5);
@@ -11237,26 +11600,25 @@ export class GameRenderer {
       ctx.fill();
     }
 
-    // 9. Stunned Dizzy Effect: 3 Sparkling Cartoon Stars spinning above head
-    if (isStunned) {
-      const starT = time * 5;
-      for (let s = 0; s < 3; s++) {
-        const starAngle = starT + (s * Math.PI * 2) / 3;
-        const starX = Math.cos(starAngle) * 42;
-        const starY = headY - 32 + Math.sin(starAngle) * 12;
-
-        ctx.fillStyle = '#facc15';
-        ctx.beginPath();
-        ctx.arc(starX, starY, 5.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(starX - 1.2, starY - 1.2, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
+    // 9. Stunned Dizzy Effect: 3 Sparkling Cartoon Stars (drawn live outside stamp if stunned)
       }, 1.45);
+      if (isStunned) {
+        const headY = -34;
+        const starT = time * 5;
+        for (let s = 0; s < 3; s++) {
+          const starAngle = starT + (s * Math.PI * 2) / 3;
+          const starX = Math.cos(starAngle) * 42;
+          const starY = headY - 32 + Math.sin(starAngle) * 12;
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(starX, starY, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(starX - 1.2, starY - 1.2, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.restore();
 
       // Crisp world-space Weak-Point Target Ring & Callout directly over the Gold Crown ONLY during Claw Slash & Fang Bite (before 1 hit is landed)!
@@ -11574,7 +11936,7 @@ export class GameRenderer {
     ctx.translate(smx, smy);
     ctx.rotate(flameAngle);
 
-    const segments = 12;
+    const segments = 7;
     const stepDist = flameReach / segments;
 
     // A. Outer Roaring Crimson & Orange Heat Cone
@@ -16739,7 +17101,7 @@ export class GameRenderer {
       }
     } else if (theme === 'fields' && !isSkyBlue) {
       // Cursed Boss Lair: glowing volcanic hearth embers rising slowly across the arena
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 10; i++) {
         const seed = i * 67.7;
         const ex = wrap(seed * 21 - camera.x * 0.35 + Math.sin(time * (1.2 + (i % 3) * 0.4) + seed) * 22, w + 40) - 20;
         const ey = h - wrap(seed * 17 + time * (24 + (i % 5) * 8), h + 40) + 10;
@@ -16785,6 +17147,41 @@ export class GameRenderer {
           ? `rgba(186, 230, 253, ${glint.toFixed(2)})`
           : `rgba(255, 255, 255, ${(glint * 0.85).toFixed(2)})`;
         ctx.fillRect(Math.round(sx), Math.round(sy), 3, 2);
+      }
+    } else if (theme === 'swamp') {
+      // Studio-crafted bioluminescent bayou fireflies & drifting ambient sparks
+      for (let i = 0; i < 6; i++) {
+        const seed = i * 83.7 + 19;
+        const fx = wrap(seed * 31 - camera.x * (0.34 + (i % 3) * 0.08) + Math.sin(time * (0.9 + (i % 3) * 0.2) + seed) * 44, w + 100) - 50;
+        const fy = 82 + ((i * 59) % Math.max(115, h - 165)) + Math.sin(time * (1.5 + (i % 3) * 0.35) + seed) * 20;
+        ctx.save();
+        ctx.translate(fx, fy);
+        if (Math.cos(time * 0.9 + seed) < 0) ctx.scale(-1, 1);
+        this.drawFireflySprite(ctx, time + i * 0.7, 0.78 + (i % 2) * 0.14, i % 3);
+        ctx.restore();
+      }
+      for (let i = 0; i < 10; i++) {
+        const seed = i * 67.3;
+        const fx = wrap(seed * 29 - camera.x * (0.24 + (i % 3) * 0.07) + Math.sin(time * 0.8 + seed) * 26, w + 80) - 40;
+        const fy = 85 + ((i * 51) % Math.max(120, h - 135)) + Math.sin(time * (1.4 + (i % 4) * 0.35) + seed) * 16;
+        const pulse = 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(time * (2.6 + (i % 3) * 0.9) + seed), 2);
+        ctx.fillStyle = `rgba(190, 242, 100, ${(pulse * 0.26).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(254, 249, 195, ${(pulse * 0.94).toFixed(2)})`;
+        ctx.fillRect(Math.round(fx - 1), Math.round(fy - 1), 2.5, 2.5);
+      }
+      // Studio-crafted hovering iridescent swamp dragonflies
+      for (let i = 0; i < 4; i++) {
+        const seed = i * 97.1 + 12;
+        const dx = wrap(seed * 41 - camera.x * 0.45 + Math.sin(time * 0.9 + i * 2) * 85, w + 120) - 60;
+        const dy = 115 + ((i * 63) % 185) + Math.cos(time * 2.2 + seed) * 18;
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.rotate(Math.cos(time * 0.9 + i * 2) >= 0 ? 0.55 : -0.55);
+        this.drawDragonflySprite(ctx, time + i * 0.45, 0.88 + (i % 2) * 0.14, i % 3);
+        ctx.restore();
       }
     } else {
       // Plains / Coop / Trail / Juvenile / Restored Green Fields: warm sunlight beams, golden pollen & drifting petals/dandelions
@@ -18322,6 +18719,1148 @@ export class GameRenderer {
       ctx.restore();
     }
     ctx.restore();
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // WORLD 9: THE SWAMP LANDS (Bayou Water, Mudbanks, Crocs, Gators, Fish & Plants)
+  // ═══════════════════════════════════════════════════════════════════════
+
+  private renderSwampBackground(camera: Camera, time: number, levelId: number = 41) {
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const waterTopY = Math.round(240 - camera.y);
+
+    // 1. Misty bayou twilight sky (warm chartreuse horizon fading into deep cypress canopy green)
+    const skyH = Math.max(1, waterTopY);
+    const skyBucket = Math.round(skyH / 8) * 8;
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `sky_swamp_${skyBucket}`,
+      0, 0, 0, Math.max(1, skyBucket),
+      [[0, '#0f291e'], [0.42, '#1f4e3d'], [0.76, '#4d7c54'], [1, '#a3b86c']]
+    );
+    ctx.fillRect(0, 0, w, waterTopY + 6);
+
+    // Soft bayou moon/sun haze behind the cypress mist (zero per-frame gradient alloc!)
+    const orbX = Math.round(w * 0.72 - (camera.x * 0.03) % 240);
+    const orbY = Math.round(Math.max(48, waterTopY * 0.48));
+    ctx.fillStyle = 'rgba(190, 242, 100, 0.09)';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 108, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(217, 249, 157, 0.16)';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 64, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.30)';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = levelId === 45 ? '#fde68a' : '#ecfccb';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Distant layered bald cypress silhouettes & hanging Spanish moss curtains
+    const layerSpeeds = [0.1, 0.22];
+    layerSpeeds.forEach((spd, li) => {
+      const stride = li === 0 ? 150 : 210;
+      const start = Math.floor((camera.x * spd) / stride) - 1;
+      const count = Math.ceil(w / stride) + 3;
+      ctx.fillStyle = li === 0 ? 'rgba(15, 41, 30, 0.58)' : 'rgba(10, 31, 22, 0.76)';
+      for (let i = 0; i < count; i++) {
+        const idx = start + i;
+        const hash = Math.abs(Math.sin(idx * 12.9898 + li * 78.233) * 43758.5453) % 1;
+        const tx = Math.round(idx * stride - camera.x * spd + hash * 45);
+        const trunkW = (li === 0 ? 16 : 24) + hash * 12;
+        const canopyH = (li === 0 ? 85 : 120) + hash * 55;
+        // Flared buttress trunk
+        ctx.beginPath();
+        ctx.moveTo(tx - trunkW * 0.9, waterTopY + 8);
+        ctx.quadraticCurveTo(tx - trunkW * 0.35, waterTopY - 35, tx - trunkW * 0.3, waterTopY - canopyH);
+        ctx.lineTo(tx + trunkW * 0.3, waterTopY - canopyH);
+        ctx.quadraticCurveTo(tx + trunkW * 0.35, waterTopY - 35, tx + trunkW * 0.9, waterTopY + 8);
+        ctx.closePath();
+        ctx.fill();
+        // Flat broad cypress crown
+        ctx.beginPath();
+        ctx.ellipse(tx, waterTopY - canopyH, 48 + hash * 28, 22 + hash * 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Hanging Spanish moss drapes swaying gently
+        if (li === 1) {
+          const mossSway = Math.sin(time * 1.1 + idx) * 3;
+          for (let m = -2; m <= 2; m++) {
+            const mx = tx + m * 18;
+            const mh = 22 + ((Math.abs(idx + m) * 11) % 24);
+            ctx.beginPath();
+            ctx.moveTo(mx - 3, waterTopY - canopyH + 10);
+            ctx.quadraticCurveTo(mx + mossSway, waterTopY - canopyH + 10 + mh * 0.55, mx + mossSway * 1.3, waterTopY - canopyH + 10 + mh);
+            ctx.quadraticCurveTo(mx + 4 + mossSway, waterTopY - canopyH + 10 + mh * 0.5, mx + 3, waterTopY - canopyH + 10);
+            ctx.fill();
+          }
+        }
+      }
+    });
+
+    // Low drifting marsh mist ribbon along horizon
+    ctx.fillStyle = 'rgba(217, 249, 157, 0.14)';
+    for (let i = 0; i < 6; i++) {
+      const mx = ((i * 260 - camera.x * 0.18 + time * (8 + (i % 3) * 3)) % (w + 320)) - 160;
+      ctx.beginPath();
+      ctx.ellipse(mx, waterTopY - 6 - (i % 2) * 10, 140, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Murky emerald bayou water base extending beneath
+    const waterBgBucket = Math.round(waterTopY / 8) * 8;
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `water_swamp_bg_${waterBgBucket}_${h}`,
+      0, waterBgBucket, 0, h,
+      [[0, '#1e4d3b'], [0.3, '#143b2e'], [0.72, '#0d2920'], [1, '#071a14']]
+    );
+    ctx.fillRect(0, waterTopY, w, Math.max(0, h - waterTopY + 40));
+
+    // Gently undulating murky shoreline foam ribbon
+    ctx.fillStyle = '#071510';
+    for (let x = 0; x < w; x += 24) {
+      const wy = Math.sin((x + camera.x) * 0.04 + time * 2.5) * 2.5;
+      ctx.fillRect(Math.round(x) - 1, Math.round(waterTopY + wy - 2), 20, 5);
+    }
+    ctx.fillStyle = '#65a30d';
+    for (let x = 0; x < w; x += 24) {
+      const wy = Math.sin((x + camera.x) * 0.04 + time * 2.5) * 2.5;
+      ctx.fillRect(Math.round(x), Math.round(waterTopY + wy - 1), 16, 3);
+    }
+  }
+
+  public renderSwampWater(
+    waterStartX: number,
+    waterLevelY: number,
+    worldWidth: number,
+    camera: Camera,
+    time: number
+  ) {
+    const ctx = this.ctx;
+    const startSX = Math.max(0, waterStartX - camera.x);
+    const endSX = Math.min(this.canvas.width, worldWidth - camera.x);
+    if (endSX <= startSX) return;
+
+    const topY = Math.round((waterLevelY - 145) - camera.y);
+    const waterH = Math.max(0, this.canvas.height - topY + 40);
+
+    ctx.save();
+    const waterTopBucket = Math.round(topY / 8) * 8;
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `water_swamp_${waterTopBucket}_${this.canvas.height}`,
+      0, waterTopBucket, 0, this.canvas.height,
+      [[0, 'rgba(38, 92, 64, 0.88)'], [0.3, 'rgba(22, 64, 48, 0.93)'], [0.72, 'rgba(13, 44, 34, 0.96)'], [1, 'rgba(7, 26, 20, 0.99)']]
+    );
+    ctx.fillRect(startSX, topY, endSX - startSX, waterH);
+
+    // Murky algae / moss crest line
+    ctx.fillStyle = '#071510';
+    for (let x = startSX; x < endSX; x += 24) {
+      const wy = Math.sin((x + camera.x) * 0.04 + time * 2.6) * 2.5;
+      ctx.fillRect(Math.round(x) - 1, Math.round(topY + wy - 2), 20, 5);
+    }
+    ctx.fillStyle = '#84cc16';
+    for (let x = startSX; x < endSX; x += 24) {
+      const wy = Math.sin((x + camera.x) * 0.04 + time * 2.6) * 2.5;
+      ctx.fillRect(Math.round(x), Math.round(topY + wy - 1), 16, 3);
+    }
+
+    // Slow emerald bayou ripple bands & duckweed flecks
+    for (let row = 0; row < 6; row++) {
+      const rowY = topY + 30 + row * 40;
+      ctx.fillStyle = row % 2 === 0 ? 'rgba(132, 204, 22, 0.16)' : 'rgba(163, 230, 53, 0.10)';
+      const offset = (time * (12 + (row % 3) * 5)) % 92;
+      for (let x = startSX - offset; x < endSX; x += 92) {
+        if (x + 36 < startSX) continue;
+        const dx = Math.max(startSX, x);
+        ctx.fillRect(Math.round(dx), Math.round(rowY + Math.sin(time * 2 + x * 0.025) * 2), 34, 3);
+      }
+    }
+
+    // Floating duckweed mats near the waterline
+    const stride = 190;
+    const firstD = Math.floor((startSX + camera.x) / stride);
+    const lastD = Math.ceil((endSX + camera.x) / stride);
+    for (let d = firstD; d <= lastD; d++) {
+      const hash = Math.abs(Math.sin(d * 41.7) * 9999) % 1;
+      const wx = d * stride + hash * 120 - camera.x;
+      const wy = topY + 14 + (hash * 210);
+      if (wx < startSX - 30 || wx > endSX + 30) continue;
+      ctx.fillStyle = 'rgba(101, 163, 13, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(wx, wy, 12 + hash * 10, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(190, 242, 100, 0.45)';
+      ctx.beginPath();
+      ctx.arc(wx - 4, wy - 1, 2.2, 0, Math.PI * 2);
+      ctx.arc(wx + 5, wy + 0.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Submerged bog reeds & tangled cypress roots along bottom
+    const reedStride = 165;
+    const firstR = Math.floor((startSX + camera.x) / reedStride);
+    const lastR = Math.ceil((endSX + camera.x) / reedStride);
+    const floorY = this.canvas.height - 2;
+    for (let r = firstR; r <= lastR; r++) {
+      const rx = r * reedStride + 40 - camera.x;
+      if (rx < startSX - 35 || rx > endSX + 35) continue;
+      ctx.save();
+      ctx.translate(rx, floorY);
+      this.drawPlantSprite(ctx, 'swamp_lily_cattail', time + r * 0.55, 1.15, Math.abs(r) % 3, false);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  public renderSwampIslands(islands: SwampIsland[], camera: Camera, time: number) {
+    const ctx = this.ctx;
+    islands.forEach((isl, idx) => {
+      const sx = isl.x - camera.x;
+      const sy = isl.y - camera.y;
+      if (sx + isl.width < -100 || sx > this.canvas.width + 100) return;
+
+      const cx = sx + isl.width / 2;
+      const cy = sy + isl.height / 2;
+      const rx = isl.width / 2;
+      const ry = isl.height / 2;
+
+      ctx.save();
+      // Gentle muddy water ring around the mudbank
+      const ripple = 2.5 + Math.sin(time * 2.2 + idx * 1.7) * 1.6;
+      ctx.strokeStyle = 'rgba(190, 242, 100, 0.34)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 4, rx + ripple + 4, ry + ripple * 0.7 + 3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dark shoreline shadow underneath mudbank
+      ctx.fillStyle = '#071a14';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 6, rx + 2, ry + 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Peat-brown mudbank ledge base
+      ctx.fillStyle = '#4a3019';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 2, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Upper warm wet-mud shelf
+      ctx.fillStyle = '#6b4726';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 2, rx * 0.94, ry * 0.84, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Lush mossy emerald turf crown (with rounded irregular lobes)
+      ctx.fillStyle = '#3f6212';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 4, rx * 0.88, ry * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#65a30d';
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.08, cy - 6, rx * 0.74, ry * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sunlit moss highlight patch
+      ctx.fillStyle = 'rgba(190, 242, 100, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.2, cy - 8, rx * 0.38, ry * 0.24, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stepping stones & tiny mud-bank roots
+      ctx.fillStyle = '#57534e';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(cx + rx * 0.36, cy + ry * 0.16, 7, 4, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.42, cy + ry * 0.22, 5.5, 3.2, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Crisp swamp grass tufts poking around the mudbank rim
+      ctx.strokeStyle = '#84cc16';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      for (let g = 0; g < 5; g++) {
+        const ang = (g / 5) * Math.PI * 2 + 0.4;
+        const gx = cx + Math.cos(ang) * rx * 0.72;
+        const gy = cy - 3 + Math.sin(ang) * ry * 0.58;
+        const sway = Math.sin(time * 2.5 + g + idx) * 2;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.quadraticCurveTo(gx - 3 + sway, gy - 6, gx - 5 + sway, gy - 9);
+        ctx.moveTo(gx, gy);
+        ctx.quadraticCurveTo(gx + 3 + sway, gy - 7, gx + 4 + sway, gy - 10);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    });
+  }
+
+  public renderSwampPlants(plants: SwampPlant[], camera: Camera, time: number, layer: 'back' | 'water') {
+    const ctx = this.ctx;
+    plants.forEach(p => {
+      const isWater = p.kind === 'lily_pad' || p.kind === 'cattails';
+      if ((layer === 'water') !== isWater) return;
+      const sx = Math.round(p.x - camera.x);
+      const sy = Math.round(p.y - camera.y);
+      if (sx < -120 || sx > this.canvas.width + 120) return;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      const sc = p.scale || 1;
+      if (p.kind === 'lily_pad') {
+        const bob = Math.sin(time * 2.0 + p.variant) * 1.8;
+        ctx.translate(0, bob);
+        // Lily pad shadow
+        ctx.fillStyle = 'rgba(7, 26, 20, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(2, 3, 18 * sc, 9 * sc, 0, 0.25, Math.PI * 2 - 0.15);
+        ctx.lineTo(2, 3);
+        ctx.closePath();
+        ctx.fill();
+        // Rich green notched lily pad
+        ctx.fillStyle = p.variant % 2 === 0 ? '#15803d' : '#16a34a';
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 17 * sc, 8.5 * sc, 0, 0.22, Math.PI * 2 - 0.18);
+        ctx.lineTo(0, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Radial vein highlights
+        ctx.strokeStyle = 'rgba(190, 242, 100, 0.55)';
+        ctx.lineWidth = 1;
+        for (const a of [1.2, 2.2, 3.1, 4.1, 5.0]) {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * 13 * sc, Math.sin(a) * 6.5 * sc);
+          ctx.stroke();
+        }
+        // Optional blooming water lily lotus flower
+        if (p.variant % 2 === 0) {
+          const petalCol = p.variant % 4 === 0 ? '#f472b6' : '#fef08a';
+          const petalHi = p.variant % 4 === 0 ? '#fbcfe8' : '#fefce8';
+          ctx.fillStyle = petalCol;
+          ctx.strokeStyle = '#09090b';
+          ctx.lineWidth = 1.0;
+          for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2 + Math.sin(time * 0.8 + p.variant) * 0.05;
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(ang) * 4.5 * sc, -2 * sc + Math.sin(ang) * 2.5 * sc, 4.2 * sc, 2.2 * sc, ang, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.fillStyle = petalHi;
+          ctx.beginPath();
+          ctx.arc(0, -2 * sc, 2.6 * sc, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (p.kind === 'cattails') {
+        this.drawPlantSprite(ctx, 'swamp_lily_cattail', time + p.variant * 0.5, sc, p.variant, false);
+      } else if (p.kind === 'cypress') {
+        this.drawPlantSprite(ctx, 'swamp_cypress', time + p.variant * 0.6, sc, p.variant, false);
+      } else if (p.kind === 'willow') {
+        this.drawPlantSprite(ctx, 'swamp_willow', time + p.variant * 0.6, sc, p.variant, false);
+      } else if (p.kind === 'mangrove') {
+        this.drawPlantSprite(ctx, 'swamp_mangrove', time + p.variant * 0.6, sc, p.variant, false);
+      } else {
+        // venus_flytrap or swamp_fern
+        this.drawPlantSprite(ctx, 'swamp_flytrap', time + p.variant * 0.4, sc, p.kind === 'swamp_fern' ? 1 : 0, false);
+      }
+      ctx.restore();
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // STUDIO-CRAFTED SWAMP FROGS (Bayou Bullfrog, Mossy Tree Frog, Golden Marsh Toad)
+  // ═══════════════════════════════════════════════════════════════════════
+
+  public drawSwampFrogSprite(
+    ctx: CanvasRenderingContext2D,
+    animTime: number,
+    scale: number = 1,
+    flipLeft: boolean = false,
+    variantIndex: number = 0,
+    pose: 'idle' | 'croaking' | 'hopping' | 'tongue' = 'idle',
+    croakAmount: number = 0
+  ) {
+    const s = Math.max(0.75, Math.abs(scale));
+    const bw = Math.ceil(54 * s);
+    const bh = Math.ceil(46 * s);
+    const thickness = Math.max(1.3, Math.min(2.2, 1.55 * Math.sqrt(s)));
+    const safeV = ((variantIndex % 3) + 3) % 3;
+    const isHopping = pose === 'hopping';
+    const isCroaking = pose === 'croaking' || croakAmount > 0.15;
+    if (this.lastRenderTime > 0 && !isCroaking) {
+      const period = isHopping ? 0.48 : 1.6;
+      const frameIdx = Math.floor(((((animTime % period) + period) % period) / period) * 6) % 6;
+      const qTime = (frameIdx / 6) * period;
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        `frog_${safeV}_${flipLeft ? 1 : 0}_${isHopping ? 'h' : pose === 'tongue' ? 't' : 'i'}_${Math.round(s * 6)}`,
+        frameIdx,
+        6,
+        bw,
+        bh,
+        Math.ceil(bw * 0.5),
+        Math.ceil(bh * 0.7),
+        (octx) => this._drawSwampFrogBody(octx, qTime, scale, flipLeft, safeV, pose, 0),
+        thickness
+      );
+      return;
+    }
+    this.drawCartoonOutlined(
+      ctx,
+      bw,
+      bh,
+      Math.ceil(bw * 0.5),
+      Math.ceil(bh * 0.7),
+      (octx) => this._drawSwampFrogBody(octx, animTime, scale, flipLeft, safeV, pose, croakAmount),
+      thickness
+    );
+  }
+
+  private _drawSwampFrogBody(
+    ctx: CanvasRenderingContext2D,
+    animTime: number,
+    scale: number,
+    flipLeft: boolean,
+    variantIndex: number,
+    pose: 'idle' | 'croaking' | 'hopping' | 'tongue',
+    croakAmount: number
+  ) {
+    const palettes = [
+      // 0: Green Bayou Bullfrog
+      { top: '#15803d', mid: '#22c55e', belly: '#fef9c3', spot: '#14532d', sac: '#fde047', eye: '#facc15', toe: '#166534' },
+      // 1: Mossy Tree Frog
+      { top: '#4d7c0f', mid: '#a3e635', belly: '#ecfccb', spot: '#0d9488', sac: '#d9f99d', eye: '#fb923c', toe: '#f97316' },
+      // 2: Golden Marsh Toad
+      { top: '#92400e', mid: '#d97706', belly: '#fef3c7', spot: '#451a03', sac: '#fde68a', eye: '#f59e0b', toe: '#78350f' },
+    ];
+    const pal = palettes[variantIndex];
+    const breath = pose === 'idle' ? Math.sin(animTime * 4.2) * 0.55 : 0;
+    const isHopping = pose === 'hopping';
+
+    ctx.save();
+    ctx.scale(flipLeft ? -scale : scale, scale);
+
+    // Back far webbed hind leg
+    ctx.fillStyle = pal.top;
+    if (isHopping) {
+      ctx.beginPath();
+      ctx.ellipse(-11.5, 4.5, 8.2, 3.0, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.toe;
+      ctx.beginPath();
+      ctx.moveTo(-18, 6.2); ctx.lineTo(-22.5, 9.0); ctx.lineTo(-19.5, 4.2); ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.ellipse(-7.8, 3.2, 6.2, 4.1, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Plump curved amphibian body with 3-stop dorsal gradient
+    const bGrad = ctx.createLinearGradient(0, -10.5, 0, 6.5);
+    bGrad.addColorStop(0, pal.top);
+    bGrad.addColorStop(0.58, pal.mid);
+    bGrad.addColorStop(1, pal.belly);
+    ctx.fillStyle = bGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -1.2 - breath * 0.4, 10.6, 6.8 + breath * 0.35, isHopping ? -0.24 : -0.06, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft creamy underbelly patch
+    ctx.fillStyle = pal.belly;
+    ctx.beginPath();
+    ctx.ellipse(2.6, 2.8, 7.2, 2.8, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mottled dorsal camouflage spots
+    ctx.fillStyle = pal.spot;
+    ctx.beginPath();
+    ctx.ellipse(-4.6, -4.4, 2.1, 1.3, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(-0.4, -5.0, 1.7, 1.1, 0.15, 0, Math.PI * 2);
+    ctx.ellipse(-6.5, -1.5, 1.4, 1.0, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head dome sloping into snout
+    const hGrad = ctx.createLinearGradient(4, -9, 10, 2);
+    hGrad.addColorStop(0, pal.mid);
+    hGrad.addColorStop(1, pal.top);
+    ctx.fillStyle = hGrad;
+    ctx.beginPath();
+    ctx.ellipse(6.8, -3.5, 6.2, 4.7, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inflating glowing vocal sac during croak!
+    const sacR = Math.max(0, Math.min(1, croakAmount));
+    if (sacR > 0.08 || pose === 'croaking') {
+      const puff = pose === 'croaking' ? Math.max(0.55, sacR) : sacR;
+      const sg = ctx.createRadialGradient(8.4, 1.0, 1, 8.8, 1.8, 4.8 * (0.6 + puff * 0.7));
+      sg.addColorStop(0, '#fffbeb');
+      sg.addColorStop(0.6, pal.sac);
+      sg.addColorStop(1, pal.mid);
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(8.8, 1.9, 3.6 + puff * 3.8, 2.8 + puff * 2.8, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp wide frog mouth smile line (opens slightly when flicking tongue)
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 1.05;
+    if (pose === 'tongue') {
+      ctx.fillStyle = '#9f1239';
+      ctx.beginPath();
+      ctx.ellipse(11.6, -2.0, 2.5, 1.6, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(6.2, -1.6);
+      ctx.quadraticCurveTo(9.8, -0.9, 12.6, -2.1);
+      ctx.stroke();
+    }
+
+    // Bulging glossy eyes on top of skull with horizontal pupil & bright highlight
+    for (const exOff of [3.5, 8.2]) {
+      const ey = exOff < 5 ? -8.2 : -8.5;
+      ctx.fillStyle = pal.top;
+      ctx.beginPath();
+      ctx.arc(exOff, ey, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.eye;
+      ctx.beginPath();
+      ctx.arc(exOff + 0.2, ey + 0.1, 2.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.ellipse(exOff + 0.45, ey + 0.15, 1.25, 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(exOff - 0.35, ey - 0.85, 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Front gripping leg & splayed suction toes
+    ctx.fillStyle = pal.mid;
+    ctx.beginPath();
+    ctx.ellipse(4.8, 3.6 + (isHopping ? -1.4 : 0), 2.3, 4.4, isHopping ? -0.42 : -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.toe;
+    ctx.beginPath();
+    ctx.arc(5.8, 7.2 + (isHopping ? -2.2 : 0), 1.0, 0, Math.PI * 2);
+    ctx.arc(7.6, 6.8 + (isHopping ? -2.6 : 0), 0.95, 0, Math.PI * 2);
+    ctx.arc(4.0, 7.0 + (isHopping ? -2.0 : 0), 0.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Near webbed hind thigh & foot
+    const legGrad = ctx.createLinearGradient(-10, -2, -2, 8);
+    legGrad.addColorStop(0, pal.mid);
+    legGrad.addColorStop(1, pal.top);
+    ctx.fillStyle = legGrad;
+    if (isHopping) {
+      ctx.beginPath();
+      ctx.ellipse(-9.5, 5.2, 7.6, 2.8, -0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.toe;
+      ctx.beginPath();
+      ctx.moveTo(-15.5, 7.5); ctx.lineTo(-20.2, 10.6); ctx.lineTo(-17.4, 5.8); ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.ellipse(-5.2, 3.8, 5.8, 3.6, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.toe;
+      ctx.beginPath();
+      ctx.ellipse(-2.0, 7.1, 4.2, 1.35, 0.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Wet specular back sheen
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(-2.2, -5.6, 3.8, 0.95, -0.12, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  public renderSwampFrogs(frogs: SwampFrog[], camera: Camera, time: number) {
+    const ctx = this.ctx;
+    frogs.forEach(f => {
+      const sx = Math.round(f.x - camera.x);
+      const sy = Math.round(f.y - camera.y);
+      if (sx < -80 || sx > this.canvas.width + 80) return;
+
+      const bob = f.onWater && f.state !== 'hopping' ? Math.sin(time * 2.0 + f.variantIndex) * 1.8 : 0;
+      const hopArc = f.state === 'hopping' ? Math.sin(f.hopProgress * Math.PI) * 28 : 0;
+      const drawY = sy + bob - hopArc;
+
+      ctx.save();
+      // Ground/lily-pad contact shadow
+      const shScale = Math.max(0.45, 1 - hopArc / 48);
+      ctx.fillStyle = 'rgba(7, 26, 20, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy + bob + 5, 13 * f.scale * shScale, 4.2 * f.scale * shScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gentle croak soundwave ring around vocalizing frog
+      if (f.state === 'croaking' && f.croakAmount > 0.25) {
+        const ringR = 14 + (1 - f.croakAmount) * 18;
+        ctx.strokeStyle = `rgba(217, 249, 157, ${(f.croakAmount * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(sx, drawY + 2, ringR * f.scale, ringR * 0.5 * f.scale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Snappy pink tongue flicking up toward a flying bug!
+      if (f.state === 'tongue' && f.tongueProgress > 0) {
+        const ext = Math.sin(f.tongueProgress * Math.PI);
+        const dir = f.facing === 'right' ? 1 : -1;
+        const tx = sx + dir * (12 * f.scale + ext * 34);
+        const ty = drawY - 4 * f.scale - ext * 26;
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 4.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sx + dir * 10 * f.scale, drawY - 2 * f.scale);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(sx + dir * 10 * f.scale, drawY - 2 * f.scale);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.fillStyle = '#fda4af';
+        ctx.beginPath();
+        ctx.arc(tx, ty, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.translate(sx, drawY - 4 * f.scale);
+      this.drawSwampFrogSprite(
+        ctx,
+        time + f.variantIndex * 0.7,
+        f.scale,
+        f.facing === 'left',
+        f.variantIndex,
+        f.state,
+        f.croakAmount
+      );
+      ctx.restore();
+    });
+  }
+
+  public drawSwampReptileSprite(
+    ctx: CanvasRenderingContext2D,
+    kind: SwampReptileKind,
+    animTime: number,
+    scale: number = 1,
+    flipLeft: boolean = false,
+    variantIndex: number = 0,
+    pose: 'swimming' | 'walking' | 'resting' | 'lunging' = 'swimming'
+  ) {
+    const s = Math.max(0.75, Math.abs(scale));
+    const bw = Math.ceil(128 * s);
+    const bh = Math.ceil(74 * s);
+    const thickness = Math.max(1.5, Math.min(2.5, 1.75 * Math.sqrt(s)));
+    const safeVariant = ((variantIndex % 3) + 3) % 3;
+    if (this.lastRenderTime > 0) {
+      const freq = pose === 'lunging' ? 14 : pose === 'walking' ? 9 : pose === 'resting' ? 1.4 : 6.2;
+      const period = (Math.PI * 2) / freq;
+      const norm = ((animTime % period) + period) % period;
+      const frameIdx = Math.floor((norm / period) * 10) % 10;
+      const qTime = (frameIdx / 10) * period;
+      const baseKey = `swamprep_${kind}_${flipLeft ? 1 : 0}_${safeVariant}_${pose}_${Math.round(s * 6)}`;
+      this.drawCyclicOutlinedStamp(
+        ctx,
+        baseKey,
+        frameIdx,
+        10,
+        bw,
+        bh,
+        Math.ceil(bw * 0.52),
+        Math.ceil(bh * 0.56),
+        (octx) => this._drawSwampReptileSprite(octx, kind, qTime, scale, flipLeft, safeVariant, pose),
+        thickness
+      );
+      return;
+    }
+    this.drawCartoonOutlined(
+      ctx,
+      bw,
+      bh,
+      Math.ceil(bw * 0.52),
+      Math.ceil(bh * 0.56),
+      (octx) => this._drawSwampReptileSprite(octx, kind, animTime, scale, flipLeft, safeVariant, pose),
+      thickness
+    );
+  }
+
+  private _drawSwampReptileSprite(
+    octx: CanvasRenderingContext2D,
+    kind: SwampReptileKind,
+    animTime: number,
+    scale: number = 1,
+    flipLeft: boolean = false,
+    variantIndex: number = 0,
+    pose: 'swimming' | 'walking' | 'resting' | 'lunging' = 'swimming'
+  ) {
+    const isCroc = kind === 'crocodile';
+    // Handcrafted Studio Palettes matching Sharks, Wolves, Bears & Falcons!
+    const palettes = isCroc
+      ? [
+          { top: '#3f5a2d', mid: '#5a7841', low: '#314622', belly: '#e5d4a1', bellyShade: '#bfa66d', scute: '#26381b', scuteHi: '#7c9c59', stripe: 'rgba(20, 32, 14, 0.34)', eye: '#f59e0b', gum: '#be123c' },
+          { top: '#53622d', mid: '#74843d', low: '#3e4a20', belly: '#eadcb0', bellyShade: '#c2ae74', scute: '#2f3817', scuteHi: '#99ab56', stripe: 'rgba(30, 36, 12, 0.32)', eye: '#fbbf24', gum: '#e11d48' },
+          { top: '#3c4f37', mid: '#576d4f', low: '#2b3a27', belly: '#d8cfb0', bellyShade: '#aea382', scute: '#202e1d', scuteHi: '#7d9674', stripe: 'rgba(18, 28, 16, 0.36)', eye: '#facc15', gum: '#9f1239' },
+        ]
+      : [
+          { top: '#1d332a', mid: '#2f4d41', low: '#15251e', belly: '#b2c2b2', bellyShade: '#7d927e', scute: '#0e1d17', scuteHi: '#4e7565', stripe: 'rgba(7, 17, 13, 0.38)', eye: '#fde047', gum: '#be123c' },
+          { top: '#24352f', mid: '#3a5047', low: '#1a2823', belly: '#bcc6bc', bellyShade: '#879687', scute: '#121d19', scuteHi: '#5b766c', stripe: 'rgba(10, 18, 15, 0.38)', eye: '#bef264', gum: '#e11d48' },
+          { top: '#1e2b33', mid: '#30434e', low: '#151f26', belly: '#a8bac4', bellyShade: '#768d99', scute: '#0f171d', scuteHi: '#4e6878', stripe: 'rgba(7, 14, 19, 0.40)', eye: '#facc15', gum: '#9f1239' },
+        ];
+    const pal = palettes[Math.abs(variantIndex) % palettes.length];
+    const s = Math.max(0.75, Math.abs(scale));
+    const tailWag = pose === 'resting' ? Math.sin(animTime * 1.4) * 1.5 : Math.sin(animTime * (pose === 'lunging' ? 14 : 6.2)) * 5.2;
+    const step = pose === 'walking' ? Math.sin(animTime * 9) * 5.2 : 0;
+    const breath = pose === 'resting' ? Math.sin(animTime * 1.4) * 0.65 : 0;
+    const jawOpen = pose === 'lunging' ? 0.42 : (pose === 'resting' ? 0.02 : 0.07 + Math.sin(animTime * 6.2) * 0.02);
+
+    octx.save();
+    octx.scale(flipLeft ? -s : s, s);
+
+    // 1. Tapered Muscular Armored Tail with Countershading & Sawtooth Crest Plates
+    const tailGrad = octx.createLinearGradient(-48, -8, -12, 8);
+    tailGrad.addColorStop(0, pal.low);
+    tailGrad.addColorStop(0.55, pal.mid);
+    tailGrad.addColorStop(1, pal.top);
+    octx.fillStyle = tailGrad;
+    octx.beginPath();
+    octx.moveTo(-13, -6);
+    octx.quadraticCurveTo(-30, -4.5 + tailWag * 0.38, -48, tailWag);
+    octx.quadraticCurveTo(-32, 6.5 + tailWag * 0.42, -13, 7.5);
+    octx.closePath();
+    octx.fill();
+    // Tail pale under-edge
+    octx.fillStyle = pal.bellyShade;
+    octx.beginPath();
+    octx.moveTo(-14, 4);
+    octx.quadraticCurveTo(-29, 5.2 + tailWag * 0.4, -44, tailWag + 1.2);
+    octx.quadraticCurveTo(-30, 6.8 + tailWag * 0.42, -14, 7.5);
+    octx.closePath();
+    octx.fill();
+    // Sawtooth caudal ridge osteoderms
+    for (let i = 0; i < 5; i++) {
+      const tx = -18 - i * 6;
+      const ty = tailWag * (i / 5.5) - 4.2 + i * 0.35;
+      const th = 5.4 - i * 0.55;
+      octx.fillStyle = pal.scute;
+      octx.beginPath();
+      octx.moveTo(tx - 2.8, ty + 2.5);
+      octx.lineTo(tx, ty - th);
+      octx.lineTo(tx + 2.8, ty + 2.5);
+      octx.closePath();
+      octx.fill();
+      octx.fillStyle = pal.scuteHi;
+      octx.fillRect(tx - 0.6, ty - th + 1.4, 1.2, th * 0.65);
+    }
+
+    // 2. Back legs (slightly darker for 3D depth)
+    const legDrop = pose === 'walking' ? 11.5 : (pose === 'resting' ? 6.5 : 5);
+    const drawLeg = (lx: number, ly: number, isFront: boolean, backShade: boolean) => {
+      octx.fillStyle = backShade ? pal.low : pal.mid;
+      octx.beginPath();
+      octx.roundRect(lx - 4.4, ly, 8.8, legDrop, 3.5);
+      octx.fill();
+      if (!backShade) {
+        octx.fillStyle = pal.scuteHi;
+        octx.globalAlpha = 0.45;
+        octx.fillRect(lx - 2.6, ly + 1.5, 2.2, legDrop * 0.55);
+        octx.globalAlpha = 1;
+      }
+      // Webbed clawed foot with 3 sharp ivory claws
+      octx.fillStyle = backShade ? pal.bellyShade : pal.belly;
+      octx.beginPath();
+      octx.ellipse(lx + (isFront ? 3.5 : 2.8), ly + legDrop - 1, 6.2, 2.7, 0.12, 0, Math.PI * 2);
+      octx.fill();
+      octx.fillStyle = '#fef9c3';
+      for (const cx of [6.5, 8.4, 9.6]) {
+        octx.beginPath();
+        octx.moveTo(lx + cx - 1.5, ly + legDrop - 2);
+        octx.lineTo(lx + cx + 0.8, ly + legDrop - 0.3);
+        octx.lineTo(lx + cx - 1.2, ly + legDrop + 0.8);
+        octx.closePath();
+        octx.fill();
+      }
+    };
+    drawLeg(-10 - step * 0.3, 4.5, false, true);
+    drawLeg(10 + step * 0.3, 4.5, true, true);
+
+    // 3. Heavy Countershaded Reptile Torso with Flank Bands & Wet Sheen (matches Shark craft!)
+    const bodyGrad = octx.createLinearGradient(0, -11, 0, 9);
+    bodyGrad.addColorStop(0, pal.top);
+    bodyGrad.addColorStop(0.55, pal.mid);
+    bodyGrad.addColorStop(1, pal.low);
+    octx.fillStyle = bodyGrad;
+    octx.beginPath();
+    octx.ellipse(0, 1 + breath * 0.3, 23, (isCroc ? 8.8 : 10.6) + breath * 0.4, 0, 0, Math.PI * 2);
+    octx.fill();
+
+    // Natural banded flank blotches (distinct Croc/Gator camouflage)
+    octx.fillStyle = pal.stripe;
+    for (let st = -14; st <= 10; st += 6.2) {
+      octx.beginPath();
+      octx.moveTo(st, -6.5);
+      octx.quadraticCurveTo(st - 1.5, -1.5, st + 0.8, 3.2);
+      octx.lineTo(st + 3.0, 2.6);
+      octx.quadraticCurveTo(st + 1.2, -1.8, st + 2.4, -6.5);
+      octx.closePath();
+      octx.fill();
+    }
+
+    // Crisp segmented cream/amber underbelly scute plates
+    octx.fillStyle = pal.belly;
+    octx.beginPath();
+    octx.moveTo(-19, 3.5);
+    octx.quadraticCurveTo(-4, 1.2, 19, 3.2);
+    octx.quadraticCurveTo(15, isCroc ? 10.2 : 11.4, 1, isCroc ? 10.4 : 11.6);
+    octx.quadraticCurveTo(-12, 9.8, -19, 3.5);
+    octx.closePath();
+    octx.fill();
+    octx.fillStyle = pal.bellyShade;
+    octx.beginPath();
+    octx.ellipse(1, isCroc ? 8.6 : 9.4, 14, 1.8, 0, 0, Math.PI * 2);
+    octx.fill();
+    // Subtle vertical belly plate seams
+    octx.strokeStyle = 'rgba(20, 28, 18, 0.25)';
+    octx.lineWidth = 0.8;
+    for (let bx = -12; bx <= 12; bx += 5) {
+      octx.beginPath();
+      octx.moveTo(bx, 3.2);
+      octx.lineTo(bx + 0.4, 9.5);
+      octx.stroke();
+    }
+
+    // Wet specular highlight sheen along upper flank
+    octx.fillStyle = 'rgba(236, 252, 203, 0.30)';
+    octx.beginPath();
+    octx.ellipse(2, -4.6, 14, 1.8, 0.04, 0, Math.PI * 2);
+    octx.fill();
+
+    // Raised armored dorsal osteoderm plates (2 staggered ridges with highlight bevels)
+    for (let sx = -13; sx <= 11; sx += 5.4) {
+      octx.fillStyle = pal.scute;
+      octx.beginPath();
+      octx.moveTo(sx - 2.6, -6.2 + breath * 0.2);
+      octx.lineTo(sx, -11.4 + breath * 0.3);
+      octx.lineTo(sx + 2.6, -6.2 + breath * 0.2);
+      octx.closePath();
+      octx.fill();
+      octx.fillStyle = pal.scuteHi;
+      octx.beginPath();
+      octx.moveTo(sx - 0.8, -6.8 + breath * 0.2);
+      octx.lineTo(sx, -10.2 + breath * 0.3);
+      octx.lineTo(sx + 0.8, -6.8 + breath * 0.2);
+      octx.closePath();
+      octx.fill();
+    }
+
+    // 4. Foreground muscular legs
+    drawLeg(-12 + step * 0.45, 5.5, false, false);
+    drawLeg(9 - step * 0.45, 5.5, true, false);
+
+    // 5. Distinctive Predator Head:
+    // Crocodile = longer narrow V-snout with interlocking protruding teeth
+    // Alligator = chunkier broader U-snout with heavy armored brow
+    const headLen = isCroc ? 29 : 23;
+    const headH = isCroc ? 4.8 : 6.6;
+    octx.save();
+    octx.translate(18, -1.5);
+
+    // Crimson interior throat/gums when jaws open
+    if (jawOpen > 0.1) {
+      octx.fillStyle = pal.gum;
+      octx.beginPath();
+      octx.moveTo(-2, 1.5);
+      octx.lineTo(headLen - 4, 2.5 - jawOpen * 8);
+      octx.lineTo(headLen - 5, 4.5 + jawOpen * 9);
+      octx.lineTo(-2, 6);
+      octx.closePath();
+      octx.fill();
+    }
+
+    // Lower jaw with curved jaw hinge
+    octx.save();
+    octx.rotate(jawOpen);
+    octx.fillStyle = pal.belly;
+    octx.beginPath();
+    octx.moveTo(-3, 2);
+    octx.lineTo(headLen - 1, isCroc ? 3.2 : 4.8);
+    octx.quadraticCurveTo(headLen + 2.5, 7.2, headLen - 4, 7.6);
+    octx.lineTo(-3, 7.2);
+    octx.closePath();
+    octx.fill();
+    octx.fillStyle = pal.bellyShade;
+    octx.fillRect(-1, 5.4, headLen - 5, 2);
+    // Ivory lower teeth (crocodile's iconic protruding 4th tooth!)
+    const toothCount = isCroc ? 5 : 4;
+    octx.fillStyle = '#ffffff';
+    for (let t = 0; t < toothCount; t++) {
+      const tx = 5 + t * (headLen - 9) / toothCount;
+      const tH = isCroc && t === 1 ? 3.8 : 2.6;
+      octx.beginPath();
+      octx.moveTo(tx - 1.2, 3.0);
+      octx.lineTo(tx, 3.0 - tH);
+      octx.lineTo(tx + 1.2, 3.0);
+      octx.closePath();
+      octx.fill();
+    }
+    octx.restore();
+
+    // Upper armored skull & snout with gradient shading
+    octx.save();
+    octx.rotate(-jawOpen * 0.65);
+    const skullGrad = octx.createLinearGradient(0, -8, headLen, 4);
+    skullGrad.addColorStop(0, pal.top);
+    skullGrad.addColorStop(0.6, pal.mid);
+    skullGrad.addColorStop(1, pal.low);
+    octx.fillStyle = skullGrad;
+    octx.beginPath();
+    octx.moveTo(-5, 2.5);
+    octx.quadraticCurveTo(2, -8.5, 9.5, -headH * 0.92);
+    octx.lineTo(headLen - (isCroc ? 0 : 2.2), -headH * 0.42);
+    octx.quadraticCurveTo(headLen + (isCroc ? 2.6 : 4.2), 0.6, headLen - 1, 3.5);
+    octx.lineTo(-5, 3.2);
+    octx.closePath();
+    octx.fill();
+
+    // Subtle snout scale highlight sheen
+    octx.fillStyle = 'rgba(236, 252, 203, 0.34)';
+    octx.beginPath();
+    octx.ellipse(headLen * 0.56, -headH * 0.25, headLen * 0.28, 1.2, 0.08, 0, Math.PI * 2);
+    octx.fill();
+
+    // Upper serrated fangs (always visible on crocs & when lunging!)
+    if (pose === 'lunging' || isCroc) {
+      octx.fillStyle = '#ffffff';
+      for (let t = 0; t < toothCount; t++) {
+        const tx = 6 + t * (headLen - 10) / toothCount;
+        octx.beginPath();
+        octx.moveTo(tx - 1.15, 2.6);
+        octx.lineTo(tx, 6.4);
+        octx.lineTo(tx + 1.15, 2.6);
+        octx.closePath();
+        octx.fill();
+      }
+    }
+
+    // Raised nostril ridge bump
+    octx.fillStyle = pal.scute;
+    octx.beginPath();
+    octx.ellipse(headLen - 3.6, -1.5, 2.1, 1.4, -0.1, 0, Math.PI * 2);
+    octx.fill();
+    octx.fillStyle = '#09090b';
+    octx.beginPath();
+    octx.arc(headLen - 3.2, -1.6, 0.9, 0, Math.PI * 2);
+    octx.fill();
+
+    // Heavy armored eye brow ridge & gleaming slit predator eye!
+    octx.fillStyle = pal.scute;
+    octx.beginPath();
+    octx.arc(6.8, -6.2, 4.6, 0, Math.PI * 2);
+    octx.fill();
+    if (pose === 'resting') {
+      // Sleepy curved closed eyelid
+      octx.fillStyle = pal.mid;
+      octx.beginPath();
+      octx.arc(6.8, -6.1, 3.0, 0, Math.PI * 2);
+      octx.fill();
+      octx.strokeStyle = '#09090b';
+      octx.lineWidth = 1.6;
+      octx.beginPath();
+      octx.moveTo(4.0, -5.8);
+      octx.quadraticCurveTo(6.8, -4.1, 9.6, -5.8);
+      octx.stroke();
+    } else {
+      octx.fillStyle = pal.eye;
+      octx.beginPath();
+      octx.arc(7.0, -6.0, 3.0, 0, Math.PI * 2);
+      octx.fill();
+      octx.fillStyle = '#09090b';
+      octx.fillRect(6.5, -8.5, 1.3, 4.8);
+      octx.fillStyle = '#ffffff';
+      octx.beginPath();
+      octx.arc(5.8, -7.2, 0.85, 0, Math.PI * 2);
+      octx.fill();
+      // Fierce brow crease matching Shark/Wolf predators
+      octx.strokeStyle = '#09090b';
+      octx.lineWidth = 1.4;
+      octx.beginPath();
+      octx.moveTo(4.0, -9.2);
+      octx.lineTo(10.0, -7.8);
+      octx.stroke();
+    }
+    octx.restore();
+    octx.restore();
+    octx.restore();
+  }
+
+  private drawSneakingSwampReptile(
+    ctx: CanvasRenderingContext2D,
+    r: SwampReptile,
+    sx: number,
+    sy: number,
+    time: number
+  ) {
+    const isCroc = r.kind === 'crocodile';
+    const bob = Math.sin(time * 3.8 + r.animTimer) * 1.5;
+    const dir = r.facing === 'right' ? 1 : -1;
+    const wakeDir = -dir;
+
+    // Smooth rippling V-wake trailing behind sneaking croc/gator
+    ctx.strokeStyle = 'rgba(190, 242, 100, 0.40)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(sx + dir * 24, sy + bob);
+    ctx.lineTo(sx + wakeDir * 46, sy - 11 + bob);
+    ctx.moveTo(sx + dir * 24, sy + bob);
+    ctx.lineTo(sx + wakeDir * 46, sy + 11 + bob);
+    ctx.stroke();
+
+    // Soft shadowy submerged body silhouette beneath murky bayou water
+    ctx.fillStyle = 'rgba(7, 26, 20, 0.56)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 4 + bob, 34, isCroc ? 8.5 : 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Armored dorsal scutes + snout tip emerging just above the waterline
+    const scuteCol = isCroc ? '#3f5a2d' : '#1d332a';
+    const scuteHi = isCroc ? '#7c9c59' : '#4e7565';
+    ctx.fillStyle = scuteCol;
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 1.6;
+    for (let i = -2; i <= 0; i++) {
+      const px = sx + i * 11 * dir;
+      ctx.beginPath();
+      ctx.ellipse(px, sy - 2 + bob, 5.8, 3.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = scuteHi;
+      ctx.fillRect(px - 2, sy - 3.6 + bob, 4, 1.4);
+      ctx.fillStyle = scuteCol;
+    }
+
+    // Distinct Croc (narrow V) vs Gator (broad U) nostril bump peeking ahead
+    const noseX = sx + dir * (isCroc ? 30 : 27);
+    ctx.fillStyle = scuteCol;
+    ctx.beginPath();
+    ctx.ellipse(noseX, sy - 1 + bob, isCroc ? 4.8 : 6.5, 3.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing amber/yellow vertical slit eyes piercing the bayou mist
+    const eyeX = sx + dir * 13;
+    ctx.fillStyle = scuteCol;
+    ctx.beginPath();
+    ctx.arc(eyeX, sy - 4.5 + bob, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isCroc ? '#f59e0b' : '#fde047';
+    ctx.beginPath();
+    ctx.arc(eyeX, sy - 4.8 + bob, 2.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(eyeX - 0.6, sy - 7.1 + bob, 1.3, 4.6);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(eyeX - 1.4, sy - 6.6 + bob, 1.0, 1.0);
+  }
+
+  public renderSwampReptiles(reptiles: SwampReptile[], camera: Camera, time: number) {
+    const ctx = this.ctx;
+    reptiles.forEach(r => {
+      if (r.health <= 0 || r.state === 'defeated') return;
+      const sx = Math.round(r.x - camera.x);
+      const sy = Math.round(r.y - camera.y);
+      if (sx < -140 || sx > this.canvas.width + 140) return;
+
+      ctx.save();
+      if (r.hurtTimer > 0) {
+        ctx.globalAlpha = 0.72 + Math.sin(time * 40) * 0.28;
+      }
+
+      if (
+        r.state === 'stalking' ||
+        r.state === 'hunting_fish' ||
+        r.state === 'submerging' ||
+        r.state === 'climbing_to_land' ||
+        r.state === 'returning_to_water'
+      ) {
+        // Always swim smoothly with the SAME sneaking animation when stalking, hunting,
+        // heading to land to rest, OR slipping back into the water!
+        this.drawSneakingSwampReptile(ctx, r, sx, sy, time);
+      } else if (r.state === 'telegraph') {
+        // Churning mud-green warning ring before ambush lunge!
+        const pulse = 1 + Math.sin(time * 24) * 0.16;
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 2, 34 * pulse, 15 * pulse, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(sx, sy - 2);
+        this.drawSwampReptileSprite(ctx, r.kind, r.animTimer, 0.96, r.facing === 'left', r.variantIndex, 'swimming');
+        ctx.restore();
+      } else if (r.state === 'lunging') {
+        ctx.save();
+        ctx.translate(sx, sy - 8);
+        const pitch = r.targetFishId ? 0.16 : 0.34;
+        ctx.rotate(r.facing === 'right' ? -pitch : pitch);
+        this.drawSwampReptileSprite(ctx, r.kind, r.animTimer, 1.08, r.facing === 'left', r.variantIndex, 'lunging');
+        ctx.restore();
+      } else {
+        // resting_on_land: peacefully sunning/napping on the mudbank with drifting zZ sleep bubbles!
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 10, 34, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(sx, sy - 2);
+        this.drawSwampReptileSprite(ctx, r.kind, r.animTimer, 1.04, r.facing === 'left', r.variantIndex, 'resting');
+        ctx.restore();
+        // Clean floating sleepy "z Z" markers
+        const zPhase = (time * 0.9 + r.variantIndex * 0.4) % 1;
+        ctx.font = 'bold 12px monospace';
+        ctx.fillStyle = `rgba(254, 249, 195, ${(1 - zPhase * 0.85).toFixed(2)})`;
+        ctx.fillText('z', sx + (r.facing === 'right' ? 24 : -30), sy - 16 - zPhase * 16);
+        ctx.font = 'bold 15px monospace';
+        ctx.fillStyle = `rgba(253, 224, 71, ${(1 - zPhase * 0.9).toFixed(2)})`;
+        ctx.fillText('Z', sx + (r.facing === 'right' ? 32 : -40), sy - 24 - zPhase * 18);
+      }
+
+      ctx.restore();
+      if (r.health < r.maxHealth) {
+        this.drawEnemyHearts(ctx, sx, sy - 32, r.health, r.maxHealth);
+      }
+    });
   }
 
   public renderAxeStump(stump: AxeStump, camera: Camera, time: number) {
@@ -19998,7 +21537,7 @@ export class GameRenderer {
       ctx.fillRect(-0.2, -5.8, 0.9, 11.6);
 
       drawGlossyEye(5.4, -1.2, '#ffffff', 1.75);
-    } else {
+    } else if (species === 'silver_mackerel') {
       // 'silver_mackerel': Sleek Metallic Teal-Blue & Chrome Silver Coastal Mackerel
       ctx.fillStyle = '#0284c7';
       ctx.beginPath();
@@ -20038,6 +21577,214 @@ export class GameRenderer {
       ctx.fill();
 
       drawGlossyEye(7.5, -0.7, '#ffffff', 1.7);
+    } else if (species === 'catfish') {
+      // Whiskered Bayou Channel Catfish with broad slate-olive body & 4 iconic barbels!
+      ctx.fillStyle = '#4b5563';
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.quadraticCurveTo(-14, -5.5 + tailWag * 0.65, -16, -4 + tailWag * 0.85);
+      ctx.lineTo(-13, tailWag * 0.4);
+      ctx.lineTo(-16, 4 + tailWag * 0.85);
+      ctx.quadraticCurveTo(-14, 5.5 + tailWag * 0.65, -7, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      const catGrad = ctx.createLinearGradient(0, -6, 0, 6);
+      catGrad.addColorStop(0, '#374151');
+      catGrad.addColorStop(0.55, '#6b7280');
+      catGrad.addColorStop(1, '#e5e7eb');
+      ctx.fillStyle = catGrad;
+      ctx.beginPath();
+      ctx.ellipse(0.5, 0, 11.2, 5.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Speckled olive catfish spots
+      ctx.fillStyle = '#1f2937';
+      for (const [dx, dy, r] of [[-4, -2, 1.1], [-1, 1, 1.0], [2, -2.5, 0.9], [4.5, 0.8, 1.0], [-6.5, 1.2, 0.8]]) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Small dorsal spine fin
+      ctx.fillStyle = '#4b5563';
+      ctx.beginPath();
+      ctx.moveTo(2, -4.8);
+      ctx.lineTo(-2.5, -8.5);
+      ctx.lineTo(-3.5, -4.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Signature long sweeping catfish whiskers (barbels)
+      ctx.strokeStyle = '#d1d5db';
+      ctx.lineWidth = 1.1;
+      ctx.lineCap = 'round';
+      const wWiggle = Math.sin(animTime * 6) * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(10.5, 0.2); ctx.quadraticCurveTo(15.5, -2.5 + wWiggle, 18.2, -5.2 + wWiggle);
+      ctx.moveTo(10.5, 1.2); ctx.quadraticCurveTo(15.2, 2.5 + wWiggle * 0.6, 17.8, 5.5 + wWiggle);
+      ctx.moveTo(9.8, 2.6); ctx.quadraticCurveTo(13, 5.2, 14.2, 7.2);
+      ctx.stroke();
+
+      drawGlossyEye(7.8, -1.5, '#fef08a', 1.6);
+    } else if (species === 'alligator_gar') {
+      // Sleek Armored Alligator Gar with long toothed snout & olive-gold diamond scales
+      ctx.fillStyle = '#4d7c0f';
+      ctx.beginPath();
+      ctx.moveTo(-10, 0);
+      ctx.quadraticCurveTo(-15, -4.5 + tailWag * 0.6, -16.5, -1.5 + tailWag * 0.7);
+      ctx.lineTo(-16, 2.5 + tailWag * 0.7);
+      ctx.quadraticCurveTo(-14, 4.5 + tailWag * 0.6, -10, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      const garGrad = ctx.createLinearGradient(0, -4, 0, 4);
+      garGrad.addColorStop(0, '#365314');
+      garGrad.addColorStop(0.5, '#65a30d');
+      garGrad.addColorStop(1, '#d9f99d');
+      ctx.fillStyle = garGrad;
+      ctx.beginPath();
+      ctx.ellipse(-1, 0, 12.2, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Long narrow gar snout
+      ctx.beginPath();
+      ctx.moveTo(9, -2.1);
+      ctx.lineTo(18.5, -0.5);
+      ctx.lineTo(18.5, 0.8);
+      ctx.lineTo(9, 2.1);
+      ctx.closePath();
+      ctx.fill();
+      // Tiny sharp gar teeth
+      ctx.fillStyle = '#ffffff';
+      for (let tx = 11; tx <= 17; tx += 2) {
+        ctx.fillRect(tx, 0.5, 0.8, 1.3);
+      }
+      // Armored olive-gold side spots
+      ctx.fillStyle = '#1a2e05';
+      for (const sx of [-7, -3.5, 0, 3.5, 6.5]) {
+        ctx.fillRect(sx, -1.5, 1.8, 1.4);
+      }
+      drawGlossyEye(9.6, -0.8, '#fde047', 1.45);
+    } else if (species === 'golden_koi') {
+      // Shimmering Golden Bayou Koi with flowing orange-cream calico swirls
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.quadraticCurveTo(-14.5, -6.8 + tailWag * 0.7, -16.5, -4.5 + tailWag);
+      ctx.quadraticCurveTo(-12.5, tailWag * 0.4, -16.5, 4.5 + tailWag);
+      ctx.quadraticCurveTo(-14.5, 6.8 + tailWag * 0.7, -7, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Flowing pectoral silk fins
+      ctx.fillStyle = 'rgba(254, 243, 199, 0.88)';
+      ctx.beginPath();
+      ctx.ellipse(2, 5.2, 5.2, 2.4, 0.4 + finFlutter * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      const koiGrad = ctx.createLinearGradient(0, -5.5, 0, 5.5);
+      koiGrad.addColorStop(0, '#d97706');
+      koiGrad.addColorStop(0.5, '#fbbf24');
+      koiGrad.addColorStop(1, '#fef9c3');
+      ctx.fillStyle = koiGrad;
+      ctx.beginPath();
+      ctx.ellipse(0.5, 0, 10.2, 5.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Vivid calico orange & ivory markings
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.ellipse(4.5, -1.8, 3.8, 2.4, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(-3.5, -1.4, 3.2, 2.2, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(0.2, 1.5, 3.1, 2.0, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawGlossyEye(7.8, -0.8, '#fffbeb', 1.65);
+    } else if (species === 'bayou_bass') {
+      // Plump Emerald Bayou Largemouth Bass with dark jagged lateral stripe
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.quadraticCurveTo(-14.5, -6.2 + tailWag * 0.65, -16, -4.5 + tailWag * 0.8);
+      ctx.lineTo(-13.5, tailWag * 0.4);
+      ctx.lineTo(-16, 4.5 + tailWag * 0.8);
+      ctx.quadraticCurveTo(-14.5, 6.2 + tailWag * 0.65, -8, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Spiny dorsal crest
+      ctx.fillStyle = '#166534';
+      ctx.beginPath();
+      ctx.moveTo(4, -5.0);
+      ctx.lineTo(1.5, -8.8);
+      ctx.lineTo(-0.5, -6.2);
+      ctx.lineTo(-3, -8.4);
+      ctx.lineTo(-5, -4.8);
+      ctx.closePath();
+      ctx.fill();
+
+      const bassGrad = ctx.createLinearGradient(0, -6, 0, 6);
+      bassGrad.addColorStop(0, '#14532d');
+      bassGrad.addColorStop(0.5, '#4d7c0f');
+      bassGrad.addColorStop(0.75, '#d9f99d');
+      bassGrad.addColorStop(1, '#fefce8');
+      ctx.fillStyle = bassGrad;
+      ctx.beginPath();
+      ctx.ellipse(0.5, 0, 10.6, 5.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Iconic jagged dark horizontal bass stripe
+      ctx.fillStyle = '#0f291e';
+      for (let bx = -6; bx <= 5.5; bx += 2.6) {
+        ctx.fillRect(bx, -0.8 + (bx % 2 === 0 ? -0.6 : 0.4), 2.2, 2.0);
+      }
+
+      drawGlossyEye(7.8, -1.2, '#fef08a', 1.75);
+    } else if (species === 'spoonbill_paddlefish') {
+      // Unique Bayou Spoonbill Paddlefish with long flat paddle rostrum & dusky blue-slate body
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.moveTo(-9, 0);
+      ctx.quadraticCurveTo(-14.5, -6.5 + tailWag * 0.7, -16.5, -6 + tailWag * 0.85);
+      ctx.lineTo(-12.5, tailWag * 0.35);
+      ctx.lineTo(-16.5, 5.2 + tailWag * 0.85);
+      ctx.quadraticCurveTo(-14.5, 6 + tailWag * 0.7, -9, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Distinctive long flat spoonbill paddle snout
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.moveTo(6, -1.8);
+      ctx.lineTo(18.5, -2.5);
+      ctx.quadraticCurveTo(21.2, 0, 18.5, 2.2);
+      ctx.lineTo(6, 1.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(9, -1.1, 8.5, 1.1);
+
+      const spGrad = ctx.createLinearGradient(0, -5, 0, 5);
+      spGrad.addColorStop(0, '#1e293b');
+      spGrad.addColorStop(0.55, '#475569');
+      spGrad.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = spGrad;
+      ctx.beginPath();
+      ctx.ellipse(-1, 0, 10.2, 4.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Swept dorsal fin
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.moveTo(-1, -4.3);
+      ctx.lineTo(-5.5, -8.5);
+      ctx.lineTo(-6, -3.5);
+      ctx.closePath();
+      ctx.fill();
+
+      drawGlossyEye(5.6, -1.0, '#e2e8f0', 1.4);
     }
   }
 
@@ -20733,7 +22480,12 @@ export class GameRenderer {
       | 'volcanic_ember_bush'
       | 'desert_oasis_shrub'
       | 'coastal_tree'
-      | 'sea_kelp_coral',
+      | 'sea_kelp_coral'
+      | 'swamp_cypress'
+      | 'swamp_willow'
+      | 'swamp_mangrove'
+      | 'swamp_lily_cattail'
+      | 'swamp_flytrap',
     animTime: number,
     scale: number = 1,
     variantIndex: number = 0,
@@ -20773,13 +22525,22 @@ export class GameRenderer {
       return;
     }
     const scaleBucket = Math.round(s * 6);
-    const vBucket = Math.abs(variantIndex) % 2;
+    const vBucket =
+      plantId === 'swamp_cypress' || plantId === 'swamp_willow' || plantId === 'swamp_mangrove'
+        ? Math.abs(variantIndex) % 3
+        : Math.abs(variantIndex) % 2;
     const cacheKey = `plant_s_${plantId}_${vBucket}_${scaleBucket}`;
     ctx.save();
     if (animTime !== 0) {
       const phase = (animTime - this.lastRenderTime) * 1.25 + vBucket * 2.1;
-      const isTree = plantId === 'meadow_oak_tree' || plantId === 'pine_evergreen' || plantId === 'coastal_tree';
-      const isKelp = plantId === 'sea_kelp_coral';
+      const isTree =
+        plantId === 'meadow_oak_tree' ||
+        plantId === 'pine_evergreen' ||
+        plantId === 'coastal_tree' ||
+        plantId === 'swamp_cypress' ||
+        plantId === 'swamp_willow' ||
+        plantId === 'swamp_mangrove';
+      const isKelp = plantId === 'sea_kelp_coral' || plantId === 'swamp_lily_cattail';
       const speed = isKelp ? 2.6 : isTree ? 1.85 : 2.35;
       const amp = isKelp ? 0.105 : isTree ? 0.028 : 0.062;
       const sway = Math.sin(this.lastRenderTime * speed + phase) * amp;
@@ -20811,7 +22572,12 @@ export class GameRenderer {
       | 'volcanic_ember_bush'
       | 'desert_oasis_shrub'
       | 'coastal_tree'
-      | 'sea_kelp_coral',
+      | 'sea_kelp_coral'
+      | 'swamp_cypress'
+      | 'swamp_willow'
+      | 'swamp_mangrove'
+      | 'swamp_lily_cattail'
+      | 'swamp_flytrap',
     animTime: number,
     scale: number = 1,
     variantIndex: number = 0
@@ -21529,6 +23295,304 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.arc(6 + Math.sin(animTime * 3) * 2, -24 - bAge * 13, 1.8, 0, Math.PI * 2);
       ctx.stroke();
+    } else if (plantId === 'swamp_cypress') {
+      // Majestic Bald Cypress with wide flared buttress roots, cypress knees & hanging Spanish moss!
+      const isAutumn = v % 3 === 2;
+      const canopyMain = isAutumn ? '#a16207' : '#166534';
+      const canopyHi = isAutumn ? '#facc15' : '#4ade80';
+      const mossCol = v % 3 === 1 ? '#e2e8f0' : '#cbd5e1';
+
+      // Flared buttress trunk
+      ctx.fillStyle = '#4a3019';
+      ctx.beginPath();
+      ctx.moveTo(-12, 1);
+      ctx.quadraticCurveTo(-5, -15, -4, -36);
+      ctx.lineTo(4, -36);
+      ctx.quadraticCurveTo(5, -15, 12, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#6b4726';
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.quadraticCurveTo(-2, -14, -1.6, -36);
+      ctx.lineTo(1.4, -36);
+      ctx.quadraticCurveTo(1, -14, 3, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Knobby cypress root knees popping around the base
+      ctx.fillStyle = '#4a3019';
+      ctx.beginPath();
+      ctx.moveTo(-14, 1); ctx.quadraticCurveTo(-12, -9, -9.5, 1);
+      ctx.moveTo(9.5, 1); ctx.quadraticCurveTo(12, -10, 14, 1);
+      ctx.moveTo(-7, 1); ctx.quadraticCurveTo(-5.5, -5, -4, 1);
+      ctx.fill();
+
+      // Flat broad ancient cypress crown
+      ctx.fillStyle = canopyMain;
+      ctx.beginPath();
+      ctx.ellipse(sway * 0.5, -39, 22, 9, 0, 0, Math.PI * 2);
+      ctx.ellipse(-12 + sway * 0.4, -35, 12, 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(12 + sway * 0.4, -35, 12, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = canopyHi;
+      ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.ellipse(-3 + sway * 0.5, -42, 15, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Draping curtains of silver Spanish moss
+      ctx.strokeStyle = mossCol;
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = 'round';
+      for (const mx of [-17, -10, -3, 5, 12, 18]) {
+        const mh = 12 + (Math.abs(mx * 3) % 10);
+        const mSway = Math.sin(animTime * 2.1 + mx * 0.35) * 2.4;
+        ctx.beginPath();
+        ctx.moveTo(mx + sway * 0.4, -33);
+        ctx.quadraticCurveTo(mx + mSway, -33 + mh * 0.55, mx + mSway * 1.4, -33 + mh);
+        ctx.stroke();
+      }
+    } else if (plantId === 'swamp_willow') {
+      // Graceful Weeping Swamp Willow with sweeping arching branches & glowing vine curtains!
+      const curtainPal = v % 3 === 1
+        ? { dome: '#334155', hi: '#94a3b8', vine: '#cbd5e1' }
+        : v % 3 === 2
+        ? { dome: '#713f12', hi: '#eab308', vine: '#fde047' }
+        : { dome: '#3f6212', hi: '#84cc16', vine: '#bef264' };
+
+      // Gently curved willow trunk & forked boughs
+      ctx.fillStyle = '#4a3019';
+      ctx.beginPath();
+      ctx.moveTo(-7.5, 1);
+      ctx.quadraticCurveTo(-4, -14, -2.5, -31);
+      ctx.lineTo(3.5, -31);
+      ctx.quadraticCurveTo(5, -14, 8, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.moveTo(-2, 0);
+      ctx.quadraticCurveTo(-1, -13, 0, -30);
+      ctx.lineTo(2, -30);
+      ctx.quadraticCurveTo(2, -13, 3.5, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Broad domed weeping willow canopy
+      ctx.fillStyle = curtainPal.dome;
+      ctx.beginPath();
+      ctx.ellipse(sway * 0.5, -35, 24, 13, 0, 0, Math.PI * 2);
+      ctx.ellipse(-13 + sway * 0.4, -31, 12, 9, 0, 0, Math.PI * 2);
+      ctx.ellipse(13 + sway * 0.4, -31, 12, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = curtainPal.hi;
+      ctx.globalAlpha = 0.78;
+      ctx.beginPath();
+      ctx.ellipse(-4 + sway * 0.5, -40, 16, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Long cascading willow curtain tendrils almost reaching the ground
+      ctx.strokeStyle = curtainPal.vine;
+      ctx.lineWidth = 2.3;
+      ctx.lineCap = 'round';
+      for (const mx of [-20, -14, -8, -2, 4, 10, 16, 21]) {
+        const mh = 22 + ((Math.abs(mx) * 5) % 9);
+        const mSway = Math.sin(animTime * 2.4 + mx * 0.25) * 3.0;
+        ctx.beginPath();
+        ctx.moveTo(mx + sway * 0.4, -32);
+        ctx.quadraticCurveTo(mx + mSway * 0.8, -32 + mh * 0.52, mx + mSway * 1.45, -32 + mh);
+        ctx.stroke();
+      }
+    } else if (plantId === 'swamp_mangrove') {
+      // Iconic Bayou Mangrove perched on tangled arched stilt prop-roots!
+      const pal = v % 3 === 1
+        ? { bark: '#7c2d12', barkHi: '#b45309', leaf: '#065f46', leafHi: '#34d399' }
+        : v % 3 === 2
+        ? { bark: '#4a3019', barkHi: '#78350f', leaf: '#0f766e', leafHi: '#5eead4' }
+        : { bark: '#4a3019', barkHi: '#6b4726', leaf: '#064e3b', leafHi: '#10b981' };
+
+      // Arched prop-root cage rising above the swamp bank
+      ctx.strokeStyle = pal.bark;
+      ctx.lineWidth = 3.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-1, -17); ctx.quadraticCurveTo(-15, -13, -17, 1);
+      ctx.moveTo(-1, -16); ctx.quadraticCurveTo(-9, -11, -10, 1);
+      ctx.moveTo(0, -16); ctx.quadraticCurveTo(-3, -10, -2.5, 1);
+      ctx.moveTo(1, -16); ctx.quadraticCurveTo(5, -10, 5.5, 1);
+      ctx.moveTo(1, -16); ctx.quadraticCurveTo(10, -11, 11.5, 1);
+      ctx.moveTo(1, -17); ctx.quadraticCurveTo(16, -13, 18, 1);
+      ctx.stroke();
+
+      // Central mangrove trunk lifting into thick glossy dome
+      ctx.fillStyle = pal.bark;
+      ctx.beginPath();
+      ctx.moveTo(-4.5, -14);
+      ctx.lineTo(-3.5, -31);
+      ctx.lineTo(3.5, -31);
+      ctx.lineTo(4.5, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = pal.barkHi;
+      ctx.fillRect(-1.5, -30, 2.5, 16);
+
+      // Dense rounded evergreen mangrove canopy domes
+      ctx.fillStyle = pal.leaf;
+      ctx.beginPath();
+      ctx.ellipse(-11 + sway * 0.4, -31, 11, 8.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(11 + sway * 0.4, -31, 11, 8.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(sway * 0.5, -38, 17, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = pal.leafHi;
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.ellipse(-6 + sway * 0.45, -36, 7.5, 4.5, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(4 + sway * 0.5, -42, 9, 4.2, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Dangling aerial drop-roots beneath canopy
+      ctx.strokeStyle = pal.barkHi;
+      ctx.lineWidth = 1.6;
+      for (const rx of [-12, -6, 7, 13]) {
+        const rSway = Math.sin(animTime * 1.9 + rx) * 1.6;
+        ctx.beginPath();
+        ctx.moveTo(rx + sway * 0.35, -26);
+        ctx.quadraticCurveTo(rx + rSway, -17, rx + rSway * 1.2, -9);
+        ctx.stroke();
+      }
+    } else if (plantId === 'swamp_lily_cattail') {
+      // Cluster of velvet-brown Swamp Cattails (bulrushes) swaying beside a lotus bloom
+      const stalks = [-8, -1, 6, 12];
+      stalks.forEach((sx, i) => {
+        const h = 24 + (i % 2) * 11;
+        const tipX = sx + sway * (0.7 + i * 0.12);
+        // Tall tapered reed blade
+        ctx.strokeStyle = i % 2 === 0 ? '#4d7c0f' : '#65a30d';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sx, 1);
+        ctx.quadraticCurveTo(sx + sway * 0.25, -h * 0.55, tipX, -h);
+        ctx.stroke();
+        // Signature brown fuzzy cattail sausage head
+        if (i < 3) {
+          ctx.fillStyle = '#5c2d0c';
+          ctx.beginPath();
+          ctx.ellipse(sx + (tipX - sx) * 0.72, -h * 0.72, 2.8, 6.2, (tipX - sx) * 0.025, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#92400e';
+          ctx.beginPath();
+          ctx.ellipse(sx + (tipX - sx) * 0.72 - 0.8, -h * 0.75, 1.0, 4.2, (tipX - sx) * 0.025, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+      // Floating blooming pink lotus tucked at the base
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.ellipse(-10, -1, 8, 3.5, 0, 0.2, Math.PI * 2 - 0.2);
+      ctx.fill();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.ellipse(-12, -3.5, 3.5, 2, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(-8, -3.5, 3.5, 2, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(-10, -4, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (plantId === 'swamp_flytrap') {
+      if (v % 2 === 1) {
+        // Lush Bog Fern & Glowing Swamp Toadstools
+        for (let i = -2; i <= 2; i++) {
+          const ang = i * 0.42 + Math.sin(animTime * 2 + i) * 0.06;
+          ctx.save();
+          ctx.rotate(ang);
+          ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#4d7c0f';
+          ctx.beginPath();
+          ctx.ellipse(0, -11, 4.2, 11.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#84cc16';
+          ctx.fillRect(-0.8, -19, 1.6, 16);
+          ctx.restore();
+        }
+        // Glowing bioluminescent toadstool pair
+        for (const [mx, mh, r] of [[-8, 9, 5.5], [8, 12, 6.5]]) {
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(mx - 1.5, -mh, 3, mh);
+          ctx.fillStyle = '#a3e635';
+          ctx.beginPath();
+          ctx.ellipse(mx, -mh, r, r * 0.58, 0, Math.PI, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef9c3';
+          ctx.beginPath();
+          ctx.arc(mx - r * 0.3, -mh - r * 0.25, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Snapping Crimson Venus Flytrap with interlocking bristle teeth!
+        const snap = 0.22 + Math.max(0, Math.sin(animTime * 3.6 + v)) * 0.32;
+        const drawTrap = (tx: number, ty: number, tilt: number, trapScale: number) => {
+          ctx.save();
+          ctx.translate(tx, ty);
+          ctx.rotate(tilt);
+          ctx.scale(trapScale, trapScale);
+          // Upper jaw
+          ctx.save();
+          ctx.rotate(-snap);
+          ctx.fillStyle = '#65a30d';
+          ctx.beginPath();
+          ctx.ellipse(0, -3.5, 8.5, 4.2, 0, Math.PI, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#e11d48';
+          ctx.beginPath();
+          ctx.ellipse(0, -2.6, 7.2, 2.8, 0, Math.PI, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef9c3';
+          for (let dx = -6; dx <= 6; dx += 3) {
+            ctx.beginPath();
+            ctx.moveTo(dx - 1, -2.5); ctx.lineTo(dx, 1.2); ctx.lineTo(dx + 1, -2.5); ctx.fill();
+          }
+          ctx.restore();
+          // Lower jaw
+          ctx.save();
+          ctx.rotate(snap);
+          ctx.fillStyle = '#65a30d';
+          ctx.beginPath();
+          ctx.ellipse(0, 3.5, 8.5, 4.2, 0, 0, Math.PI);
+          ctx.fill();
+          ctx.fillStyle = '#e11d48';
+          ctx.beginPath();
+          ctx.ellipse(0, 2.6, 7.2, 2.8, 0, 0, Math.PI);
+          ctx.fill();
+          ctx.fillStyle = '#fef9c3';
+          for (let dx = -5; dx <= 5; dx += 3.2) {
+            ctx.beginPath();
+            ctx.moveTo(dx - 1, 2.5); ctx.lineTo(dx, -1.2); ctx.lineTo(dx + 1, 2.5); ctx.fill();
+          }
+          ctx.restore();
+          ctx.restore();
+        };
+
+        // Arching green flytrap stems
+        ctx.strokeStyle = '#4d7c0f';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 1); ctx.quadraticCurveTo(-8, -10, -10 + sway * 0.4, -20);
+        ctx.moveTo(0, 1); ctx.quadraticCurveTo(9, -11, 10 + sway * 0.4, -22);
+        ctx.moveTo(0, 1); ctx.quadraticCurveTo(1, -15, sway * 0.5, -28);
+        ctx.stroke();
+
+        drawTrap(-10 + sway * 0.4, -20, -0.35, 0.85);
+        drawTrap(10 + sway * 0.4, -22, 0.35, 0.9);
+        drawTrap(sway * 0.5, -28, 0, 1.05);
+      }
     }
 
     ctx.restore();

@@ -2084,7 +2084,7 @@ export const GameModals: React.FC<ModalProps> = ({
                 </span>
               </div>
               <span className="text-[9px] font-pixel-arcade text-slate-400 tabular-nums">
-                40 STAGES
+                45 STAGES
               </span>
             </button>
 
@@ -2143,7 +2143,7 @@ export const GameModals: React.FC<ModalProps> = ({
     );
   }
 
-  // --- Level Select (All 40 Levels) ---
+  // --- Level Select (All 45 Levels) ---
   if (currentScreen === 'LEVEL_SELECT') {
     const worlds = [
       { id: 1, name: 'World 1: The Start', levels: [1, 2, 3, 4, 5], badge: 'Baby Chick', biome: 'coop' },
@@ -2154,6 +2154,7 @@ export const GameModals: React.FC<ModalProps> = ({
       { id: 6, name: 'World 6: the Boss', levels: [30], badge: 'Cockatrice Boss', biome: 'fields' },
       { id: 7, name: 'World 7: the Desert lands', levels: [31, 32, 33, 34, 35], badge: 'Shieldless & Falcons', biome: 'desert' },
       { id: 8, name: 'World 8: Peckerin Coast', levels: [36, 37, 38, 39, 40], badge: 'Raft & Sharks', biome: 'coast' },
+      { id: 9, name: 'World 9: The Swamp Lands', levels: [41, 42, 43, 44, 45], badge: 'Crocs, Gators & Fish', biome: 'swamp' },
     ];
 
     return wrapWithPopup(
@@ -2165,7 +2166,7 @@ export const GameModals: React.FC<ModalProps> = ({
                 CAMPAIGN LEVEL SELECTION
               </h2>
               <p className="text-xs text-slate-400 font-body">
-                Survive all 40 levels across 8 worlds — from coop hatchling to Peckerin Coast Captain
+                Survive all 45 levels across 9 worlds — from coop hatchling to The Swamp Lands
               </p>
             </div>
             <button
@@ -2318,13 +2319,13 @@ export const GameModals: React.FC<ModalProps> = ({
                   <p className="text-[11px] text-slate-300 leading-snug">Unlocks fierce Bite strikes and bold plumage across volcanic jungle temples.</p>
                 </div>
                 <div className="bg-slate-950/80 p-3 border border-slate-800">
-                  <div className="text-yellow-300 font-pixel-arcade text-[9px] mb-1">4. ADULT CHAMPION (STAGES 20–40)</div>
-                  <p className="text-[11px] text-slate-300 leading-snug">Conquer Arctic peaks, wield the Iron Sword against the Cockatrice, brave the Desert Lands, and sail Peckerin Coast!</p>
+                  <div className="text-yellow-300 font-pixel-arcade text-[9px] mb-1">4. ADULT CHAMPION (STAGES 20–45)</div>
+                  <p className="text-[11px] text-slate-300 leading-snug">Conquer Arctic peaks, wield the Iron Sword against the Cockatrice, brave the Desert Lands, sail Peckerin Coast, and survive The Swamp Lands!</p>
                 </div>
               </div>
             </div>
 
-            {/* New Worlds Field Guide: World 7 (Desert Lands) & World 8 (Peckerin Coast) */}
+            {/* New Worlds Field Guide: World 7 (Desert Lands), World 8 (Peckerin Coast) & World 9 (The Swamp Lands) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div className="bg-amber-950/35 p-3.5 border border-amber-500/60 space-y-1.5">
                 <span className="font-pixel-arcade text-[9px] text-amber-300 block">WORLD 7: THE DESERT LANDS (31–35)</span>
@@ -2338,6 +2339,12 @@ export const GameModals: React.FC<ModalProps> = ({
                 <p className="text-[11px] text-slate-200"><strong className="text-rose-300">Sea Rocks, Sharks &amp; Rock Chests:</strong> Dodge rocks &amp; lunging <strong>Sharks</strong> with <strong className="text-yellow-300">▲ / ▼</strong>, and sail close to the <strong>Rock Chest</strong> perched on sea rocks to crack open a rich stash of Pellet Coins!</p>
                 <p className="text-[11px] text-slate-200"><strong className="text-sky-200">Coastal Seagulls:</strong> Real-life coastal gulls soar overhead, dive for silver fish, and perch peacefully on your raft before flying away.</p>
               </div>
+              <div className="bg-emerald-950/45 p-3.5 border border-lime-500/60 space-y-1.5 sm:col-span-2">
+                <span className="font-pixel-arcade text-[9px] text-lime-300 block">WORLD 9: THE SWAMP LANDS (41–45)</span>
+                <p className="text-[11px] text-slate-200"><strong className="text-rose-300">Crocodiles (8 Hearts) &amp; Alligators (9 Hearts):</strong> Like sharks of the bayou, they stalk through murky emerald water, hunt fish, <strong>climb onto mossy mudbanks to rest and nap</strong>, then slip back into the water to snack on you!</p>
+                <p className="text-[11px] text-slate-200"><strong className="text-amber-300">Catfish &amp; 4 Bayou Fish:</strong> Spot whiskered <strong>Catfish</strong>, armored <strong>Alligator Gar</strong>, shimmering <strong>Golden Koi</strong>, emerald <strong>Bayou Bass</strong>, and flat-snouted <strong>Spoonbill Paddlefish</strong> darting beneath blooming lily pads.</p>
+                <p className="text-[11px] text-slate-200"><strong className="text-lime-200">Lush Chests &amp; Swamp Flora:</strong> Open mossy <strong>Lush Chests</strong> perched on swamp rocks, and sail past moss-draped <strong>Bald Cypress</strong>, <strong>Weeping Willows</strong>, <strong>Bayou Mangroves</strong>, velvet <strong>Cattails</strong>, blooming <strong>Lily Pads</strong>, and snapping <strong>Venus Flytraps</strong>!</p>
+              </div>
             </div>
 
             {/* Creatures, Hazards & Field Journal */}
@@ -2346,7 +2353,7 @@ export const GameModals: React.FC<ModalProps> = ({
                 <span className="font-pixel-arcade text-[9px] text-rose-400 block">ENEMIES &amp; BOSS HEARTS</span>
                 <p className="text-[11px] text-slate-300"><strong className="text-emerald-300">Snakes (3 Hearts):</strong> Venomous vipers &amp; Desert Rattlesnakes poison you (heart chests cure venom).</p>
                 <p className="text-[11px] text-slate-300"><strong className="text-slate-100">Wolves &amp; Foxes (4 Hearts each):</strong> Timber Wolves &amp; swift Foxes take 4 hearts to beat—stomp or slash after their turns.</p>
-                <p className="text-[11px] text-slate-300"><strong className="text-amber-200">Falcons (5 Hearts) · Bears (6 Hearts) · Sharks (7 Hearts):</strong> Crouch under Falcon dives (▼), outspace heavy Bears, and dodge or counter-slash lunging Coastal Sharks!</p>
+                <p className="text-[11px] text-slate-300"><strong className="text-amber-200">Falcons (5) · Bears (6) · Sharks (7) · Crocs (8) · Gators (9):</strong> Strike crocs and gators while they rest on mudbanks or counter-slash their bayou lunges!</p>
                 <p className="text-[11px] text-slate-300"><strong className="text-yellow-300">Farmer Jed &amp; The Cockatrice:</strong> Peck Farmer Jed’s boots on Stage 1 (rematch as Adult). Against the Cockatrice Boss, strike <strong className="text-yellow-200">1 decisive hit</strong> right when he <strong className="text-rose-300">bites or slashes</strong>!</p>
               </div>
               <div className="bg-slate-950/80 p-3.5 border border-amber-900/60 space-y-1.5">
@@ -2642,7 +2649,7 @@ export const GameModals: React.FC<ModalProps> = ({
           <h2 className="font-pixel-arcade text-xl sm:text-2xl text-yellow-400 mb-1 pixel-title-shadow">
             GAME PAUSED
           </h2>
-          <p className="text-[10px] text-yellow-300 mb-5 font-pixel-arcade pixel-text-outline">STAGE {activeLevelId} / 40</p>
+          <p className="text-[10px] text-yellow-300 mb-5 font-pixel-arcade pixel-text-outline">STAGE {activeLevelId} / 45</p>
 
           <div className="w-full space-y-2.5">
             <button
@@ -2796,7 +2803,12 @@ export const GameModals: React.FC<ModalProps> = ({
       8: {
         gradient: 'from-sky-950 via-cyan-950 to-slate-950',
         accent: 'border-sky-400 text-sky-300',
-        tip: 'Coastal Sharks are the fiercest sea foes at 7 Hearts to beat! Steer your raft with ▲ / ▼ or counter-slash as they lunge.',
+        tip: 'Coastal Sharks are fierce sea foes at 7 Hearts! Steer your raft with ▲ / ▼ or counter-slash as they lunge.',
+      },
+      9: {
+        gradient: 'from-emerald-950 via-teal-950 to-slate-950',
+        accent: 'border-lime-400 text-lime-300',
+        tip: 'Crocodiles (8 Hearts) & Alligators (9 Hearts) climb onto mudbanks to nap—slash them while resting or dodge their water lunges!',
       },
     };
     const wt = worldThemes[targetLevel.world] || worldThemes[1];
@@ -2822,7 +2834,7 @@ export const GameModals: React.FC<ModalProps> = ({
             {targetLevel.worldName}
           </h2>
           <p className="font-pixel text-xs text-sky-200 mb-5">
-            STAGE {targetLevel.id} / 40 · {targetLevel.title}
+            STAGE {targetLevel.id} / 45 · {targetLevel.title}
           </p>
 
           {/* Percentage Readout */}
@@ -3055,15 +3067,19 @@ export const GameModals: React.FC<ModalProps> = ({
   if (currentScreen === 'LEVEL_CLEAR') {
     const currentLevel = LEVELS.find(l => l.id === activeLevelId);
     const nextLevel = LEVELS.find(l => l.id === activeLevelId + 1);
-    const isMaxLevel = activeLevelId >= 40;
+    const isMaxLevel = activeLevelId >= 45;
     const maxHearts = 3 + (saveData.upgrades?.extraHearts || 0);
 
     let stageName = 'Baby Chick';
     let nextMilestone = 'Level 10 (Juvenile Chicken)';
     let progressPercent = (activeLevelId / 10) * 100;
-    if (activeLevelId >= 36) {
+    if (activeLevelId >= 41) {
+      stageName = 'Swamp Lands Explorer';
+      nextMilestone = 'Level 45 (The Swamp Lands Finale)';
+      progressPercent = ((activeLevelId - 40) / 5) * 100;
+    } else if (activeLevelId >= 36) {
       stageName = 'Peckerin Coast Sea Captain';
-      nextMilestone = 'Level 40 (Peckerin Coast Finale)';
+      nextMilestone = 'Level 41 (The Swamp Lands)';
       progressPercent = ((activeLevelId - 35) / 5) * 100;
     } else if (activeLevelId >= 31) {
       stageName = 'Shieldless Desert Survivor';
@@ -3100,7 +3116,7 @@ export const GameModals: React.FC<ModalProps> = ({
             LEVEL {activeLevelId} CLEARED!
           </h2>
           <p className="text-[10px] sm:text-xs text-yellow-400/80 font-pixel-arcade mb-4 text-center">
-            WORLD {currentLevel?.world || 1} • STAGE {activeLevelId} / 40
+            WORLD {currentLevel?.world || 1} • STAGE {activeLevelId} / 45
           </p>
 
           {/* 3 Golden Pixel Stars */}
@@ -3172,7 +3188,7 @@ export const GameModals: React.FC<ModalProps> = ({
                   {nextLevel.worldName}
                 </span>
               </div>
-              <h4 className="font-pixel-arcade text-[11px] text-yellow-400 mb-1 drop-shadow-[0_2px_0_#3b1302]">STAGE {nextLevel.id} / 40</h4>
+              <h4 className="font-pixel-arcade text-[11px] text-yellow-400 mb-1 drop-shadow-[0_2px_0_#3b1302]">STAGE {nextLevel.id} / 45</h4>
               <p className="text-[10px] text-yellow-300/90 font-pixel leading-relaxed">
                 {nextLevel.hint || nextLevel.subtitle || 'Prepare your jumps! Safe resting spots are fewer ahead.'}
               </p>
@@ -3317,7 +3333,7 @@ export const GameModals: React.FC<ModalProps> = ({
     );
   }
 
-  // --- Grand Finale "TO BE CONTINUED..." Sign Screen (Level 40 Completion) ---
+  // --- Grand Finale "TO BE CONTINUED..." Sign Screen (Level 45 Completion) ---
   if (currentScreen === 'VICTORY') {
     return wrapWithPopup(
       <div className="absolute inset-0 bg-slate-950/88 backdrop-blur-md flex flex-col items-center justify-center p-4 z-40 overflow-y-auto">
@@ -3331,7 +3347,7 @@ export const GameModals: React.FC<ModalProps> = ({
               <span className="absolute bottom-2 left-2 w-2.5 h-2.5 bg-amber-300 border border-slate-950" />
               <span className="absolute bottom-2 right-2 w-2.5 h-2.5 bg-amber-300 border border-slate-950" />
               <div className="font-pixel-arcade text-[9px] text-amber-200 tracking-[0.22em] mb-1.5">
-                ★ STAGE 40 · PECKERIN COAST COMPLETE ★
+                ★ STAGE 45 · THE SWAMP LANDS COMPLETE ★
               </div>
               <h1 className="font-pixel-arcade text-xl sm:text-2xl text-yellow-300 tracking-wider drop-shadow-[0_3px_0_#0f172a] animate-pulse">
                 TO BE CONTINUED...
@@ -3342,11 +3358,11 @@ export const GameModals: React.FC<ModalProps> = ({
           </div>
 
           <p className="font-pixel text-xs sm:text-sm text-emerald-400 mb-3 tracking-wide">
-            YOU CONQUERED ALL 40 LEVELS &amp; 8 WORLDS!
+            YOU CONQUERED ALL 45 LEVELS &amp; 9 WORLDS!
           </p>
 
           <p className="font-body text-slate-200 text-sm mb-6 leading-relaxed max-w-md">
-            From a tiny coop hatchling to defeating the Boss, surviving the Desert lands without a shield, and sailing Peckerin Coast past sharks and reefs—your next great horizon awaits!
+            From a tiny coop hatchling to defeating the Boss, braving the Desert, sailing Peckerin Coast, and conquering The Swamp Lands past resting crocodiles, alligators, catfish, and snapping flytraps—your next great horizon awaits!
           </p>
 
           {/* Stats Box */}
@@ -3357,12 +3373,12 @@ export const GameModals: React.FC<ModalProps> = ({
             </div>
             <div className="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
               <span className="text-[11px] text-slate-400 font-body block">Journey Progress</span>
-              <span className="font-pixel text-base text-emerald-400 font-bold">40 / 40 Finished</span>
+              <span className="font-pixel text-base text-emerald-400 font-bold">45 / 45 Finished</span>
             </div>
             <div className="bg-slate-900/60 p-3 rounded-xl border border-slate-800 col-span-2 flex items-center justify-between">
               <div>
                 <span className="text-[11px] text-slate-400 font-body block">Hero Rank</span>
-                <span className="font-pixel text-sm text-amber-300 font-bold">Grand Captain of Peckerin Coast</span>
+                <span className="font-pixel text-sm text-amber-300 font-bold">Grand Master of The Swamp Lands</span>
               </div>
               <Trophy className="w-6 h-6 text-amber-400" />
             </div>
@@ -3377,16 +3393,16 @@ export const GameModals: React.FC<ModalProps> = ({
               PLAY AGAIN FROM LEVEL 1 (AS ADULT)
             </button>
             <button
-              onClick={() => onStartGame(40, false)}
+              onClick={() => onStartGame(45, false)}
               className="px-btn px-btn-cobalt w-full py-2.5 text-xs cursor-pointer"
             >
-              <span className="pixel-text-outline">REPLAY LEVEL 40 (PECKERIN COAST)</span>
+              <span className="pixel-text-outline">REPLAY LEVEL 45 (THE SWAMP LANDS)</span>
             </button>
             <button
               onClick={() => onOpenScreen('LEVEL_SELECT')}
               className="px-btn px-btn-slate w-full py-2.5 text-xs cursor-pointer"
             >
-              <span className="pixel-text-outline">EXPLORE ALL 8 WORLDS</span>
+              <span className="pixel-text-outline">EXPLORE ALL 9 WORLDS</span>
             </button>
             <button
               onClick={() => {

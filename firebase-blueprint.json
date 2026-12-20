@@ -46,12 +46,12 @@
         },
         "profileBannerTheme": {
           "type": "string",
-          "enum": ["meadow", "forest", "jungle", "arctic", "volcano", "desert", "coast"],
+          "enum": ["meadow", "forest", "jungle", "arctic", "volcano", "desert", "coast", "swamp"],
           "description": "Selected biome theme for the adventurer profile banner."
         },
         "unlockedLevel": {
           "type": "number",
-          "description": "Highest unlocked level number from 1 to 40."
+          "description": "Highest unlocked level number from 1 to 45."
         },
         "totalCoins": {
           "type": "number",

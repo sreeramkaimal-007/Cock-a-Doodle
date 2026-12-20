@@ -340,6 +340,22 @@ const BestiarySpriteCanvas: React.FC<{
         if (flipped) ctx.scale(-1, 1);
         renderer.drawDragonflySprite(ctx, time, scale, colorVariantIndex);
         ctx.restore();
+      } else if (entryId === 'firefly') {
+        const scale = variant === 'hero' ? 4.1 : 1.25;
+        ctx.save();
+        ctx.translate(width / 2 + (variant === 'hero' ? 6 : 2), height / 2 + (variant === 'hero' ? 2 : 0));
+        if (flipped) ctx.scale(-1, 1);
+        renderer.drawFireflySprite(ctx, time, scale, colorVariantIndex);
+        ctx.restore();
+      } else if (entryId === 'swamp_frog') {
+        const scale = variant === 'hero' ? 3.1 : 0.95;
+        const croakPhase = (time * 0.6) % 1;
+        const pose = croakPhase > 0.72 ? 'croaking' : croakPhase > 0.45 && croakPhase < 0.56 ? 'tongue' : 'idle';
+        const croakAmt = pose === 'croaking' ? Math.sin(((croakPhase - 0.72) / 0.28) * Math.PI) : 0;
+        ctx.save();
+        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 22 : 7));
+        renderer.drawSwampFrogSprite(ctx, time, scale, flipped, colorVariantIndex, pose, croakAmt);
+        ctx.restore();
       } else if (entryId === 'honeybee') {
         const scale = variant === 'hero' ? 4.6 : 1.5;
         ctx.save();
@@ -365,6 +381,13 @@ const BestiarySpriteCanvas: React.FC<{
         ctx.save();
         ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 6 : 2));
         renderer.drawSharkSprite(ctx, time * 1.15, scale, flipped, colorVariantIndex, true);
+        ctx.restore();
+      } else if (entryId === 'crocodile' || entryId === 'alligator') {
+        const scale = variant === 'hero' ? 2.65 : 0.82;
+        const pose = (Math.floor(time / 2.2) % 3 === 0) ? 'resting' : (Math.floor(time / 2.2) % 3 === 1 ? 'walking' : 'lunging');
+        ctx.save();
+        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 10 : 3));
+        renderer.drawSwampReptileSprite(ctx, entryId, time * 1.1, scale, flipped, colorVariantIndex, pose);
         ctx.restore();
       } else if (entryId === 'sand_cat') {
         const scale = variant === 'hero' ? (isBaby ? 3.5 : 3.2) : 1.0;
@@ -396,6 +419,14 @@ const BestiarySpriteCanvas: React.FC<{
         ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 4 : 2));
         renderer.drawSeaFishSprite(ctx, sp, time * 1.1, scale, flipped);
         ctx.restore();
+      } else if (entryId === 'swamp_fish') {
+        const scale = variant === 'hero' ? 4.1 : 1.28;
+        const speciesList: SeaFishSpecies[] = ['catfish', 'alligator_gar', 'golden_koi', 'bayou_bass', 'spoonbill_paddlefish'];
+        const sp = speciesList[Math.abs(colorVariantIndex) % speciesList.length];
+        ctx.save();
+        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 4 : 2));
+        renderer.drawSeaFishSprite(ctx, sp, time * 1.1, scale, flipped);
+        ctx.restore();
       } else if (entryId === 'rock_crab') {
         const scale = variant === 'hero' ? 4.1 : 1.3;
         ctx.save();
@@ -421,7 +452,12 @@ const BestiarySpriteCanvas: React.FC<{
         entryId === 'volcanic_ember_bush' ||
         entryId === 'desert_oasis_shrub' ||
         entryId === 'coastal_tree' ||
-        entryId === 'sea_kelp_coral'
+        entryId === 'sea_kelp_coral' ||
+        entryId === 'swamp_cypress' ||
+        entryId === 'swamp_willow' ||
+        entryId === 'swamp_mangrove' ||
+        entryId === 'swamp_lily_cattail' ||
+        entryId === 'swamp_flytrap'
       ) {
         const scale = variant === 'hero' ? 2.45 : 0.78;
         ctx.save();
@@ -612,6 +648,12 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
       case 'shark':
         audio.playSharkLunge();
         break;
+      case 'crocodile':
+        audio.playCrocBellow('crocodile');
+        break;
+      case 'alligator':
+        audio.playCrocBellow('alligator');
+        break;
       case 'sand_cat':
         audio.playWildlifeChime('sand_cat');
         break;
@@ -619,9 +661,13 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
         audio.playWildlifeChime('seagull');
         break;
       case 'sea_fish':
+      case 'swamp_fish':
       case 'rock_crab':
       case 'sea_starfish':
         audio.playWildlifeChime('seagull');
+        break;
+      case 'swamp_frog':
+        audio.playFrogCroak(selectedMorphIndex, 1.0);
         break;
       case 'desert_cactus':
         audio.playCactusPrick();
@@ -636,6 +682,11 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
       case 'desert_oasis_shrub':
       case 'coastal_tree':
       case 'sea_kelp_coral':
+      case 'swamp_cypress':
+      case 'swamp_willow':
+      case 'swamp_mangrove':
+      case 'swamp_lily_cattail':
+      case 'swamp_flytrap':
         audio.playPlantRustle();
         break;
       default:
@@ -653,6 +704,8 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
     else if (selectedEntry.id === 'bear') audio.playEnemyStep('bear', 1.0, 'snow');
     else if (selectedEntry.id === 'falcon') audio.playFalconScreech();
     else if (selectedEntry.id === 'shark') audio.playSharkLunge();
+    else if (selectedEntry.id === 'crocodile') audio.playCrocSwim(1.0, 'crocodile');
+    else if (selectedEntry.id === 'alligator') audio.playCrocSwim(1.0, 'alligator');
     else if (selectedEntry.id === 'farmer') audio.playFarmerStep(farmerPose === 'lunge', 1.0);
     else if (selectedEntry.id === 'cockatrice') audio.playBossStep(true, 1.0);
   };
@@ -907,7 +960,13 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
                     className="min-h-[34px] px-3 py-1 bg-sky-500/15 hover:bg-sky-500/25 active:translate-y-0.5 text-sky-300 border-2 border-sky-500/60 font-pixel-arcade text-[8px] sm:text-[9px] flex items-center gap-1.5 cursor-pointer transition-all"
                   >
                     <Footprints className="w-3.5 h-3.5" />
-                    <span>{selectedEntry.id === 'snake' ? 'SLITHER SFX' : 'STEP SFX'}</span>
+                    <span>
+                      {selectedEntry.id === 'snake'
+                        ? 'SLITHER SFX'
+                        : selectedEntry.id === 'crocodile' || selectedEntry.id === 'alligator'
+                          ? 'SWIM SFX'
+                          : 'STEP SFX'}
+                    </span>
                   </button>
                 )}
 
@@ -1263,7 +1322,7 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
                 <div className="flex items-center gap-2 text-[11px] text-slate-400 font-body pt-1">
                   <Compass className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                   <span>
-                    Current frontier: Stage {saveData.unlockedLevel || 1} of 40
+                    Current frontier: Stage {saveData.unlockedLevel || 1} of 45
                   </span>
                 </div>
               </div>

@@ -459,7 +459,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                   </p>
                 )}
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 text-[11px] text-slate-300 font-mono tabular-nums">
-                  <span>Stage {saveData.unlockedLevel}/40</span>
+                  <span>Stage {saveData.unlockedLevel}/45</span>
                   <span aria-hidden="true" className="text-slate-500">·</span>
                   <span>{saveData.totalCoins} Coins</span>
                   <span aria-hidden="true" className="text-slate-500">·</span>

@@ -1,6 +1,6 @@
 export type ProfileNameStyle = 'classic' | 'fire' | 'ocean' | 'royal' | 'emerald' | 'rainbow';
 export type ProfileFrameStyle = 'gold' | 'wood' | 'flame' | 'frost' | 'jungle' | 'starlight';
-export type ProfileBannerTheme = 'meadow' | 'forest' | 'jungle' | 'arctic' | 'volcano' | 'desert' | 'coast';
+export type ProfileBannerTheme = 'meadow' | 'forest' | 'jungle' | 'arctic' | 'volcano' | 'desert' | 'coast' | 'swamp';
 
 export interface UserProfileCustomization {
   displayName: string;
@@ -326,6 +326,12 @@ export const PROFILE_BANNER_THEMES: Array<{
     bgClass: 'bg-gradient-to-br from-cyan-950 via-blue-950 to-slate-900',
     borderClass: 'border-cyan-400/70',
   },
+  {
+    id: 'swamp',
+    label: 'Swamp Lands',
+    bgClass: 'bg-gradient-to-br from-emerald-950 via-lime-950 to-stone-950',
+    borderClass: 'border-lime-500/70',
+  },
 ];
 
 export const PROFILE_TITLES: string[] = [
@@ -338,6 +344,7 @@ export const PROFILE_TITLES: string[] = [
   'Coop Defender',
   'Sand Cat Friend',
   'Ocean Raider',
+  'Swamp Stalker',
   'Crown Champion',
 ];
 

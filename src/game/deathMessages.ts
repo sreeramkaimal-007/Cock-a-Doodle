@@ -6,6 +6,8 @@ export type DeathCause =
   | 'poison'
   | 'falcon'
   | 'shark'
+  | 'crocodile'
+  | 'alligator'
   | 'farmer'
   | 'cockatrice_boss'
   | 'cockatrice_fire'
@@ -404,6 +406,44 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
         loadingTitle: 'SQUAAAWK! GRAVITY WINS!',
         headline: 'TUMBLED TO YOUR DOOM!',
         subtitle: 'One missed platform sent you spiraling into the void!',
+      },
+    ],
+  },
+  crocodile: {
+    badge: 'SWAMP CROCODILE CHOMP',
+    tip: 'Crocodiles haul up onto mudbanks to rest, then slide back in to ambush—steer ▲ / ▼ or slash them!',
+    accentColor: '#84cc16',
+    borderColor: '#4d7c0f',
+    iconType: 'shark',
+    variants: [
+      {
+        loadingTitle: 'SNAP! BAYOU AMBUSH!',
+        headline: 'CHOMPED BY A CROCODILE!',
+        subtitle: 'A grinning Swamp Crocodile turned your raft voyage into a snack break!',
+      },
+      {
+        loadingTitle: 'DEATH ROLL IN THE BAYOU!',
+        headline: 'SNACKED BY A CROC!',
+        subtitle: 'Should have steered around those glowing amber eyes in the marsh!',
+      },
+    ],
+  },
+  alligator: {
+    badge: 'SWAMP ALLIGATOR SNAP',
+    tip: 'Alligators bask on muddy islands before sliding back into the water—strike while they telegraph!',
+    accentColor: '#4ade80',
+    borderColor: '#15803d',
+    iconType: 'shark',
+    variants: [
+      {
+        loadingTitle: 'SEE YA LATER, CHICKEN!',
+        headline: 'GATOR-BITTEN!',
+        subtitle: 'That resting Alligator woke up hungry right as you drifted past!',
+      },
+      {
+        loadingTitle: 'CRUNCH IN THE CYPRESS MARSH!',
+        headline: 'SNAPPED BY AN ALLIGATOR!',
+        subtitle: 'Broad armored jaws popped straight out of the murky emerald water!',
       },
     ],
   },

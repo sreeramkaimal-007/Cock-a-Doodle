@@ -228,6 +228,13 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
     icon: 'crown',
     tier: 'diamond',
   },
+  {
+    id: 'swamp_survivor',
+    title: 'Lord of The Swamp Lands',
+    description: 'Outsmarted resting Alligators, dodging Crocodiles, Catfish lagoons, and snapping Flytraps in World 9',
+    icon: 'trophy',
+    tier: 'diamond',
+  },
 ];
 
 export function getQuestsWithStatus(saveData: SaveData): QuestItem[] {
@@ -303,6 +310,8 @@ export function getBadgesWithStatus(saveData: SaveData): BadgeItem[] {
         return saveData.unlockedLevel >= 36;
       case 'peckerin_captain':
         return saveData.unlockedLevel >= 40;
+      case 'swamp_survivor':
+        return saveData.unlockedLevel >= 45;
       default:
         return false;
     }

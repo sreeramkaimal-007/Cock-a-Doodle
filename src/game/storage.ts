@@ -55,7 +55,7 @@ export function loadSaveData(): SaveData {
 
     const validDiff = ['easy', 'normal', 'hard'].includes(parsed.difficulty) ? parsed.difficulty : 'normal';
 
-    const rawUnlocked = typeof parsed.unlockedLevel === 'number' ? Math.max(1, Math.min(40, parsed.unlockedLevel)) : 1;
+    const rawUnlocked = typeof parsed.unlockedLevel === 'number' ? Math.max(1, Math.min(45, parsed.unlockedLevel)) : 1;
     const effectiveUnlocked = parsed.hasCompletedGame ? Math.max(31, rawUnlocked) : rawUnlocked;
 
     const parsedSword: SwordType = parsed.sword === 'netherite' || parsed.sword === 'iron' ? 'iron' : 'none';
