@@ -24,6 +24,19 @@ export class GameRenderer {
   private outlineSmallTintCtx: CanvasRenderingContext2D | null = null;
   private coinStampCanvas: HTMLCanvasElement | null = null;
   private spriteStampCache: Map<string, { canvas: HTMLCanvasElement; anchorX: number; anchorY: number }> = new Map();
+  private plantLivePool: Map<
+    string,
+    {
+      canvas: HTMLCanvasElement;
+      ctx: CanvasRenderingContext2D;
+      cw: number;
+      ch: number;
+      anchorX: number;
+      anchorY: number;
+      lastTime: number;
+      isStatic: boolean;
+    }
+  > = new Map();
   private platformPatterns: Map<string, CanvasPattern | null> = new Map();
   private gradientCache: Map<string, CanvasGradient> = new Map();
   private stampsBuiltThisFrame: number = 0;
@@ -308,6 +321,86 @@ export class GameRenderer {
     }
     this.stampsBuiltThisFrame++;
     this.drawCachedOutlinedStamp(targetCtx, cacheKey, boxW, boxH, anchorX, anchorY, drawFn, thickness);
+  }
+
+  /**
+   * Renders smooth 60fps+ animated plants using a tiny reusable per-variant canvas pool.
+   * Each unique (plant, variant, scale) is outlined at most ONCE per render frame at full
+   * continuous animTime — eliminating both choppy 6-8 frame stepping and per-frame allocations!
+   */
+  private drawLiveOutlinedPlant(
+    targetCtx: CanvasRenderingContext2D,
+    poolKey: string,
+    frameClock: number,
+    isStatic: boolean,
+    boxW: number,
+    boxH: number,
+    anchorX: number,
+    anchorY: number,
+    drawFn: (ctx: CanvasRenderingContext2D) => void,
+    thickness: number = 1.75
+  ) {
+    if (this.isInsideOutline || typeof document === 'undefined') {
+      drawFn(targetCtx);
+      return;
+    }
+    const pad = Math.ceil(thickness) + 2;
+    const bw = Math.max(16, Math.ceil(boxW));
+    const bh = Math.max(16, Math.ceil(boxH));
+    const cw = bw + pad * 2;
+    const ch = bh + pad * 2;
+
+    let entry = this.plantLivePool.get(poolKey);
+    if (!entry || entry.cw !== cw || entry.ch !== ch) {
+      let canvas: HTMLCanvasElement;
+      let ctx: CanvasRenderingContext2D | null;
+      if (entry) {
+        canvas = entry.canvas;
+        canvas.width = cw;
+        canvas.height = ch;
+        ctx = canvas.getContext('2d');
+      } else {
+        if (this.plantLivePool.size >= 64) {
+          const oldestKey = this.plantLivePool.keys().next().value;
+          if (oldestKey !== undefined) {
+            this.plantLivePool.delete(oldestKey);
+          }
+        }
+        canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        ctx = canvas.getContext('2d');
+      }
+      if (!ctx) {
+        this.drawCartoonOutlined(targetCtx, bw, bh, anchorX, anchorY, drawFn, thickness);
+        return;
+      }
+      ctx.imageSmoothingEnabled = false;
+      entry = {
+        canvas,
+        ctx,
+        cw,
+        ch,
+        anchorX: anchorX + pad,
+        anchorY: anchorY + pad,
+        lastTime: Number.NaN,
+        isStatic: false,
+      };
+      this.plantLivePool.set(poolKey, entry);
+    }
+
+    const needsRedraw = isStatic ? !entry.isStatic : entry.lastTime !== frameClock;
+    if (needsRedraw) {
+      entry.ctx.clearRect(0, 0, cw, ch);
+      entry.ctx.save();
+      entry.ctx.translate(anchorX + pad, anchorY + pad);
+      this.drawCartoonOutlined(entry.ctx, bw, bh, anchorX, anchorY, drawFn, thickness);
+      entry.ctx.restore();
+      entry.lastTime = frameClock;
+      entry.isStatic = isStatic;
+    }
+
+    targetCtx.drawImage(entry.canvas, Math.round(-entry.anchorX), Math.round(-entry.anchorY));
   }
 
   /**
@@ -22848,24 +22941,22 @@ export class GameRenderer {
       );
       return;
     }
-    const PLANT_CYCLE_SEC = Math.PI;
-    const frameCount = 6;
+    const renderClock = Number.isFinite(this.lastRenderTime) ? this.lastRenderTime : 0;
     const scaleBucket = Math.round(Math.abs(scale) * 10);
     const vBucket = Math.abs(variant) % 3;
-    const cycleT = ((safeAnimTime % PLANT_CYCLE_SEC) + PLANT_CYCLE_SEC) % PLANT_CYCLE_SEC;
-    const frameIdx = Math.floor((cycleT / PLANT_CYCLE_SEC) * frameCount) % frameCount;
-    const frameTime = (frameIdx / frameCount) * PLANT_CYCLE_SEC;
-    const baseKey = `cactus_a_${vBucket}_${hasFlower ? 1 : 0}_${scaleBucket}`;
-    this.drawCyclicOutlinedStamp(
+    const isStatic = safeAnimTime === 0;
+    const liveAnimTime = isStatic ? 0 : renderClock + vBucket * 0.72;
+    const poolKey = `cactus_l_${vBucket}_${hasFlower ? 1 : 0}_${scaleBucket}_${isStatic ? 's' : 'a'}`;
+    this.drawLiveOutlinedPlant(
       ctx,
-      baseKey,
-      frameIdx,
-      frameCount,
+      poolKey,
+      renderClock,
+      isStatic,
       bw,
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh - 14 * s),
-      (octx) => this._drawCactusSprite(octx, frameTime, scale, vBucket as 0 | 1 | 2, hasFlower),
+      (octx) => this._drawCactusSprite(octx, liveAnimTime, scale, vBucket as 0 | 1 | 2, hasFlower),
       thickness
     );
   }
@@ -23220,27 +23311,22 @@ export class GameRenderer {
       );
       return;
     }
-    // Seamless cyclic frame-bank matching the exact Bestiary Log animations at locked 60fps
-    const PLANT_CYCLE_SEC = Math.PI;
-    const frameCount =
-      plantId === 'meadow_oak_tree' || plantId === 'pine_evergreen' || plantId === 'desert_oasis_shrub'
-        ? 6
-        : 8;
+    // Full 60fps+ smooth Bestiary Log animation pooled once per (plant, variant, scale) per frame
+    const renderClock = Number.isFinite(this.lastRenderTime) ? this.lastRenderTime : 0;
     const scaleBucket = Math.round(Math.abs(scale) * 10);
-    const cycleT = ((safeAnimTime % PLANT_CYCLE_SEC) + PLANT_CYCLE_SEC) % PLANT_CYCLE_SEC;
-    const frameIdx = Math.floor((cycleT / PLANT_CYCLE_SEC) * frameCount) % frameCount;
-    const frameTime = (frameIdx / frameCount) * PLANT_CYCLE_SEC;
-    const baseKey = `plant_a_${plantId}_${vBucket}_${scaleBucket}`;
-    this.drawCyclicOutlinedStamp(
+    const isStatic = safeAnimTime === 0;
+    const liveAnimTime = isStatic ? 0 : renderClock + vBucket * 0.72;
+    const poolKey = `plant_l_${plantId}_${vBucket}_${scaleBucket}_${isStatic ? 's' : 'a'}`;
+    this.drawLiveOutlinedPlant(
       ctx,
-      baseKey,
-      frameIdx,
-      frameCount,
+      poolKey,
+      renderClock,
+      isStatic,
       bw,
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh - 16 * s),
-      (octx) => this._drawPlantSprite(octx, plantId, frameTime, scale, vBucket),
+      (octx) => this._drawPlantSprite(octx, plantId, liveAnimTime, scale, vBucket),
       thickness
     );
   }
@@ -23765,7 +23851,7 @@ export class GameRenderer {
         ctx.arc(b.x, b.y, b.r * 0.34, 0, Math.PI * 2);
         ctx.fill();
         // Tiny rising ember spark
-        const sparkAge = ((animTime / Math.PI) + bi * 0.37) % 1;
+        const sparkAge = ((((animTime / Math.PI) + bi * 0.37) % 1) + 1) % 1;
         ctx.fillStyle = `rgba(254, 240, 138, ${(1 - sparkAge).toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(b.x + Math.sin(animTime * 4 + bi) * 2.5, b.y - 5 - sparkAge * 10, 1.3 * (1 - sparkAge * 0.5), 0, Math.PI * 2);
@@ -23974,7 +24060,7 @@ export class GameRenderer {
       }
 
       // Gentle rising ocean bubble above reef (exact seamless harmonic loop)
-      const bAge = ((animTime / Math.PI) + v * 0.33) % 1;
+      const bAge = ((((animTime / Math.PI) + v * 0.33) % 1) + 1) % 1;
       ctx.strokeStyle = `rgba(224, 242, 254, ${(0.85 * (1 - bAge)).toFixed(2)})`;
       ctx.lineWidth = 1.0;
       ctx.beginPath();
