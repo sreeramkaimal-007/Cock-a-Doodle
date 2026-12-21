@@ -4697,14 +4697,24 @@ export const GameModals: React.FC<ModalProps> = ({
             </div>
           </div>
 
-          {/* Press To Continue Button -> Main Menu */}
-          <div className="mt-4 sm:mt-5 w-full max-w-sm">
+          {/* Action Buttons: Return to Menu & Start a New Run */}
+          <div className="mt-4 sm:mt-5 w-full max-w-sm flex flex-col gap-2.5">
             <button
               type="button"
               onClick={onReturnToMenu}
               className="px-btn px-btn-gold w-full min-h-[54px] py-3.5 px-6 text-xs sm:text-sm font-pixel-arcade font-bold tracking-wider cursor-pointer flex items-center justify-center gap-2"
             >
               <span>PRESS TO CONTINUE</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (onStartNewRun) onStartNewRun();
+                else onStartGame(1, true);
+              }}
+              className="px-btn px-btn-cobalt w-full min-h-[48px] py-3 px-6 text-[11px] sm:text-xs font-pixel-arcade font-bold tracking-wider cursor-pointer flex items-center justify-center gap-2"
+            >
+              <span className="pixel-text-outline">START NEW RUN</span>
             </button>
           </div>
         </motion.div>

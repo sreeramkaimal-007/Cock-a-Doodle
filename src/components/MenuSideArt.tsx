@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChickenGender, ChickenSkinId } from '../game/types';
-import menuBannerArt from '../assets/images/swamp_world_banner_v2_1797797178777.jpg';
+import menuBannerArt from '../assets/images/menu_banner_clean_1797838769440.jpg';
 
 interface MenuFullBackgroundProps {
   gender: ChickenGender;
@@ -29,7 +29,6 @@ export const MenuFullBackground: React.FC<MenuFullBackgroundProps> = () => {
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className="w-full h-full object-cover object-center block"
-          style={{ imageRendering: 'pixelated' }}
         />
       ) : (
         /* Static 8-bit sunset-to-sky fallback banner if image fails to load */

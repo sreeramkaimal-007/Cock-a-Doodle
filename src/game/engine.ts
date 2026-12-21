@@ -465,6 +465,11 @@ export class GameEngine {
       }
     }
 
+    // Hide the Level 1 starting Archaeology Brush once already collected or after Farmer Jed is defeated
+    if (this.level.brushPickup && (this.saveData.hasDefeatedFarmerBoss || this.saveData.hasBrush)) {
+      this.level.brushPickup = undefined;
+    }
+
     if (levelId === 1 && saveData.hasSeenSamLevel1Joke) {
       this.samLevel1State = 'done';
     }

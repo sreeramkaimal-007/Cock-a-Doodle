@@ -453,7 +453,7 @@ export class GameRenderer {
     }
     ctx.restore();
 
-    // 3. Far Distant Misty Volcanic Jungle Ridges
+    // 3. Far Distant Misty Volcanic Jungle Ridges with sunlit emerald crest rim
     ctx.fillStyle = '#064e3b';
     ctx.beginPath();
     ctx.moveTo(0, h);
@@ -465,9 +465,16 @@ export class GameRenderer {
     ctx.lineTo(w, h);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
     ctx.strokeStyle = '#09090b';
     ctx.lineWidth = 2.4;
     ctx.stroke();
+
+    // Soft golden-jade canopy mist veil separating distant ridges from midground
+    ctx.fillStyle = 'rgba(167, 243, 208, 0.10)';
+    ctx.fillRect(0, h - 195, w, 58);
 
     // 4. Mid Jungle Ridge with Ancient Massive Tropical Trees
     ctx.fillStyle = '#047857';
@@ -481,9 +488,20 @@ export class GameRenderer {
     ctx.lineTo(w, h);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = 'rgba(110, 231, 183, 0.42)';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
     ctx.strokeStyle = '#09090b';
     ctx.lineWidth = 2.5;
     ctx.stroke();
+
+    // Floating sunlit rainforest pollen motes
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.52)';
+    for (let m = 0; m < 10; m++) {
+      const mx = (((m * 165) + time * (10 + (m % 3) * 4) - camera.x * 0.18) % (w + 40) + (w + 40)) % (w + 40) - 20;
+      const my = 70 + ((m * 53) % Math.max(80, h - 220)) + Math.sin(time * 2.1 + m) * 10;
+      ctx.fillRect(Math.round(mx), Math.round(my), 2.5, 2.5);
+    }
 
     // Giant Jungle Palms & Tropical Ferns (exact Bestiary Log plant models!) with Monkeys!
     for (let i = 0; i < 7; i++) {
@@ -1425,12 +1443,19 @@ export class GameRenderer {
       ctx.arc(sunX, sunY, 18, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // 2. Animated Aurora Borealis Shimmering Bands (cached gradients — zero per-frame alloc)
+      // 2. Twinkling Arctic Night Starfield & Animated Aurora Borealis Shimmering Bands
       ctx.save();
+      for (let st = 0; st < 26; st++) {
+        const sx = (((st * 137) - camera.x * 0.02) % w + w) % w;
+        const sy = 14 + ((st * 47) % Math.max(80, Math.floor(h * 0.42)));
+        const tw = 0.4 + Math.sin(time * 3.1 + st * 1.9) * 0.4;
+        ctx.fillStyle = st % 4 === 0 ? `rgba(186, 230, 253, ${tw.toFixed(2)})` : `rgba(255, 255, 255, ${tw.toFixed(2)})`;
+        ctx.fillRect(Math.round(sx), Math.round(sy), st % 5 === 0 ? 2.5 : 1.8, st % 5 === 0 ? 2.5 : 1.8);
+      }
       const auroraColors: ReadonlyArray<readonly [string, string]> = [
-        ['rgba(56, 189, 248, 0.28)', 'rgba(56, 189, 248, 0)'],
-        ['rgba(52, 211, 153, 0.24)', 'rgba(52, 211, 153, 0)'],
-        ['rgba(168, 85, 247, 0.2)', 'rgba(168, 85, 247, 0)'],
+        ['rgba(56, 189, 248, 0.30)', 'rgba(56, 189, 248, 0)'],
+        ['rgba(52, 211, 153, 0.26)', 'rgba(52, 211, 153, 0)'],
+        ['rgba(168, 85, 247, 0.22)', 'rgba(168, 85, 247, 0)'],
       ];
       for (let b = 0; b < 3; b++) {
         ctx.fillStyle = this.getCachedLinearGrad(
@@ -2738,8 +2763,12 @@ export class GameRenderer {
       this.drawFluffyCloud(cx, cy, 75 + (i % 2) * 20);
     }
 
-    // 4. Far Rolling Pastel Green Hills
-    ctx.fillStyle = '#86efac';
+    // 4. Far Rolling Pastel Green Hills with sunlit golden crest rim
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `hill_far_${h}`,
+      0, h - 220, 0, h,
+      [[0, '#86efac'], [0.55, '#4ade80'], [1, '#22c55e']]
+    );
     ctx.beginPath();
     ctx.moveTo(0, h);
     for (let x = 0; x <= w; x += 20) {
@@ -2750,12 +2779,19 @@ export class GameRenderer {
     ctx.lineTo(w, h);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = 'rgba(254, 249, 195, 0.52)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
     ctx.strokeStyle = '#09090b';
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
     // 5. Middle Meadow with Trees & Fences
-    ctx.fillStyle = '#4ade80';
+    ctx.fillStyle = this.getCachedLinearGrad(
+      `hill_mid_${h}`,
+      0, h - 160, 0, h,
+      [[0, '#4ade80'], [0.55, '#22c55e'], [1, '#15803d']]
+    );
     ctx.beginPath();
     ctx.moveTo(0, h);
     for (let x = 0; x <= w; x += 20) {
@@ -2766,9 +2802,20 @@ export class GameRenderer {
     ctx.lineTo(w, h);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = 'rgba(217, 249, 157, 0.55)';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
     ctx.strokeStyle = '#09090b';
     ctx.lineWidth = 2.4;
     ctx.stroke();
+
+    // Sunlit drifting meadow pollen specks
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.6)';
+    for (let p = 0; p < 8; p++) {
+      const px = (((p * 190) + time * (12 + (p % 3) * 3) - camera.x * 0.14) % (w + 40) + (w + 40)) % (w + 40) - 20;
+      const py = 95 + ((p * 41) % Math.max(80, h - 220)) + Math.sin(time * 2 + p) * 8;
+      ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
+    }
 
     // Meadow Oak Trees on Middle Meadow (exact Bestiary Log Coop Oak & Orchard Tree!)
     for (let i = 0; i < 8; i++) {
@@ -4976,91 +5023,81 @@ export class GameRenderer {
 
     // Stage 30 Crimson Nightmare Obsidian Ground (transforms back to lush sanctuary grass once Cockatrice is defeated!)
     if (levelTheme === 'fields' && !isBossDefeated) {
-      // Charred volcanic obsidian rock body
-      ctx.fillStyle = '#140305';
+      // Multi-stop charred basalt obsidian body
+      const obsGrad = this.getCachedLinearGrad(
+        `plat_obs_${Math.round(sy / 16)}_${Math.round(plat.height / 16)}`,
+        0, sy, 0, sy + plat.height,
+        [[0, '#2a070d'], [0.28, '#1b0408'], [0.75, '#110204'], [1, '#070102']]
+      );
+      ctx.fillStyle = obsGrad;
       ctx.fillRect(sx, sy, plat.width, plat.height);
-      ctx.fillStyle = '#1f0509';
-      ctx.fillRect(sx, sy + 12, plat.width, plat.height - 12);
 
-      // Glowing crimson magma cracks slicing down into the obsidian floor
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 2;
+      // Chiseled volcanic basalt stone blocks
+      const basaltEnd = Math.min(sx + plat.width - 12, visRight);
+      for (let bx = alignedStart(sx + 8, 44); bx < basaltEnd; bx += 44) {
+        const seed = Math.abs(Math.round((bx - sx + plat.x) * 3));
+        ctx.fillStyle = 'rgba(82, 17, 27, 0.42)';
+        ctx.fillRect(bx, sy + 14, 34, 10);
+        ctx.fillStyle = 'rgba(127, 29, 29, 0.25)';
+        ctx.fillRect(bx, sy + 14, 34, 2);
+        if (plat.height > 44) {
+          ctx.fillStyle = 'rgba(69, 10, 10, 0.48)';
+          ctx.fillRect(bx + (seed % 2) * 14, sy + 30, 32, 12);
+          ctx.fillStyle = 'rgba(185, 28, 28, 0.16)';
+          ctx.fillRect(bx + (seed % 2) * 14, sy + 30, 32, 1.5);
+        }
+      }
+
+      // Glowing layered crimson-to-gold magma cracks slicing down into the obsidian floor
       const crackEnd = Math.min(sx + plat.width - 20, visRight);
+      const lavaPulse = 0.55 + Math.sin(this.lastRenderTime * 4.5) * 0.25;
       for (let cx = alignedStart(sx + 28, 72); cx < crackEnd; cx += 72) {
+        const endY = sy + Math.min(plat.height - 8, 98);
+        // Outer crimson heat halo
+        ctx.strokeStyle = `rgba(220, 38, 38, ${(0.38 * lavaPulse + 0.22).toFixed(2)})`;
+        ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.moveTo(cx, sy + 9);
         ctx.lineTo(cx - 8, sy + 32);
         ctx.lineTo(cx + 6, sy + 64);
-        ctx.lineTo(cx - 4, sy + Math.min(plat.height - 8, 98));
+        ctx.lineTo(cx - 4, endY);
         ctx.stroke();
-
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(cx - 5, sy + 28, 4, 4);
-      }
-
-      // Jagged scorched crimson top crust
-      ctx.fillStyle = '#7f1d1d';
-      ctx.fillRect(sx, sy, plat.width, 9);
-      ctx.fillStyle = '#b91c1c';
-      ctx.fillRect(sx, sy, plat.width, 4);
-      ctx.fillStyle = '#ef4444';
-      ctx.fillRect(sx, sy, plat.width, 1.5);
-
-      // Dripping crimson rock teeth along top lip
-      const toothEnd = Math.min(sx + plat.width - 6, visRight);
-      for (let gx = alignedStart(sx + 6, 14); gx < toothEnd; gx += 14) {
-        ctx.fillStyle = '#7f1d1d';
-        ctx.fillRect(gx, sy + 8, 5, 5);
-        ctx.fillStyle = '#450a0a';
-        ctx.fillRect(gx + 1, sy + 12, 3, 4);
-      }
-      ctx.strokeStyle = '#09090b';
-      ctx.lineWidth = 2.6;
-      ctx.strokeRect(sx, sy, plat.width, plat.height);
-      return;
-    }
-
-    // World 7: The Desert Lands — Sun-baked Golden Sandstone & Terracotta Platforms
-    if (levelTheme === 'desert') {
-      // Deep sandstone body
-      ctx.fillStyle = '#9a4f1b';
-      ctx.fillRect(sx, sy, plat.width, plat.height);
-      ctx.fillStyle = '#b45309';
-      ctx.fillRect(sx, sy + 10, plat.width, Math.max(0, plat.height - 10));
-
-      // Horizontal sedimentary sandstone strata
-      ctx.fillStyle = '#7c2d12';
-      for (let syRow = sy + 18; syRow < sy + plat.height - 6; syRow += 16) {
-        ctx.fillRect(sx + 4, syRow, plat.width - 8, 2);
-      }
-      // Subtle sandstone brick blocks / cracks
-      ctx.fillStyle = '#c26921';
-      const brickEnd = Math.min(sx + plat.width - 14, visRight);
-      for (let bx = alignedStart(sx + 12, 38); bx < brickEnd; bx += 38) {
-        ctx.fillRect(bx, sy + 14, 16, 6);
-        if (plat.height > 40) {
-          ctx.fillRect(bx + 10, sy + 32, 18, 6);
+        // Hot molten orange-crimson vein
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Incandescent ember pockets
+        ctx.fillStyle = '#fb923c';
+        ctx.fillRect(cx - 6, sy + 28, 5, 4);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(cx - 5, sy + 29, 2.5, 2);
+        if (plat.height > 60) {
+          ctx.fillStyle = '#fb923c';
+          ctx.fillRect(cx + 4, sy + 60, 4, 3);
         }
       }
-      // Dark weathered bottom lip
-      ctx.fillStyle = '#5c1d0c';
-      ctx.fillRect(sx, sy + plat.height - 3, plat.width, 3);
 
-      // Sunlit golden sand drift crust on top
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(sx, sy, plat.width, 9);
-      ctx.fillStyle = '#f59e0b';
+      // Jagged scorched crimson-ember top crust
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(sx, sy, plat.width, 10);
+      ctx.fillStyle = '#b91c1c';
       ctx.fillRect(sx, sy, plat.width, 5);
-      ctx.fillStyle = '#fde68a';
-      ctx.fillRect(sx, sy, plat.width, 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(sx, sy, plat.width, 2.5);
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillRect(sx, sy, plat.width, 1);
 
-      // Occasional desert scrub / sand pebbles on top edge
-      const scrubEnd = Math.min(sx + plat.width - 18, visRight);
-      for (let px = alignedStart(sx + 18, 52); px < scrubEnd; px += 52) {
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(px, sy + 6, 4, 2);
-        ctx.fillStyle = '#fef3c7';
-        ctx.fillRect(px + 20, sy + 2, 3, 2);
+      // Dripping crimson basalt teeth & specular ember flecks along top lip
+      const toothEnd = Math.min(sx + plat.width - 6, visRight);
+      for (let gx = alignedStart(sx + 6, 14); gx < toothEnd; gx += 14) {
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(gx, sy + 9, 5, 5);
+        ctx.fillStyle = '#450a0a';
+        ctx.fillRect(gx + 1, sy + 13, 3, 4);
+        if ((Math.round(gx - sx + plat.x) & 3) === 0) {
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(gx + 2, sy + 2, 2, 2);
+        }
       }
       ctx.strokeStyle = '#09090b';
       ctx.lineWidth = 2.6;
@@ -5068,59 +5105,152 @@ export class GameRenderer {
       return;
     }
 
-    // World 8: Peckerin Coast — Warm Beach Sand & Driftwood Island Shores
-    if (levelTheme === 'coast') {
-      // Wet coastal earth & sand body
-      ctx.fillStyle = '#92400e';
+    // World 7: The Desert Lands — Sun-baked Golden Sandstone & Terracotta Ashlar Platforms
+    if (levelTheme === 'desert') {
+      // Warm sandstone depth gradient
+      const desGrad = this.getCachedLinearGrad(
+        `plat_des_${Math.round(sy / 16)}_${Math.round(plat.height / 16)}`,
+        0, sy, 0, sy + plat.height,
+        [[0, '#c26921'], [0.22, '#b45309'], [0.68, '#9a3f15'], [1, '#6c240c']]
+      );
+      ctx.fillStyle = desGrad;
       ctx.fillRect(sx, sy, plat.width, plat.height);
-      ctx.fillStyle = '#b45309';
-      ctx.fillRect(sx, sy + 10, plat.width, Math.max(0, plat.height - 10));
 
-      // Layered wet beach strata
-      ctx.fillStyle = '#78350f';
-      for (let syRow = sy + 20; syRow < sy + plat.height - 6; syRow += 18) {
-        ctx.fillRect(sx + 2, syRow, plat.width - 4, 3);
+      // Chiseled sedimentary sandstone ashlar masonry with sunlit bevels & mortar seams
+      const brickEnd = Math.min(sx + plat.width - 10, visRight);
+      for (let syRow = sy + 14; syRow < sy + plat.height - 6; syRow += 16) {
+        const rowIdx = Math.floor((syRow - sy) / 16);
+        const shift = (rowIdx % 2) * 19;
+        // Mortar groove
+        ctx.fillStyle = '#6c240c';
+        ctx.fillRect(sx + 2, syRow, plat.width - 4, 2);
+        // Sunlit top ledge highlight under mortar
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+        ctx.fillRect(sx + 2, syRow + 2, plat.width - 4, 1.5);
+        for (let bx = alignedStart(sx + 10 + shift, 38); bx < brickEnd; bx += 38) {
+          ctx.fillStyle = '#6c240c';
+          ctx.fillRect(bx, syRow + 2, 1.8, Math.min(14, sy + plat.height - syRow - 4));
+          ctx.fillStyle = rowIdx % 2 === 0 ? 'rgba(245, 158, 11, 0.22)' : 'rgba(254, 243, 199, 0.14)';
+          ctx.fillRect(bx + 2, syRow + 3, 22, 5);
+        }
+      }
+      // Dark weathered sandstone base lip
+      ctx.fillStyle = '#4a1808';
+      ctx.fillRect(sx, sy + plat.height - 4, plat.width, 4);
+
+      // Sunlit golden sand drift crust on top with scalloped overhang
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(sx, sy, plat.width, 10);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(sx, sy, plat.width, 6);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(sx, sy, plat.width, 2.5);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(sx, sy, plat.width, 1);
+
+      // Sculpted sand drape lip, terracotta pebbles & sparkling quartz flecks
+      const scrubEnd = Math.min(sx + plat.width - 12, visRight);
+      for (let px = alignedStart(sx + 8, 22); px < scrubEnd; px += 22) {
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(px, sy + 9, 11, 3);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(px + 2, sy + 11, 7, 2);
+      }
+      for (let px = alignedStart(sx + 18, 48); px < scrubEnd; px += 48) {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(px, sy + 6, 4.5, 2.5);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(px + 1, sy + 5.5, 2, 1.2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(px + 22, sy + 2, 2.5, 1.5);
+      }
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 2.6;
+      ctx.strokeRect(sx, sy, plat.width, plat.height);
+      return;
+    }
+
+    // World 8: Peckerin Coast — Warm Beach Sand, Seashells & Driftwood Island Shores
+    if (levelTheme === 'coast') {
+      // Wet coastal sand moisture gradient
+      const coastGrad = this.getCachedLinearGrad(
+        `plat_coast_${Math.round(sy / 16)}_${Math.round(plat.height / 16)}`,
+        0, sy, 0, sy + plat.height,
+        [[0, '#d97706'], [0.22, '#b45309'], [0.65, '#92400e'], [1, '#662b0b']]
+      );
+      ctx.fillStyle = coastGrad;
+      ctx.fillRect(sx, sy, plat.width, plat.height);
+
+      // Layered wet tidal sand ripples
+      for (let syRow = sy + 18; syRow < sy + plat.height - 6; syRow += 16) {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(sx + 2, syRow, plat.width - 4, 2.5);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.16)';
+        ctx.fillRect(sx + 4, syRow + 2.5, plat.width - 8, 1.5);
       }
 
-      // Bright coastal beach sand top
-      ctx.fillStyle = '#eab308';
-      ctx.fillRect(sx, sy, plat.width, 10);
+      // Bright sunlit coastal beach sand top
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(sx, sy, plat.width, 11);
       ctx.fillStyle = '#facc15';
-      ctx.fillRect(sx, sy, plat.width, 6);
-      ctx.fillStyle = '#fef9c3';
-      ctx.fillRect(sx, sy, plat.width, 2);
+      ctx.fillRect(sx, sy, plat.width, 7);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(sx, sy, plat.width, 3);
+      ctx.fillStyle = '#fefce8';
+      ctx.fillRect(sx, sy, plat.width, 1.2);
 
-      // Seashells & coastal pebbles
+      // Scalloped sand overhang lip
+      const sandLipEnd = Math.min(sx + plat.width - 10, visRight);
+      for (let lx = alignedStart(sx + 6, 18); lx < sandLipEnd; lx += 18) {
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(lx, sy + 9, 10, 3);
+        ctx.fillStyle = '#a16207';
+        ctx.fillRect(lx + 1, sy + 11.5, 8, 1.5);
+      }
+
+      // Pearly pink & sky seashells + smooth river pebbles with shadows
       const shellEnd = Math.min(sx + plat.width - 14, visRight);
       for (let px = alignedStart(sx + 14, 44); px < shellEnd; px += 44) {
-        ctx.fillStyle = '#fda4af';
-        ctx.fillRect(px, sy + 3, 4, 3);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillRect(px + 1, sy + 3, 2, 1);
+        // Scallop shell
+        ctx.fillStyle = 'rgba(120, 53, 15, 0.45)';
+        ctx.fillRect(px - 0.5, sy + 4, 6, 3);
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(px, sy + 2.5, 5, 3.5);
+        ctx.fillStyle = '#ffe4e6';
+        ctx.fillRect(px + 1, sy + 2.5, 3, 1.5);
+        // Sea-glass pebble
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(px + 22, sy + 5, 3, 2);
+        ctx.fillRect(px + 22, sy + 5, 4, 2.5);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(px + 22.5, sy + 5, 2, 1);
+        // Tiny warm quartz sparkle
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(px + 33, sy + 2, 2, 1.5);
       }
       // Subtle sea grass tufts along top with crisp black cartoon outlines
       const seaGrassEnd = Math.min(sx + plat.width - 30, visRight);
       for (let gx = alignedStart(sx + 30, 76); gx < seaGrassEnd; gx += 76) {
         ctx.fillStyle = '#09090b';
         ctx.fillRect(gx - 1, sy - 5, 4, 5);
-        ctx.fillRect(gx + 2, sy - 7, 4, 7);
-        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(gx + 2, sy - 8, 4, 8);
+        ctx.fillRect(gx + 5, sy - 4, 3, 4);
+        ctx.fillStyle = '#15803d';
         ctx.fillRect(gx, sy - 4, 2, 4);
-        ctx.fillRect(gx + 3, sy - 6, 2, 6);
+        ctx.fillRect(gx + 3, sy - 7, 2, 7);
         ctx.fillStyle = '#4ade80';
-        ctx.fillRect(gx + 1, sy - 3, 2, 3);
+        ctx.fillRect(gx + 3, sy - 6, 1.5, 3.5);
+        ctx.fillRect(gx + 6, sy - 3, 1.5, 3);
       }
       ctx.strokeStyle = '#09090b';
       ctx.lineWidth = 2.6;
       ctx.strokeRect(sx, sy, plat.width, plat.height);
 
-      // Gentle sparkling white sea foam hugging the floating land's ocean waterline!
+      // Gentle sparkling white sea foam & lace bubbles hugging the floating land's ocean waterline!
       const foamWave = Math.sin(this.lastRenderTime * 4.2 + plat.x * 0.02) * 3;
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.88)';
       ctx.fillRect(Math.round(sx - 6 + foamWave), Math.round(sy + plat.height - 5), plat.width + 12, 5);
       ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(sx - 4 + foamWave), Math.round(sy + plat.height - 5), Math.min(plat.width, 46), 2);
       ctx.fillRect(Math.round(sx - 4 - foamWave * 0.6), Math.round(sy + 4), 4, Math.min(plat.height - 8, 22));
       return;
     }
@@ -5141,28 +5271,42 @@ export class GameRenderer {
 
     // 1. "make the floating lands in world 4 grass with dirt under but it would only show if there is a fox on top of the land"
     if (hasFox) {
-      // Dirt under
-      ctx.fillStyle = '#78350f';
+      // Rich vertical soil depth gradient
+      const foxDirtGrad = this.getCachedLinearGrad(
+        `plat_dirt_${Math.round(sy / 16)}_${Math.round(plat.height / 16)}`,
+        0, sy, 0, sy + plat.height,
+        [[0, '#92400e'], [0.35, '#78350f'], [0.78, '#542609'], [1, '#361704']]
+      );
+      ctx.fillStyle = foxDirtGrad;
       ctx.fillRect(sx, sy, plat.width, plat.height);
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(sx, sy + 10, plat.width, plat.height - 10);
-      ctx.fillStyle = '#543009';
       const dirtSpan = Math.max(4, plat.height - 20);
       const foxDirtEnd = Math.min(sx + plat.width - 8, visRight);
       for (let px = alignedStart(sx + 8, 22); px < foxDirtEnd; px += 22) {
         const worldPx = Math.round(px - sx + plat.x);
-        ctx.fillRect(px, sy + 14 + (Math.abs(worldPx * 5) % dirtSpan), 5, 4);
+        const py = sy + 14 + (Math.abs(worldPx * 5) % dirtSpan);
+        ctx.fillStyle = '#451f06';
+        ctx.fillRect(px, py, 6, 4.5);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(px + 1, py, 2.5, 1.8);
       }
+      // Subtle tangled root fibers under the grass overhang
       ctx.fillStyle = '#3f1e03';
+      for (let rx = alignedStart(sx + 16, 46); rx < foxDirtEnd; rx += 46) {
+        ctx.fillRect(rx, sy + 11, 2, 7);
+        ctx.fillRect(rx + 2, sy + 16, 3, 2);
+      }
+      ctx.fillStyle = '#2d1302';
       ctx.fillRect(sx, sy + plat.height - 3, plat.width, 3); // dark bottom edge
 
-      // Grass on top
+      // Lush emerald grass turf on top
       ctx.fillStyle = '#15803d';
-      ctx.fillRect(sx, sy, plat.width, 9);
+      ctx.fillRect(sx, sy, plat.width, 10);
       ctx.fillStyle = '#22c55e';
-      ctx.fillRect(sx, sy, plat.width, 4);
+      ctx.fillRect(sx, sy, plat.width, 5);
       ctx.fillStyle = '#86efac';
-      ctx.fillRect(sx, sy, plat.width, 1.5);
+      ctx.fillRect(sx, sy, plat.width, 2);
+      ctx.fillStyle = '#dcfce7';
+      ctx.fillRect(sx, sy, plat.width, 0.9);
 
       // Hanging roots & grass tufts over the dirt (cached repeating pattern -> 1 fillRect!)
       const foxTeethPat = this.getPlatformPattern('grass_teeth');
@@ -5197,26 +5341,46 @@ export class GameRenderer {
 
     // 2. "make the platforms at world 5 make everthing snow and under dirt and icicles"
     } else if (isSnowy || hasBear) {
-      // Frosted loam dirt under
-      ctx.fillStyle = '#3a271d'; // dark frozen loam
+      // Frosted permafrost & dark loam depth gradient
+      const snowDirtGrad = this.getCachedLinearGrad(
+        `plat_snow_${Math.round(sy / 16)}_${Math.round(plat.height / 16)}`,
+        0, sy, 0, sy + plat.height,
+        [[0, '#4c3528'], [0.42, '#3a271d'], [0.85, '#251c1b'], [1, '#17151b']]
+      );
+      ctx.fillStyle = snowDirtGrad;
       ctx.fillRect(sx, sy, plat.width, plat.height);
-      ctx.fillStyle = '#4c3528';
-      ctx.fillRect(sx, sy + 9, plat.width, plat.height - 9);
-      ctx.fillStyle = '#271911';
       const snowDirtEnd = Math.min(sx + plat.width - 6, visRight);
-      for (let px = alignedStart(sx + 6, 24); px < snowDirtEnd; px += 24) {
-        ctx.fillRect(px, sy + 14, 4, 4);
+      for (let px = alignedStart(sx + 6, 26); px < snowDirtEnd; px += 26) {
+        ctx.fillStyle = '#241711';
+        ctx.fillRect(px, sy + 14, 5, 4);
+        // Embedded sparkling frost crystal vein inside the frozen loam
+        if ((Math.abs(Math.round(px - sx + plat.x)) % 52) < 26) {
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.36)';
+          ctx.fillRect(px + 10, sy + 19, 8, 2);
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.5)';
+          ctx.fillRect(px + 12, sy + 18.5, 3, 1);
+        }
       }
-      ctx.fillStyle = '#1c1917';
-      ctx.fillRect(sx, sy + plat.height - 2.5, plat.width, 2.5);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(sx, sy + plat.height - 3, plat.width, 3);
 
-      // Thick pure white snow blanket covering the top
-      ctx.fillStyle = '#cbd5e1'; // soft ice shadow
-      ctx.fillRect(sx, sy, plat.width, 9);
+      // Thick crystalline snow blanket covering the top
+      ctx.fillStyle = '#94a3b8'; // crisp glacial underside shadow
+      ctx.fillRect(sx, sy, plat.width, 10);
+      ctx.fillStyle = '#e0f2fe'; // cool ice-tinted mid snow
+      ctx.fillRect(sx, sy, plat.width, 7);
       ctx.fillStyle = '#f8fafc'; // crisp white snow
-      ctx.fillRect(sx, sy, plat.width, 6);
+      ctx.fillRect(sx, sy, plat.width, 5);
       ctx.fillStyle = '#ffffff'; // sunlit snow edge
       ctx.fillRect(sx, sy, plat.width, 2.5);
+
+      // Twinkling diamond snow glints along surface
+      for (let gx = alignedStart(sx + 18, 62); gx < snowDirtEnd; gx += 62) {
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillRect(gx, sy + 3.5, 3, 1.5);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(gx + 1, sy + 2.5, 1.5, 3);
+      }
 
       // Fluffy rounded snowdrifts along surface (cached repeating pattern -> 1 fillRect!)
       const snowVisStart = Math.max(sx, visLeft);
@@ -5262,18 +5426,23 @@ export class GameRenderer {
       }
 
     } else if (plat.type === 'grass') {
-      // 3. Regular Lush Grassy Platform over Layered Dirt Earth
-      ctx.fillStyle = '#78350f';
+      // 3. Regular Lush Grassy Platform over Layered Rich Soil Earth
+      const dirtGrad = this.getCachedLinearGrad(
+        `plat_dirt_${Math.round(sy / 16)}_${Math.round(plat.height / 16)}`,
+        0, sy, 0, sy + plat.height,
+        [[0, '#9a4f16'], [0.3, '#853c0e'], [0.68, '#632b0a'], [1, '#431a05']]
+      );
+      ctx.fillStyle = dirtGrad;
       ctx.fillRect(sx, sy, plat.width, plat.height);
 
-      // Rich brown topsoil & deeper subsoil strata
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(sx, sy + 10, plat.width, Math.max(0, plat.height - 10));
+      // Subtle deeper rock strata lines on tall ground walls
       if (plat.height > 42) {
-        ctx.fillStyle = '#6b2f0c';
-        ctx.fillRect(sx, sy + 36, plat.width, plat.height - 36);
-        ctx.fillStyle = '#522208';
-        ctx.fillRect(sx, sy + 72, plat.width, Math.max(0, plat.height - 72));
+        ctx.fillStyle = 'rgba(42, 16, 4, 0.35)';
+        ctx.fillRect(sx, sy + 36, plat.width, 3);
+        if (plat.height > 78) {
+          ctx.fillStyle = 'rgba(28, 10, 2, 0.42)';
+          ctx.fillRect(sx, sy + 74, plat.width, 3);
+        }
       }
 
       // Earthy dirt clods & small pebbles scattered through the soil (cached repeating pattern -> 1 fillRect!)
@@ -5300,13 +5469,31 @@ export class GameRenderer {
         }
       }
 
-      // Lush green grass turf on top
-      ctx.fillStyle = '#15803d';
-      ctx.fillRect(sx, sy, plat.width, 9);
-      ctx.fillStyle = '#22c55e';
-      ctx.fillRect(sx, sy, plat.width, 4);
-      ctx.fillStyle = '#86efac';
-      ctx.fillRect(sx, sy, plat.width, 1.5);
+      // Subtle dangling soil roots right under the grass turf
+      const rootEnd = Math.min(sx + plat.width - 10, visRight);
+      ctx.fillStyle = 'rgba(67, 26, 5, 0.72)';
+      for (let rx = alignedStart(sx + 18, 54); rx < rootEnd; rx += 54) {
+        ctx.fillRect(rx, sy + 11, 2, 8);
+        ctx.fillRect(rx + 2, sy + 17, 3, 2);
+      }
+
+      // Lush green grass turf on top with crisp sunlit rim highlight
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(sx, sy, plat.width, 10);
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(sx, sy, plat.width, 7);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(sx, sy, plat.width, 3);
+      ctx.fillStyle = '#dcfce7';
+      ctx.fillRect(sx, sy, plat.width, 1);
+
+      // Tiny sunlit grass-blade tips along the lip
+      for (let bx = alignedStart(sx + 10, 32); bx < rootEnd; bx += 32) {
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(bx, sy - 2, 2, 3);
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(bx + 3, sy - 3, 1.8, 3.5);
+      }
 
       const teethPat = this.getPlatformPattern('grass_teeth');
       if (teethPat && grassVisW > 0) {
@@ -5337,31 +5524,56 @@ export class GameRenderer {
       }
 
     } else if (plat.type === 'wood' || plat.type === 'bridge') {
-      // 4. Wood Platform & Bridge
-      ctx.fillStyle = '#854d0e';
+      // 4. Handcrafted Beveled Timber Plank Platform & Bridge
+      const woodGrad = this.getCachedLinearGrad(
+        `plat_wood_${Math.round(sy / 12)}_${Math.round(plat.height / 12)}`,
+        0, sy, 0, sy + plat.height,
+        [[0, '#b47120'], [0.24, '#925210'], [0.76, '#713a0a'], [1, '#4a2305']]
+      );
+      ctx.fillStyle = woodGrad;
       ctx.fillRect(sx, sy, plat.width, plat.height);
-      ctx.fillStyle = '#a16207';
-      ctx.fillRect(sx, sy, plat.width, 4);
-      ctx.fillStyle = '#543009';
+      // Warm sunlit top plank bevel
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(sx, sy, plat.width, 4.5);
+      ctx.fillStyle = '#fcd34d';
+      ctx.fillRect(sx, sy, plat.width, 1.4);
+      // Deep underside beam shadow
+      ctx.fillStyle = '#3b1804';
       ctx.fillRect(sx, sy + plat.height - 4, plat.width, 4);
 
-      ctx.strokeStyle = '#451a03';
-      ctx.lineWidth = 2;
       const woodEnd = Math.min(sx + plat.width, visRight);
       for (let px = alignedStart(sx + 28, 28); px < woodEnd; px += 28) {
-        ctx.beginPath();
-        ctx.moveTo(px, sy);
-        ctx.lineTo(px, sy + plat.height);
-        ctx.stroke();
+        // Horizontal woodgrain fibers inside each plank
+        ctx.fillStyle = 'rgba(69, 26, 3, 0.28)';
+        ctx.fillRect(px - 26, sy + 8, 24, 1.2);
+        if (plat.height > 18) {
+          ctx.fillRect(px - 24, sy + 14, 20, 1.2);
+        }
+        // Subtle bevel seam between planks
+        ctx.fillStyle = '#3f1804';
+        ctx.fillRect(px - 1, sy, 2, plat.height);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+        ctx.fillRect(px + 1, sy + 1, 1.2, plat.height - 3);
 
+        // Galvanized brass-and-iron bolt studs with specular glints
+        ctx.fillStyle = '#1c1917';
+        ctx.fillRect(px - 5, sy + 2.5, 3, 3);
+        ctx.fillRect(px + 3, sy + 2.5, 3, 3);
         ctx.fillStyle = '#fde047';
-        ctx.fillRect(px - 4, sy + 3, 2.5, 2.5);
-        ctx.fillRect(px + 2, sy + 3, 2.5, 2.5);
+        ctx.fillRect(px - 4.5, sy + 3, 1.8, 1.8);
+        ctx.fillRect(px + 3.5, sy + 3, 1.8, 1.8);
       }
 
+      // Reinforced brass-bound timber end caps
       ctx.fillStyle = '#d97706';
-      ctx.fillRect(sx, sy + 2, 4, plat.height - 4);
-      ctx.fillRect(sx + plat.width - 4, sy + 2, 4, plat.height - 4);
+      ctx.fillRect(sx, sy + 1, 5, plat.height - 2);
+      ctx.fillRect(sx + plat.width - 5, sy + 1, 5, plat.height - 2);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(sx + 1, sy + 2, 1.5, plat.height - 5);
+      ctx.fillRect(sx + plat.width - 4, sy + 2, 1.5, plat.height - 5);
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx, sy, plat.width, plat.height);
 
     } else if (plat.type === 'fence') {
       // 5. Realistic Weathered Cedar & Oak Real-Life Wooden Farm Fence (Multi-Picket + Recessed Back Rails, fast clip-free rendering)
@@ -6089,9 +6301,20 @@ export class GameRenderer {
     if (stamp) {
       const drawW = Math.round(24 * scaleX);
       const halfW = Math.round(drawW / 2);
-      ctx.fillStyle = `rgba(250, 204, 21, ${glowPulse.toFixed(2)})`;
+      // Warm double-layered golden coin halo
+      ctx.fillStyle = `rgba(251, 191, 36, ${(glowPulse * 0.45).toFixed(2)})`;
+      ctx.fillRect(sx - halfW - 5, sy - 16, drawW + 10, 32);
+      ctx.fillStyle = `rgba(254, 240, 138, ${glowPulse.toFixed(2)})`;
       ctx.fillRect(sx - halfW - 2, sy - 13, drawW + 4, 26);
       ctx.drawImage(stamp, sx - halfW, sy - 12, drawW, 24);
+      // Crisp twinkling specular star glint on upper-left rim
+      if (Math.sin(time * 7 + coin.animOffset) > 0.38) {
+        const gx = sx - Math.max(2, halfW * 0.4);
+        const gy = sy - 7;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(gx) - 1, Math.round(gy) - 3, 2, 6);
+        ctx.fillRect(Math.round(gx) - 3, Math.round(gy) - 1, 6, 2);
+      }
       return;
     }
 
@@ -6336,15 +6559,25 @@ export class GameRenderer {
         ctx.fillRect(sx - 1, ry + 7, chest.width + 2, chest.height - 6);
         ctx.fillStyle = '#3f2e21';
         ctx.fillRect(sx, ry + 8, chest.width, chest.height - 8);
-        // Warm carved timber plank highlights
+        // Warm carved cypress woodgrain plank highlights & recessed seams
         ctx.fillStyle = '#5c4028';
         ctx.fillRect(sx + 2, ry + 11, chest.width - 4, 4);
         ctx.fillRect(sx + 2, ry + 19, chest.width - 4, 3);
-        // Lush gold-olive bronze straps
+        ctx.fillStyle = '#7c5838';
+        ctx.fillRect(sx + 3, ry + 11, chest.width - 6, 1.5);
+        ctx.fillRect(sx + 3, ry + 19, chest.width - 6, 1.2);
+        ctx.fillStyle = '#291c12';
+        ctx.fillRect(sx + 1, ry + 16, chest.width - 2, 1.2);
+        // Lush gold-olive bronze straps with rivet shine
         ctx.fillStyle = '#a3e635';
         ctx.fillRect(sx + 3, ry + 8, 4, chest.height - 8);
         ctx.fillRect(sx + chest.width - 7, ry + 8, 4, chest.height - 8);
         ctx.fillRect(sx, ry + chest.height - 4, chest.width, 4);
+        ctx.fillStyle = '#ecfccb';
+        ctx.fillRect(sx + 4, ry + 10, 1.5, 2);
+        ctx.fillRect(sx + 4, ry + 18, 1.5, 2);
+        ctx.fillRect(sx + chest.width - 6, ry + 10, 1.5, 2);
+        ctx.fillRect(sx + chest.width - 6, ry + 18, 1.5, 2);
         ctx.fillStyle = '#65a30d';
         ctx.fillRect(sx + 3, ry + chest.height - 4, 4, 4);
         ctx.fillRect(sx + chest.width - 7, ry + chest.height - 4, 4, 4);
@@ -6451,11 +6684,22 @@ export class GameRenderer {
       ctx.fillRect(sx - 1, ry + 7, chest.width + 2, chest.height - 6);
       ctx.fillStyle = '#0f766e';
       ctx.fillRect(sx, ry + 8, chest.width, chest.height - 8);
-      // Reef turquoise metal bands
+      // Weathered teal driftwood plank seams & sunlit bevel highlights
+      ctx.fillStyle = '#14b8a6';
+      ctx.fillRect(sx + 2, ry + 11, chest.width - 4, 2);
+      ctx.fillRect(sx + 2, ry + 19, chest.width - 4, 2);
+      ctx.fillStyle = '#042f2e';
+      ctx.fillRect(sx + 1, ry + 16, chest.width - 2, 1.2);
+      // Reef turquoise metal bands with pearl-sheen brass rivets
       ctx.fillStyle = '#2dd4bf';
       ctx.fillRect(sx + 3, ry + 8, 4, chest.height - 8);
       ctx.fillRect(sx + chest.width - 7, ry + 8, 4, chest.height - 8);
       ctx.fillRect(sx, ry + chest.height - 4, chest.width, 4);
+      ctx.fillStyle = '#ccfbf1';
+      ctx.fillRect(sx + 4, ry + 10, 1.5, 2);
+      ctx.fillRect(sx + 4, ry + 18, 1.5, 2);
+      ctx.fillRect(sx + chest.width - 6, ry + 10, 1.5, 2);
+      ctx.fillRect(sx + chest.width - 6, ry + 18, 1.5, 2);
 
       // Living pink & orange staghorn coral branches growing off the chest corners with black outlines!
       ctx.fillStyle = '#09090b';
@@ -10660,7 +10904,7 @@ export class GameRenderer {
         ctx.ellipse(cx, cy + 12, (crater.width / 2) * 0.78, 14, 0, 0, Math.PI);
         ctx.fill();
 
-        // Jagged dragon teeth puncture gouges
+        // Jagged dragon teeth puncture gouges + glowing volcanic scorch embers
         ctx.fillStyle = '#78350f';
         for (let tooth = -crater.width / 2 + 12; tooth < crater.width / 2 - 12; tooth += 22) {
           ctx.beginPath();
@@ -10670,6 +10914,11 @@ export class GameRenderer {
           ctx.closePath();
           ctx.fill();
         }
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.55)';
+        ctx.fillRect(cx - crater.width * 0.25, cy + 10, 4, 2.5);
+        ctx.fillRect(cx + crater.width * 0.14, cy + 13, 3.5, 2.5);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(cx - crater.width * 0.25 + 1, cy + 10.5, 2, 1.5);
 
         // Shredded grass fringes along crater edges
         ctx.fillStyle = '#15803d';
@@ -11153,8 +11402,8 @@ export class GameRenderer {
     ctx.translate(-6, -8 + bodyBob);
     ctx.rotate(wingFlap);
 
-    // Sculpted fiery dragon wing membrane web
-    ctx.fillStyle = '#c2410c';
+    // Sculpted fiery dragon wing membrane web with sunlit molten amber rim
+    ctx.fillStyle = '#9a3412';
     ctx.beginPath();
     ctx.moveTo(-28, -20);
     ctx.quadraticCurveTo(8, -32, 39, -20);
@@ -11164,6 +11413,19 @@ export class GameRenderer {
     ctx.quadraticCurveTo(-16, 16, -26, 20);
     ctx.quadraticCurveTo(-34, 0, -28, -20);
     ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ea580c';
+    ctx.beginPath();
+    ctx.moveTo(-22, -17);
+    ctx.quadraticCurveTo(8, -26, 34, -17);
+    ctx.quadraticCurveTo(36, 2, 24, 17);
+    ctx.quadraticCurveTo(10, 9, -4, 18);
+    ctx.quadraticCurveTo(-18, 9, -24, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = `rgba(251, 191, 36, ${(0.35 * emberPulse + 0.16).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(6, 2, 22, 11, -0.1, 0, Math.PI * 2);
     ctx.fill();
 
     // Swept muscular wing bone arm
@@ -17316,8 +17578,8 @@ export class GameRenderer {
     // 3. Distant Ancient Pyramids & Red Sandstone Mesas (Parallax 0.12) with crisp black cartoon outlines
     const p1 = -(camera.x * 0.12) % 900;
     for (let x = p1 - 900; x < w + 900; x += 900) {
-      // Great Pyramid
-      ctx.fillStyle = '#c2410c';
+      // Great Pyramid with sunlit face & chiseled sandstone masonry courses
+      ctx.fillStyle = '#b43d0b';
       ctx.beginPath();
       ctx.moveTo(x + 120, h - 130);
       ctx.lineTo(x + 250, h - 295);
@@ -17332,6 +17594,25 @@ export class GameRenderer {
       ctx.lineTo(x + 266, h - 130);
       ctx.closePath();
       ctx.fill();
+      // Golden capstone gleam
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.moveTo(x + 250, h - 295);
+      ctx.lineTo(x + 271, h - 268);
+      ctx.lineTo(x + 252, h - 268);
+      ctx.closePath();
+      ctx.fill();
+      // Subtle stepped limestone masonry strata across pyramid faces
+      ctx.strokeStyle = 'rgba(120, 53, 15, 0.34)';
+      ctx.lineWidth = 1.4;
+      for (let st = 1; st <= 6; st++) {
+        const f = st / 7;
+        const syLine = h - 295 + f * 165;
+        ctx.beginPath();
+        ctx.moveTo(x + 250 - f * 130, syLine);
+        ctx.lineTo(x + 250 + f * 130, syLine);
+        ctx.stroke();
+      }
       ctx.strokeStyle = '#09090b';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -18609,9 +18890,49 @@ export class GameRenderer {
     ctx.fillStyle = this.getCachedLinearGrad(
       `sky_coast_${skyH}`,
       0, 0, 0, skyH,
-      [[0, '#0369a1'], [0.52, '#38bdf8'], [1, '#bae6fd']]
+      [[0, '#0284c7'], [0.46, '#38bdf8'], [0.82, '#bae6fd'], [1, '#fef9c3']]
     );
     ctx.fillRect(0, 0, w, seaTopY + 4);
+
+    // Warm tropical coastal sun & trade-wind clouds above the open sea horizon
+    if (seaTopY > 20) {
+      const sunX = w * 0.78;
+      const sunY = Math.max(36, seaTopY * 0.44);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.24)';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 58 + Math.sin(time * 2) * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.fillStyle = '#fefce8';
+      ctx.beginPath();
+      ctx.arc(sunX - 5, sunY - 5, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fluffy trade-wind coastal clouds
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      for (let c = 0; c < 4; c++) {
+        const cx = (((c * 340) + time * 8 - camera.x * 0.04) % (w + 260) + (w + 260)) % (w + 260) - 120;
+        const cy = Math.max(22, seaTopY * (0.28 + (c % 2) * 0.26));
+        this.drawFluffyCloud(cx, cy, 62 + (c % 2) * 18);
+      }
+
+      // Soft distant turquoise island silhouettes on the far horizon
+      ctx.fillStyle = 'rgba(14, 116, 144, 0.45)';
+      const islBase = -(camera.x * 0.06) % 780;
+      for (let ix = islBase - 780; ix < w + 780; ix += 780) {
+        ctx.beginPath();
+        ctx.moveTo(ix + 120, seaTopY + 2);
+        ctx.quadraticCurveTo(ix + 210, seaTopY - 38, ix + 300, seaTopY + 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
 
     // 2. Identical Sea-Like Ocean Texture Seamlessly Extending Underneath (cached)
     ctx.fillStyle = this.getCachedLinearGrad(
@@ -18620,6 +18941,14 @@ export class GameRenderer {
       [[0, '#0ea5e9'], [0.28, '#0284c7'], [0.7, '#0369a1'], [1, '#0c4a6e']]
     );
     ctx.fillRect(0, seaTopY, w, Math.max(0, h - seaTopY + 40));
+
+    // Shimmering golden sunlight reflection pillar across ocean surface
+    const reflX = w * 0.78;
+    for (let ry = 0; ry < 5; ry++) {
+      const rw = 68 - ry * 9 + Math.sin(time * 3.5 + ry) * 6;
+      ctx.fillStyle = `rgba(254, 249, 195, ${(0.28 - ry * 0.045).toFixed(2)})`;
+      ctx.fillRect(Math.round(reflX - rw / 2), seaTopY + 8 + ry * 14, Math.round(rw), 3.5);
+    }
 
     // Animated whitecap wave crest ribbon (batched into 2 fillStyle passes!)
     ctx.fillStyle = '#09090b';
@@ -18668,6 +18997,19 @@ export class GameRenderer {
       [[0, 'rgba(14, 165, 233, 0.86)'], [0.28, 'rgba(2, 132, 199, 0.92)'], [0.7, 'rgba(3, 105, 161, 0.96)'], [1, 'rgba(12, 74, 110, 0.98)']]
     );
     ctx.fillRect(startSX, topY, endSX - startSX, waterH);
+
+    // Subtle angled aquamarine underwater sunbeams streaming into the sea
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.07)';
+    for (let sb = 0; sb < 4; sb++) {
+      const sbx = (((sb * 290) - camera.x * 0.25) % (this.canvas.width + 260) + (this.canvas.width + 260)) % (this.canvas.width + 260) - 100;
+      ctx.beginPath();
+      ctx.moveTo(sbx, topY);
+      ctx.lineTo(sbx + 56, topY);
+      ctx.lineTo(sbx - 42, topY + Math.min(waterH, 280));
+      ctx.lineTo(sbx - 108, topY + Math.min(waterH, 280));
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // Animated whitecap wave crest ribbon along water surface (batched into 2 fillStyle passes!)
     ctx.fillStyle = '#09090b';
@@ -18857,7 +19199,20 @@ export class GameRenderer {
     );
     ctx.fillRect(startSX, topY, endSX - startSX, waterH);
 
-    // Murky algae / moss crest line
+    // Dappled golden-lime bayou sunbeams piercing down through the canopy mist
+    ctx.fillStyle = 'rgba(217, 249, 157, 0.065)';
+    for (let sb = 0; sb < 4; sb++) {
+      const sbx = (((sb * 310) - camera.x * 0.22) % (this.canvas.width + 280) + (this.canvas.width + 280)) % (this.canvas.width + 280) - 120;
+      ctx.beginPath();
+      ctx.moveTo(sbx, topY);
+      ctx.lineTo(sbx + 54, topY);
+      ctx.lineTo(sbx - 48, topY + Math.min(waterH, 270));
+      ctx.lineTo(sbx - 110, topY + Math.min(waterH, 270));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Murky algae / moss crest line with shimmering dew highlights
     ctx.fillStyle = '#071510';
     for (let x = startSX; x < endSX; x += 24) {
       const wy = Math.sin((x + camera.x) * 0.04 + time * 2.6) * 2.5;
@@ -18867,6 +19222,11 @@ export class GameRenderer {
     for (let x = startSX; x < endSX; x += 24) {
       const wy = Math.sin((x + camera.x) * 0.04 + time * 2.6) * 2.5;
       ctx.fillRect(Math.round(x), Math.round(topY + wy - 1), 16, 3);
+    }
+    ctx.fillStyle = 'rgba(236, 252, 203, 0.6)';
+    for (let x = startSX; x < endSX; x += 48) {
+      const wy = Math.sin((x + camera.x) * 0.04 + time * 2.6) * 2.5;
+      ctx.fillRect(Math.round(x + 2), Math.round(topY + wy - 1), 7, 1.4);
     }
 
     // Slow emerald bayou ripple bands & duckweed flecks
@@ -22475,6 +22835,7 @@ export class GameRenderer {
     const bw = Math.ceil(74 * s);
     const bh = Math.ceil(96 * s);
     const thickness = Math.max(1.45, Math.min(2.4, 1.65 * Math.sqrt(s)));
+    const safeAnimTime = Number.isFinite(animTime) ? animTime : 0;
     if (this.lastRenderTime === 0) {
       this.drawCartoonOutlined(
         ctx,
@@ -22482,30 +22843,31 @@ export class GameRenderer {
         bh,
         Math.ceil(bw / 2),
         Math.ceil(bh - 14 * s),
-        (octx) => this._drawCactusSprite(octx, animTime, scale, variant, hasFlower),
+        (octx) => this._drawCactusSprite(octx, safeAnimTime, scale, variant, hasFlower),
         thickness
       );
       return;
     }
-    const scaleBucket = Math.round(s * 6);
-    const cacheKey = `cactus_s_${variant}_${hasFlower ? 1 : 0}_${scaleBucket}`;
-    ctx.save();
-    if (animTime !== 0) {
-      const phase = (animTime - this.lastRenderTime) * 1.4 + variant * 1.7;
-      const sway = Math.sin(this.lastRenderTime * 2.1 + phase) * 0.022;
-      ctx.transform(1, 0, sway, 1, 0, 0);
-    }
-    this.drawCachedOutlinedStamp(
+    const PLANT_CYCLE_SEC = Math.PI;
+    const frameCount = 6;
+    const scaleBucket = Math.round(Math.abs(scale) * 10);
+    const vBucket = Math.abs(variant) % 3;
+    const cycleT = ((safeAnimTime % PLANT_CYCLE_SEC) + PLANT_CYCLE_SEC) % PLANT_CYCLE_SEC;
+    const frameIdx = Math.floor((cycleT / PLANT_CYCLE_SEC) * frameCount) % frameCount;
+    const frameTime = (frameIdx / frameCount) * PLANT_CYCLE_SEC;
+    const baseKey = `cactus_a_${vBucket}_${hasFlower ? 1 : 0}_${scaleBucket}`;
+    this.drawCyclicOutlinedStamp(
       ctx,
-      cacheKey,
+      baseKey,
+      frameIdx,
+      frameCount,
       bw,
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh - 14 * s),
-      (octx) => this._drawCactusSprite(octx, 0, scale, variant, hasFlower),
+      (octx) => this._drawCactusSprite(octx, frameTime, scale, vBucket as 0 | 1 | 2, hasFlower),
       thickness
     );
-    ctx.restore();
   }
 
   private _drawCactusSprite(
@@ -22517,7 +22879,7 @@ export class GameRenderer {
   ) {
     ctx.save();
     ctx.scale(scale, scale);
-    const sway = Math.sin(animTime * 1.8) * 0.7;
+    const sway = Math.sin(animTime * 2) * 0.78;
 
     if (variant === 0) {
       // Variant 0: Handcrafted Storybook Saguaro Giant Cactus
@@ -22839,6 +23201,13 @@ export class GameRenderer {
     const bw = Math.ceil(98 * s);
     const bh = Math.ceil(116 * s);
     const thickness = Math.max(1.5, Math.min(2.5, 1.65 * Math.sqrt(s)));
+    const safeAnimTime = Number.isFinite(animTime) ? animTime : 0;
+    const vBucket =
+      plantId === 'swamp_lily_cattail'
+        ? 0
+        : plantId === 'swamp_flytrap' || plantId === 'coastal_tree'
+          ? Math.abs(variantIndex) % 2
+          : Math.abs(variantIndex) % 3;
     if (this.lastRenderTime === 0) {
       this.drawCartoonOutlined(
         ctx,
@@ -22846,45 +23215,34 @@ export class GameRenderer {
         bh,
         Math.ceil(bw / 2),
         Math.ceil(bh - 16 * s),
-        (octx) => this._drawPlantSprite(octx, plantId, animTime, scale, variantIndex),
+        (octx) => this._drawPlantSprite(octx, plantId, safeAnimTime, scale, variantIndex),
         thickness
       );
       return;
     }
-    const scaleBucket = Math.round(s * 6);
-    const vBucket =
-      plantId === 'swamp_cypress' || plantId === 'swamp_willow' || plantId === 'swamp_mangrove'
-        ? Math.abs(variantIndex) % 3
-        : Math.abs(variantIndex) % 2;
-    const cacheKey = `plant_s_${plantId}_${vBucket}_${scaleBucket}`;
-    ctx.save();
-    if (animTime !== 0) {
-      const phase = (animTime - this.lastRenderTime) * 1.25 + vBucket * 2.1;
-      const isTree =
-        plantId === 'meadow_oak_tree' ||
-        plantId === 'pine_evergreen' ||
-        plantId === 'coastal_tree' ||
-        plantId === 'swamp_cypress' ||
-        plantId === 'swamp_willow' ||
-        plantId === 'swamp_mangrove';
-      const isKelp = plantId === 'sea_kelp_coral' || plantId === 'swamp_lily_cattail';
-      const speed = isKelp ? 2.6 : isTree ? 1.85 : 2.35;
-      const amp = isKelp ? 0.105 : isTree ? 0.028 : 0.062;
-      const sway = Math.sin(this.lastRenderTime * speed + phase) * amp;
-      const stretchY = 1 + Math.cos(this.lastRenderTime * (speed * 0.85) + phase) * (isKelp ? 0.022 : 0.01);
-      ctx.transform(1, 0, sway, stretchY, 0, 0);
-    }
-    this.drawCachedOutlinedStamp(
+    // Seamless cyclic frame-bank matching the exact Bestiary Log animations at locked 60fps
+    const PLANT_CYCLE_SEC = Math.PI;
+    const frameCount =
+      plantId === 'meadow_oak_tree' || plantId === 'pine_evergreen' || plantId === 'desert_oasis_shrub'
+        ? 6
+        : 8;
+    const scaleBucket = Math.round(Math.abs(scale) * 10);
+    const cycleT = ((safeAnimTime % PLANT_CYCLE_SEC) + PLANT_CYCLE_SEC) % PLANT_CYCLE_SEC;
+    const frameIdx = Math.floor((cycleT / PLANT_CYCLE_SEC) * frameCount) % frameCount;
+    const frameTime = (frameIdx / frameCount) * PLANT_CYCLE_SEC;
+    const baseKey = `plant_a_${plantId}_${vBucket}_${scaleBucket}`;
+    this.drawCyclicOutlinedStamp(
       ctx,
-      cacheKey,
+      baseKey,
+      frameIdx,
+      frameCount,
       bw,
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh - 16 * s),
-      (octx) => this._drawPlantSprite(octx, plantId, 0, scale, vBucket),
+      (octx) => this._drawPlantSprite(octx, plantId, frameTime, scale, vBucket),
       thickness
     );
-    ctx.restore();
   }
 
   private _drawPlantSprite(
@@ -22911,7 +23269,7 @@ export class GameRenderer {
   ) {
     ctx.save();
     ctx.scale(scale, scale);
-    const sway = Math.sin(animTime * 2.2) * 2.3;
+    const sway = Math.sin(animTime * 2) * 2.4;
     const v = Math.abs(variantIndex);
 
     if (plantId === 'grass_wildflower') {
@@ -22950,7 +23308,7 @@ export class GameRenderer {
         { ox: 10.5, h: 23, r: 6.0, col: set.p[2], hi: set.hi[2], phase: 1.4 },
       ];
       blooms.forEach(bl => {
-        const bSway = Math.sin(animTime * 2.5 + bl.phase) * 2.3;
+        const bSway = Math.sin(animTime * 2 + bl.phase) * 2.4;
         ctx.strokeStyle = '#16a34a';
         ctx.lineWidth = 2.8;
         ctx.lineCap = 'round';
@@ -22974,7 +23332,7 @@ export class GameRenderer {
         ctx.save();
         ctx.translate(bl.ox + bSway, -bl.h);
         for (let p = 0; p < 6; p++) {
-          const ang = (p / 6) * Math.PI * 2 + animTime * 0.18;
+          const ang = (p / 6) * Math.PI * 2 + Math.sin(animTime * 2 + bl.phase) * 0.22;
           ctx.fillStyle = bl.col;
           ctx.beginPath();
           ctx.arc(Math.cos(ang) * (bl.r * 0.6), Math.sin(ang) * (bl.r * 0.6), bl.r * 0.52, 0, Math.PI * 2);
@@ -23035,7 +23393,7 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(sway, -35.5);
       for (let i = 0; i < 14; i++) {
-        const ang = (i / 14) * Math.PI * 2 + animTime * 0.14;
+        const ang = (i / 14) * Math.PI * 2 + Math.sin(animTime * 2) * 0.16;
         ctx.save();
         ctx.rotate(ang);
         ctx.fillStyle = petalOuter;
@@ -23175,7 +23533,7 @@ export class GameRenderer {
       ctx.translate(sway * 0.8, -36.5);
       const frondAngles = [-2.6, -2.02, -1.25, -0.52, 0.08, 0.55];
       frondAngles.forEach((ang, idx) => {
-        const wave = Math.sin(animTime * 2.6 + idx) * 0.08;
+        const wave = Math.sin(animTime * 2 + idx) * 0.085;
         ctx.save();
         ctx.rotate(ang + wave);
         ctx.fillStyle = idx % 2 === 0 ? frondDark : frondMid;
@@ -23244,7 +23602,7 @@ export class GameRenderer {
         { ang: 1.18, len: 29 },
       ];
       fronds.forEach((f, idx) => {
-        const wave = Math.sin(animTime * 2.4 + idx * 0.7) * 0.075;
+        const wave = Math.sin(animTime * 2 + idx * 0.7) * 0.08;
         ctx.save();
         ctx.rotate(f.ang + wave);
         ctx.fillStyle = idx % 2 === 0 ? fc.dark : fc.mid;
@@ -23383,8 +23741,8 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.moveTo(9, -14); ctx.lineTo(18, -16.5); ctx.lineTo(8, -10); ctx.closePath(); ctx.fill();
 
-      // Pulsing Fire-Lotus Blossoms + Floating Ember Sparks
-      const pulse = 0.88 + Math.sin(animTime * 5.2) * 0.18;
+      // Pulsing Fire-Lotus Blossoms + Floating Ember Sparks (exact seamless harmonic loop)
+      const pulse = 0.88 + Math.sin(animTime * 4) * 0.18;
       const buds = [
         { x: -14 + sway * 0.4, y: -27.5, r: 5.6 * pulse },
         { x: sway * 0.6, y: -35, r: 6.8 * pulse },
@@ -23393,7 +23751,7 @@ export class GameRenderer {
       buds.forEach((b, bi) => {
         ctx.fillStyle = ec.glow;
         for (let p = 0; p < 5; p++) {
-          const pa = (p / 5) * Math.PI * 2 + animTime * 0.35;
+          const pa = (p / 5) * Math.PI * 2 + Math.sin(animTime * 2 + bi) * 0.28;
           ctx.beginPath();
           ctx.arc(b.x + Math.cos(pa) * b.r * 0.45, b.y + Math.sin(pa) * b.r * 0.45, b.r * 0.58, 0, Math.PI * 2);
           ctx.fill();
@@ -23407,7 +23765,7 @@ export class GameRenderer {
         ctx.arc(b.x, b.y, b.r * 0.34, 0, Math.PI * 2);
         ctx.fill();
         // Tiny rising ember spark
-        const sparkAge = (animTime * 1.4 + bi * 0.37) % 1;
+        const sparkAge = ((animTime / Math.PI) + bi * 0.37) % 1;
         ctx.fillStyle = `rgba(254, 240, 138, ${(1 - sparkAge).toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(b.x + Math.sin(animTime * 4 + bi) * 2.5, b.y - 5 - sparkAge * 10, 1.3 * (1 - sparkAge * 0.5), 0, Math.PI * 2);
@@ -23489,7 +23847,7 @@ export class GameRenderer {
         ctx.translate(2 + sway, -36.5);
         [-2.62, -1.92, -1.12, -0.38, 0.28].forEach((ang, idx) => {
           ctx.save();
-          ctx.rotate(ang + Math.sin(animTime * 3 + idx) * 0.085);
+          ctx.rotate(ang + Math.sin(animTime * 2 + idx) * 0.09);
           ctx.fillStyle = idx % 2 === 0 ? '#15803d' : '#16a34a';
           ctx.beginPath();
           ctx.moveTo(0, 0);
@@ -23568,7 +23926,7 @@ export class GameRenderer {
 
       // Undulating Ribbon Kelp Stalks with Glowing Air Bladders
       for (const kx of [-9.5, -2.2]) {
-        const wave = Math.sin(animTime * 2.8 + kx) * 4.2;
+        const wave = Math.sin(animTime * 2 + kx) * 4.4;
         ctx.strokeStyle = rs.kelp;
         ctx.lineWidth = 4.6;
         ctx.lineCap = 'round';
@@ -23615,12 +23973,12 @@ export class GameRenderer {
         ctx.fill();
       }
 
-      // Gentle rising ocean bubble above reef
-      const bAge = (animTime * 1.1 + v * 0.33) % 1;
+      // Gentle rising ocean bubble above reef (exact seamless harmonic loop)
+      const bAge = ((animTime / Math.PI) + v * 0.33) % 1;
       ctx.strokeStyle = `rgba(224, 242, 254, ${(0.85 * (1 - bAge)).toFixed(2)})`;
       ctx.lineWidth = 1.0;
       ctx.beginPath();
-      ctx.arc(6 + Math.sin(animTime * 3) * 2, -24 - bAge * 13, 1.8, 0, Math.PI * 2);
+      ctx.arc(6 + Math.sin(animTime * 4) * 2, -24 - bAge * 13, 1.8, 0, Math.PI * 2);
       ctx.stroke();
     } else if (plantId === 'swamp_cypress') {
       // Majestic Bald Cypress with wide flared buttress roots, cypress knees & hanging Spanish moss!
@@ -23676,7 +24034,7 @@ export class GameRenderer {
       ctx.lineCap = 'round';
       for (const mx of [-17, -10, -3, 5, 12, 18]) {
         const mh = 12 + (Math.abs(mx * 3) % 10);
-        const mSway = Math.sin(animTime * 2.1 + mx * 0.35) * 2.4;
+        const mSway = Math.sin(animTime * 2 + mx * 0.35) * 2.6;
         ctx.beginPath();
         ctx.moveTo(mx + sway * 0.4, -33);
         ctx.quadraticCurveTo(mx + mSway, -33 + mh * 0.55, mx + mSway * 1.4, -33 + mh);
@@ -23728,7 +24086,7 @@ export class GameRenderer {
       ctx.lineCap = 'round';
       for (const mx of [-20, -14, -8, -2, 4, 10, 16, 21]) {
         const mh = 22 + ((Math.abs(mx) * 5) % 9);
-        const mSway = Math.sin(animTime * 2.4 + mx * 0.25) * 3.0;
+        const mSway = Math.sin(animTime * 2 + mx * 0.25) * 3.2;
         ctx.beginPath();
         ctx.moveTo(mx + sway * 0.4, -32);
         ctx.quadraticCurveTo(mx + mSway * 0.8, -32 + mh * 0.52, mx + mSway * 1.45, -32 + mh);
@@ -23787,7 +24145,7 @@ export class GameRenderer {
       ctx.strokeStyle = pal.barkHi;
       ctx.lineWidth = 1.6;
       for (const rx of [-12, -6, 7, 13]) {
-        const rSway = Math.sin(animTime * 1.9 + rx) * 1.6;
+        const rSway = Math.sin(animTime * 2 + rx) * 1.8;
         ctx.beginPath();
         ctx.moveTo(rx + sway * 0.35, -26);
         ctx.quadraticCurveTo(rx + rSway, -17, rx + rSway * 1.2, -9);
@@ -23862,8 +24220,8 @@ export class GameRenderer {
           ctx.fill();
         }
       } else {
-        // Snapping Crimson Venus Flytrap with interlocking bristle teeth!
-        const snap = 0.22 + Math.max(0, Math.sin(animTime * 3.6 + v)) * 0.32;
+        // Snapping Crimson Venus Flytrap with interlocking bristle teeth! (2 seamless chomps per cycle)
+        const snap = 0.22 + Math.max(0, Math.sin(animTime * 4 + v)) * 0.34;
         const drawTrap = (tx: number, ty: number, tilt: number, trapScale: number) => {
           ctx.save();
           ctx.translate(tx, ty);

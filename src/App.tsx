@@ -889,8 +889,13 @@ export default function App() {
           }));
           setCoinsEarned(earnedCoins);
           if (levelId >= 45) {
-            // Done with all 45 levels -> fade to black and return to Farmer Jed's Shed (Level 1), then un-fade!
-            transitionToFarmerJedShedRef.current();
+            if (saveDataRef.current.hasDefeatedFarmerBoss) {
+              // Farmer Jed is already defeated — fade smoothly to black and display "TO BE CONTINUED..."
+              transitionToToBeContinuedRef.current();
+            } else {
+              // First clear of all 45 levels -> fade to black and return to Farmer Jed's Shed (Level 1) for the rematch!
+              transitionToFarmerJedShedRef.current();
+            }
           } else {
             setScreen('LEVEL_CLEAR');
           }
@@ -1000,6 +1005,7 @@ export default function App() {
       hasCompletedGame: false,
       hasFinishedEntireGame: false,
       hasDefeatedFarmerBoss: false,
+      hasBrush: false,
       collectedCoinIds: [],
       activatedCheckpointIds: [],
       openedChestIds: [],
@@ -1047,6 +1053,7 @@ export default function App() {
         hasCompletedGame: false,
         hasFinishedEntireGame: false,
         hasDefeatedFarmerBoss: false,
+        hasBrush: false,
         collectedCoinIds: [],
         activatedCheckpointIds: [],
         openedChestIds: [],
@@ -1201,7 +1208,11 @@ export default function App() {
     }
 
     if (nextLvl > 45) {
-      transitionToFarmerJedShed();
+      if (latestSave.hasDefeatedFarmerBoss) {
+        transitionToToBeContinued();
+      } else {
+        transitionToFarmerJedShed();
+      }
     } else if (isSeamlessAdultReplay) {
       // Skip Evolution and Next World Loading screens when repeating as an adult!
       initLevelEngine(nextLvl);
@@ -1227,7 +1238,7 @@ export default function App() {
         setScreen('PLAYING');
       }
     }
-  }, [screen, activeLevelId, initLevelEngine, transitionToPostBossShop, transitionToFarmerJedShed]);
+  }, [screen, activeLevelId, initLevelEngine, transitionToPostBossShop, transitionToFarmerJedShed, transitionToToBeContinued]);
 
   const handleFinishWorldLoading = useCallback(() => {
     initLevelEngine(activeLevelId);
