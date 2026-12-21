@@ -1344,6 +1344,7 @@ export class GameEngine {
     this.updateSandCats(delta);
     this.updatePeckerinCoast(delta);
     this.updateSwampReptiles(delta);
+    this.updateSwampBugs(delta);
     this.updateSwampFrogs(delta);
     this.updateFarmer(delta);
     this.updateCockatrice(delta);
@@ -4511,48 +4512,48 @@ export class GameEngine {
           }
         }
 
-        // 3. When hungry, visibly hunt either a nearby Swamp Fish or an unsuspecting Swamp Frog!
-        if (!triggered && rep.hungerTimer <= 0 && rep.timer <= 0) {
+        // 3. When hungry (or passing right next to a frog), actively hunt a nearby Swamp Frog or Swamp Fish!
+        if (!triggered && (rep.hungerTimer <= 0 || rep.hungerTimer <= 2.5) && rep.timer <= 0) {
           let bestFish: NonNullable<typeof this.level.seaFish>[number] | null = null;
-          let bestFishDist = 265;
-          if (this.level.seaFish) {
+          let bestFishDist = 300;
+          if (rep.hungerTimer <= 0 && this.level.seaFish) {
             for (const f of this.level.seaFish) {
               if (f.caught || targetedFishIds.has(f.id)) continue;
               const fd = Math.hypot(f.x - rep.x, f.y - rep.y);
-              if (fd < bestFishDist && Math.abs(f.y - rep.y) < 140) {
+              if (fd < bestFishDist && Math.abs(f.y - rep.y) < 165) {
                 bestFishDist = fd;
                 bestFish = f;
               }
             }
           }
           let bestFrog: NonNullable<typeof this.level.swampFrogs>[number] | null = null;
-          let bestFrogDist = 265;
+          let bestFrogDist = rep.hungerTimer <= 0 ? 360 : 92;
           if (this.level.swampFrogs) {
             for (const fr of this.level.swampFrogs) {
               if (fr.eaten || targetedFrogIds.has(fr.id)) continue;
               const frd = Math.hypot(fr.x - rep.x, fr.y - rep.y);
-              if (frd < bestFrogDist && Math.abs(fr.y - rep.y) < 175) {
+              if (frd < bestFrogDist && Math.abs(fr.y - rep.y) < 250) {
                 bestFrogDist = frd;
                 bestFrog = fr;
               }
             }
           }
-          // Pick frogs ~45% of the time when both are nearby, otherwise grab the closer prey!
-          const chooseFrog = bestFrog && (!bestFish || Math.random() < 0.45);
+          // Prefer frogs ~58% of the time when both are nearby so players clearly see frogs getting hunted!
+          const chooseFrog = bestFrog && (!bestFish || Math.random() < 0.58);
           if (chooseFrog && bestFrog) {
             rep.facing = bestFrog.x >= rep.x ? 'right' : 'left';
             rep.state = 'hunting_frog';
             rep.targetFrogId = bestFrog.id;
             rep.targetFishId = undefined;
             targetedFrogIds.add(bestFrog.id);
-            rep.timer = 3.2;
+            rep.timer = 4.0;
           } else if (bestFish) {
             rep.facing = bestFish.x >= rep.x ? 'right' : 'left';
             rep.state = 'hunting_fish';
             rep.targetFishId = bestFish.id;
             rep.targetFrogId = undefined;
             targetedFishIds.add(bestFish.id);
-            rep.timer = 2.9;
+            rep.timer = 3.4;
           }
         }
       } else if (rep.state === 'climbing_to_land') {
@@ -4586,9 +4587,27 @@ export class GameEngine {
         }
       } else if (rep.state === 'resting_on_land') {
         rep.timer -= dt;
-        // Wake up early if player sails right beside the mudbank!
+        rep.hungerTimer = Math.max(0, rep.hungerTimer - dt * 0.65);
+        // Wake up early if player sails right beside the mudbank or a hungry reptile spots a nearby frog!
         const playerClose = p.onRaft && raft && Math.abs((raft.x + raft.width * 0.5) - rep.x) < 155;
-        if (rep.timer <= 0 || (playerClose && rep.timer < 2.2)) {
+        let nearbyFrog: NonNullable<typeof this.level.swampFrogs>[number] | null = null;
+        if (rep.hungerTimer <= 0.5 && this.level.swampFrogs) {
+          for (const fr of this.level.swampFrogs) {
+            if (fr.eaten || targetedFrogIds.has(fr.id)) continue;
+            if (Math.hypot(fr.x - rep.x, fr.y - rep.y) < 120) {
+              nearbyFrog = fr;
+              break;
+            }
+          }
+        }
+        if (nearbyFrog) {
+          rep.facing = nearbyFrog.x >= rep.x ? 'right' : 'left';
+          rep.state = 'hunting_frog';
+          rep.targetFrogId = nearbyFrog.id;
+          rep.targetFishId = undefined;
+          targetedFrogIds.add(nearbyFrog.id);
+          rep.timer = 3.6;
+        } else if (rep.timer <= 0 || (playerClose && rep.timer < 2.2)) {
           rep.state = 'returning_to_water';
           rep.timer = 4.2;
           rep.facing = (raft && raft.x + raft.width * 0.5 >= rep.x) ? 'right' : 'left';
@@ -4652,14 +4671,14 @@ export class GameEngine {
           rep.y += (dy / dist) * chaseSpd * dt;
         }
         rep.baseY = Math.max(waterLevelY - 108, Math.min(waterLevelY + 110, rep.y));
-        const elapsed = 2.9 - rep.timer;
-        if (elapsed >= 0.75 && dist < 58) {
+        const elapsed = 3.4 - rep.timer;
+        if (elapsed >= 0.4 && dist < 64) {
           rep.state = 'telegraph';
           rep.attackType = 'lunge';
-          rep.telegraphDuration = 0.52;
+          rep.telegraphDuration = 0.44;
           rep.attackPhase = 0;
           rep.hasDealtAttackDamage = false;
-          rep.timer = 0.52;
+          rep.timer = 0.44;
           rep.baseY = huntedFish.y;
           rep.y = huntedFish.y;
         }
@@ -4671,29 +4690,29 @@ export class GameEngine {
         if (!huntedFrog || rep.timer <= 0) {
           rep.targetFrogId = undefined;
           rep.state = 'stalking';
-          rep.timer = 1.4;
-          rep.hungerTimer = 3.0;
+          rep.timer = 1.0;
+          rep.hungerTimer = 2.0;
           continue;
         }
         const dx = huntedFrog.x - rep.x;
         const dy = huntedFrog.y - rep.y;
         const dist = Math.hypot(dx, dy);
         rep.facing = dx >= 0 ? 'right' : 'left';
-        const chaseSpd = (isGator ? 102 : 118) * diffMult;
+        const chaseSpd = (isGator ? 118 : 132) * diffMult;
         if (dist > 1) {
           rep.x += (dx / dist) * chaseSpd * dt;
           rep.y += (dy / dist) * chaseSpd * dt;
         }
-        rep.baseY = Math.max(waterLevelY - 118, Math.min(waterLevelY + 110, rep.y));
-        const elapsed = 3.2 - rep.timer;
-        if (elapsed >= 0.7 && dist < 64) {
+        rep.baseY = Math.max(waterLevelY - 160, Math.min(waterLevelY + 110, rep.y));
+        const elapsed = 4.0 - rep.timer;
+        if (dist < 72 || (elapsed >= 0.45 && dist < 88)) {
           rep.state = 'telegraph';
           rep.attackType = 'lunge';
-          rep.telegraphDuration = 0.52;
+          rep.telegraphDuration = 0.42;
           rep.attackPhase = 0;
           rep.hasDealtAttackDamage = false;
-          rep.timer = 0.52;
-          rep.baseY = huntedFrog.y + 8;
+          rep.timer = 0.42;
+          rep.baseY = huntedFrog.y + 6;
           rep.y = rep.baseY;
         }
       } else if (rep.state === 'telegraph') {
@@ -4813,12 +4832,12 @@ export class GameEngine {
         if (huntedFish) {
           const dxFish = huntedFish.x - rep.x;
           rep.facing = dxFish >= 0 ? 'right' : 'left';
-          rep.x += Math.max(-165, Math.min(165, dxFish * 4.0)) * dt;
-          if (Math.hypot(huntedFish.x - rep.x, huntedFish.y - rep.y) < 42) {
+          rep.x += Math.max(-185, Math.min(185, dxFish * 4.5)) * dt;
+          if (Math.hypot(huntedFish.x - rep.x, huntedFish.y - rep.y) < 52) {
             huntedFish.caught = true;
             huntedFish.respawnTimer = 11.0 + Math.random() * 6.0;
             rep.targetFishId = undefined;
-            rep.hungerTimer = 10.0 + Math.random() * 7.0;
+            rep.hungerTimer = 7.0 + Math.random() * 5.0;
             rep.state = 'submerging';
             rep.attackType = undefined;
             rep.attackPhase = 0;
@@ -4841,19 +4860,24 @@ export class GameEngine {
           }
         } else if (huntedFrog) {
           const dxFrog = huntedFrog.x - rep.x;
+          const dyFrog = huntedFrog.y - rep.y;
           rep.facing = dxFrog >= 0 ? 'right' : 'left';
-          rep.x += Math.max(-155, Math.min(155, dxFrog * 4.0)) * dt;
-          if (Math.hypot(huntedFrog.x - rep.x, huntedFrog.y - rep.y) < 44) {
+          rep.x += Math.max(-185, Math.min(185, dxFrog * 4.8)) * dt;
+          const frogDist = Math.hypot(dxFrog, dyFrog);
+          const descendingSnap = rep.vy > 0 && rep.y >= rep.baseY - 4 && Math.abs(dxFrog) < 78;
+          if (frogDist < 62 || descendingSnap) {
             huntedFrog.eaten = true;
-            huntedFrog.respawnTimer = 14.0 + Math.random() * 6.0;
+            huntedFrog.targetBugId = undefined;
+            huntedFrog.caughtBugKind = undefined;
+            huntedFrog.respawnTimer = 11.0 + Math.random() * 5.0;
             rep.targetFrogId = undefined;
-            rep.hungerTimer = 10.5 + Math.random() * 7.5;
+            rep.hungerTimer = 6.0 + Math.random() * 4.5;
             rep.state = 'submerging';
             rep.attackType = undefined;
             rep.attackPhase = 0;
             rep.vy = 110;
             audio.playBossBiteCrunch();
-            audio.playFrogCroak(huntedFrog.variantIndex, 0.32);
+            audio.playFrogCroak(huntedFrog.variantIndex, 0.34);
             this.addFloatingText('CHOMP!', huntedFrog.x, huntedFrog.y - 18, '#86efac');
             for (let fp = 0; fp < 10; fp++) {
               this.particles.push({
@@ -4958,29 +4982,231 @@ export class GameEngine {
     }
   }
 
+  private updateSwampBugs(dt: number) {
+    if (this.level.theme !== 'swamp' || !this.level.swampBugs) return;
+    for (const bug of this.level.swampBugs) {
+      if (bug.eaten) {
+        bug.respawnTimer = (bug.respawnTimer ?? 7) - dt;
+        if (bug.respawnTimer <= 0) {
+          bug.eaten = false;
+          bug.respawnTimer = undefined;
+          bug.x = bug.homeX + (Math.random() - 0.5) * 28;
+          bug.y = bug.homeY + (Math.random() - 0.5) * 16;
+          this.particles.push({
+            x: bug.x,
+            y: bug.y,
+            vx: (Math.random() - 0.5) * 18,
+            vy: -14,
+            size: 2.4,
+            color: bug.kind === 'firefly' ? '#fef08a' : '#67e8f9',
+            life: 0.3,
+            maxLife: 0.3,
+          });
+        }
+        continue;
+      }
+      const prevX = bug.x;
+      const spd = bug.kind === 'dragonfly' ? 1.55 : 1.05;
+      const rangeX = bug.kind === 'dragonfly' ? 54 : 36;
+      const rangeY = bug.kind === 'dragonfly' ? 18 : 16;
+      bug.x = bug.homeX + Math.sin(this.time * spd + bug.phase) * rangeX;
+      bug.y = bug.homeY + Math.cos(this.time * (spd * 1.6) + bug.phase * 1.3) * rangeY;
+      bug.vx = dt > 0 ? (bug.x - prevX) / dt : 0;
+      bug.facing = bug.vx >= 0 ? 'right' : 'left';
+    }
+  }
+
   private updateSwampFrogs(dt: number) {
     if (this.level.theme !== 'swamp' || !this.level.swampFrogs) return;
     const p = this.player;
     const px = p.x + p.width * 0.5;
     const py = p.y + p.height * 0.5;
     const lilyPads = this.level.swampPlants?.filter(pl => pl.kind === 'lily_pad') || [];
+    const bugs = this.level.swampBugs || [];
+    const targetedBugIds = new Set(
+      this.level.swampFrogs
+        .filter(fr => !fr.eaten && fr.state === 'tongue' && fr.targetBugId)
+        .map(fr => fr.targetBugId as string)
+    );
+    const reptiles = this.level.swampReptiles || [];
+    const raft = this.level.raft;
+    const hasRaftThreat = Boolean(raft && raft.state !== 'docked');
+    const raftCX = raft ? raft.x + raft.width * 0.5 : -9999;
+    const raftCY = raft ? raft.y + raft.height * 0.5 : -9999;
+    const waterMinY = 264;
+    const waterMaxY = Math.min(486, (this.level.waterLevelY ?? 385) + 96);
+
+    const launchFrogAwayFromRaft = (frog: NonNullable<typeof this.level.swampFrogs>[number]) => {
+      // Cancel any active tongue grab cleanly
+      frog.targetBugId = undefined;
+      frog.tongueTargetX = undefined;
+      frog.tongueTargetY = undefined;
+      frog.caughtBugKind = undefined;
+      frog.caughtBugVariant = undefined;
+      frog.tongueProgress = 0;
+      frog.croakAmount = 0;
+
+      // Remember original lily pad so the frog knows where it lived
+      if (frog.onWater && (frog.padX === undefined || frog.padY === undefined)) {
+        frog.padX = frog.homeX;
+        frog.padY = frog.homeY;
+      }
+
+      // Find safe lily pads far enough from the raft
+      const safePads = lilyPads
+        .filter(lp => {
+          const dFrog = Math.hypot(lp.x - frog.x, lp.y - frog.y);
+          const dRaft = Math.hypot(lp.x - raftCX, lp.y - raftCY);
+          return dFrog > 48 && dFrog < 290 && dRaft > 150;
+        })
+        .sort((a, b) => Math.hypot(b.x - raftCX, b.y - raftCY) - Math.hypot(a.x - raftCX, a.y - raftCY));
+
+      const jumpToWater = safePads.length === 0 || Math.random() < 0.5;
+      if (!jumpToWater && safePads.length > 0) {
+        const pick = safePads[Math.min(safePads.length - 1, Math.floor(Math.random() * Math.min(2, safePads.length)))];
+        frog.targetX = pick.x;
+        frog.targetY = pick.y - 4;
+        frog.padX = pick.x;
+        frog.padY = pick.y - 4;
+        frog.onWater = true;
+        frog.hopIntoWater = false;
+      } else {
+        // Plunge into open swamp water away from the approaching raft!
+        const awayDirX = frog.x >= raftCX ? 1 : -1;
+        const awayDirY = frog.y >= raftCY ? 1 : -1;
+        const tx = Math.max(92, Math.min(this.level.worldWidth - 92, frog.x + awayDirX * (68 + Math.random() * 44)));
+        const rawTy = frog.y < waterMinY
+          ? waterMinY + 24 + Math.random() * 38
+          : frog.y + awayDirY * (26 + Math.random() * 32);
+        const ty = Math.max(waterMinY, Math.min(waterMaxY, rawTy));
+        frog.targetX = tx;
+        frog.targetY = ty;
+        frog.hopIntoWater = true;
+      }
+
+      frog.facing = frog.targetX >= frog.x ? 'right' : 'left';
+      frog.homeX = frog.x;
+      frog.homeY = frog.y;
+      frog.hopProgress = 0;
+      frog.state = 'hopping';
+      const dist = Math.hypot(px - frog.x, py - frog.y);
+      if (dist < 420) {
+        audio.playFrogCroak(frog.variantIndex, Math.max(0.08, (1 - dist / 420) * 0.34));
+      }
+      for (let sp = 0; sp < 4; sp++) {
+        this.particles.push({
+          x: frog.x + (Math.random() - 0.5) * 14,
+          y: frog.y,
+          vx: (Math.random() - 0.5) * 55,
+          vy: -22 - Math.random() * 30,
+          size: 2.3,
+          color: frog.onWater ? '#a7f3d0' : '#d9f99d',
+          life: 0.28,
+          maxLife: 0.28,
+        });
+      }
+    };
 
     for (const frog of this.level.swampFrogs) {
       if (frog.eaten) {
-        frog.respawnTimer = (frog.respawnTimer ?? 14) - dt;
+        frog.respawnTimer = (frog.respawnTimer ?? 12) - dt;
         if (frog.respawnTimer <= 0) {
           frog.eaten = false;
           frog.respawnTimer = undefined;
+          frog.x = frog.padX ?? frog.homeX;
+          frog.y = frog.padY ?? frog.homeY;
+          frog.homeX = frog.x;
+          frog.homeY = frog.y;
           frog.state = 'idle';
+          frog.hopIntoWater = false;
+          frog.swimTimer = 0;
           frog.croakAmount = 0;
           frog.tongueProgress = 0;
-          frog.timer = 2.0 + Math.random() * 2.5;
+          frog.targetBugId = undefined;
+          frog.tongueTargetX = undefined;
+          frog.tongueTargetY = undefined;
+          frog.caughtBugKind = undefined;
+          frog.caughtBugVariant = undefined;
+          frog.timer = 1.6 + Math.random() * 2.0;
         }
         continue;
       }
+
+      const raftDist = hasRaftThreat ? Math.hypot(raftCX - frog.x, raftCY - frog.y) : 9999;
+
+      // Startle peaceful frogs on lily pads or mudbanks when the raft glides close!
+      if (
+        (frog.state === 'idle' || frog.state === 'croaking' || frog.state === 'tongue') &&
+        raftDist < 132
+      ) {
+        launchFrogAwayFromRaft(frog);
+        continue;
+      }
+
       if (frog.state === 'idle') {
         frog.croakAmount = Math.max(0, frog.croakAmount - dt * 3.0);
         frog.timer -= dt;
+
+        // Panic-hop check if a croc/gator is rushing straight at this frog!
+        const stalker = reptiles.find(
+          r => r.state === 'hunting_frog' && r.targetFrogId === frog.id && Math.hypot(r.x - frog.x, r.y - frog.y) < 115
+        );
+        if (stalker && Math.random() < dt * 0.85) {
+          let tx = frog.x + (frog.x >= stalker.x ? 56 : -56);
+          let ty = frog.homeY;
+          if (frog.onWater && lilyPads.length > 1) {
+            const away = lilyPads
+              .filter(lp => Math.hypot(lp.x - frog.x, lp.y - frog.y) > 40 && Math.hypot(lp.x - frog.x, lp.y - frog.y) < 250)
+              .sort((a, b) => Math.hypot(b.x - stalker.x, b.y - stalker.y) - Math.hypot(a.x - stalker.x, a.y - stalker.y));
+            if (away.length > 0) {
+              tx = away[0].x;
+              ty = away[0].y - 4;
+            }
+          } else {
+            const hostIsland = this.level.swampIslands?.find(
+              isl => frog.x >= isl.x - 10 && frog.x <= isl.x + isl.width + 10
+            );
+            if (hostIsland) {
+              tx = Math.max(hostIsland.x + 18, Math.min(hostIsland.x + hostIsland.width - 18, tx));
+            } else {
+              tx = Math.max(frog.homeX - 30, Math.min(frog.homeX + 30, tx));
+            }
+          }
+          frog.facing = tx >= frog.x ? 'right' : 'left';
+          frog.targetX = Math.max(80, Math.min(this.level.worldWidth - 80, tx));
+          frog.targetY = ty;
+          frog.hopProgress = 0;
+          frog.homeX = frog.x;
+          frog.homeY = frog.y;
+          frog.state = 'hopping';
+          continue;
+        }
+
+        // Proactively spot and snatch any live flying bug passing right overhead!
+        let bestBug: NonNullable<typeof this.level.swampBugs>[number] | null = null;
+        let bestBugDist = frog.timer <= 0 ? 170 : 105;
+        for (const bug of bugs) {
+          if (bug.eaten || targetedBugIds.has(bug.id)) continue;
+          const bd = Math.hypot(bug.x - frog.x, bug.y - frog.y);
+          if (bd < bestBugDist && bug.y < frog.y + 18) {
+            bestBugDist = bd;
+            bestBug = bug;
+          }
+        }
+        if (bestBug && (frog.timer <= 0.6 || bestBugDist < 85)) {
+          frog.facing = bestBug.x >= frog.x ? 'right' : 'left';
+          frog.targetBugId = bestBug.id;
+          frog.tongueTargetX = bestBug.x;
+          frog.tongueTargetY = bestBug.y;
+          frog.caughtBugKind = undefined;
+          frog.caughtBugVariant = undefined;
+          frog.tongueProgress = 0;
+          frog.state = 'tongue';
+          frog.timer = 0.36;
+          targetedBugIds.add(bestBug.id);
+          continue;
+        }
+
         if (frog.timer <= 0) {
           const roll = Math.random();
           if (roll < 0.45) {
@@ -4992,10 +5218,6 @@ export class GameEngine {
               const vol = Math.max(0.08, (1 - dist / 420) * 0.52);
               audio.playFrogCroak(frog.variantIndex, vol);
             }
-          } else if (roll < 0.76) {
-            frog.state = 'tongue';
-            frog.tongueProgress = 0;
-            frog.timer = 0.34;
           } else {
             // Pick a nearby lily pad (if on water) or short mudbank hop
             let tx = frog.homeX + (Math.random() - 0.5) * 32;
@@ -5029,29 +5251,165 @@ export class GameEngine {
         if (frog.timer <= 0) {
           frog.state = 'idle';
           frog.croakAmount = 0;
-          frog.timer = 3.0 + Math.random() * 4.0;
+          frog.timer = 2.6 + Math.random() * 3.4;
         }
       } else if (frog.state === 'tongue') {
         frog.timer -= dt;
-        frog.tongueProgress = Math.max(0, Math.min(1, 1 - frog.timer / 0.34));
+        frog.tongueProgress = Math.max(0, Math.min(1, 1 - frog.timer / 0.36));
+        const targetBug = frog.targetBugId
+          ? bugs.find(b => b.id === frog.targetBugId && !b.eaten)
+          : undefined;
+        if (targetBug && frog.tongueProgress < 0.46) {
+          frog.tongueTargetX = targetBug.x;
+          frog.tongueTargetY = targetBug.y;
+          frog.facing = targetBug.x >= frog.x ? 'right' : 'left';
+        }
+        // Snap and swallow the bug right at peak tongue extension!
+        if (targetBug && frog.tongueProgress >= 0.46 && !frog.caughtBugKind) {
+          targetBug.eaten = true;
+          targetBug.respawnTimer = 6.0 + Math.random() * 4.5;
+          frog.caughtBugKind = targetBug.kind;
+          frog.caughtBugVariant = targetBug.variantIndex;
+          frog.targetBugId = undefined;
+          const dist = Math.hypot(px - frog.x, py - frog.y);
+          if (dist < 420) {
+            audio.playFrogCroak(frog.variantIndex, Math.max(0.08, (1 - dist / 420) * 0.28));
+          }
+          this.addFloatingText(
+            targetBug.kind === 'dragonfly' ? 'ZAP!' : 'SLURP!',
+            targetBug.x,
+            targetBug.y - 10,
+            targetBug.kind === 'dragonfly' ? '#67e8f9' : '#fef08a'
+          );
+          for (let bp = 0; bp < 6; bp++) {
+            this.particles.push({
+              x: targetBug.x,
+              y: targetBug.y,
+              vx: (Math.random() - 0.5) * 75,
+              vy: -25 - Math.random() * 45,
+              size: 2.3,
+              color: targetBug.kind === 'dragonfly' ? '#38bdf8' : '#fef08a',
+              life: 0.32,
+              maxLife: 0.32,
+            });
+          }
+        }
         if (frog.timer <= 0) {
           frog.state = 'idle';
           frog.tongueProgress = 0;
-          frog.timer = 2.6 + Math.random() * 3.5;
+          frog.targetBugId = undefined;
+          frog.tongueTargetX = undefined;
+          frog.tongueTargetY = undefined;
+          frog.caughtBugKind = undefined;
+          frog.caughtBugVariant = undefined;
+          frog.timer = 1.9 + Math.random() * 2.6;
         }
       } else if (frog.state === 'hopping') {
-        frog.hopProgress += dt * 1.9;
+        frog.hopProgress += dt * (frog.hopIntoWater ? 1.75 : 1.9);
         if (frog.hopProgress >= 1) {
           frog.x = frog.targetX;
           frog.y = frog.targetY;
           frog.homeX = frog.targetX;
           frog.homeY = frog.targetY;
           frog.hopProgress = 0;
-          frog.state = 'idle';
-          frog.timer = 2.4 + Math.random() * 3.6;
+          if (frog.hopIntoWater) {
+            frog.hopIntoWater = false;
+            frog.onWater = true;
+            frog.state = 'swimming';
+            frog.swimTimer = 0;
+            frog.timer = 1.4 + Math.random() * 1.1;
+            this.addFloatingText('PLOP!', frog.x, frog.y - 12, '#a7f3d0');
+            for (let sp = 0; sp < 8; sp++) {
+              this.particles.push({
+                x: frog.x + (Math.random() - 0.5) * 16,
+                y: frog.y + 2,
+                vx: (Math.random() - 0.5) * 85,
+                vy: -42 - Math.random() * 54,
+                size: 2.6 + Math.random() * 1.4,
+                color: sp % 2 === 0 ? '#ecfeff' : '#86efac',
+                life: 0.42,
+                maxLife: 0.42,
+                gravity: 210,
+              });
+            }
+          } else {
+            frog.state = 'idle';
+            frog.timer = 2.0 + Math.random() * 2.8;
+          }
         } else {
           frog.x = frog.homeX + (frog.targetX - frog.homeX) * frog.hopProgress;
           frog.y = frog.homeY + (frog.targetY - frog.homeY) * frog.hopProgress;
+        }
+      } else if (frog.state === 'swimming') {
+        frog.swimTimer = (frog.swimTimer ?? 0) + dt;
+        const predatorClose = reptiles.some(
+          r => r.state !== 'defeated' && r.state !== 'resting_on_land' && Math.hypot(r.x - frog.x, r.y - frog.y) < 105
+        );
+        const coastIsClear = raftDist > 175 && !predatorClose && frog.swimTimer >= 1.2;
+
+        // Soft trailing water-kick droplets while swimming
+        if (Math.random() < 0.28) {
+          this.particles.push({
+            x: frog.x + (frog.facing === 'right' ? -12 : 12) + (Math.random() - 0.5) * 6,
+            y: frog.y + 3,
+            vx: (frog.facing === 'right' ? -16 : 16) + (Math.random() - 0.5) * 14,
+            vy: -10 - Math.random() * 14,
+            size: 2.0,
+            color: '#a7f3d0',
+            life: 0.28,
+            maxLife: 0.28,
+          });
+        }
+
+        if (!coastIsClear) {
+          // Paddle smoothly away from the passing raft (and keep inside swamp water band)
+          let vx = 0;
+          let vy = 0;
+          if (hasRaftThreat && raftDist < 220) {
+            const dx = frog.x - raftCX;
+            const dy = frog.y - raftCY;
+            const d = Math.max(1, Math.hypot(dx, dy));
+            vx = (dx / d) * 66;
+            vy = (dy / d) * 44;
+          } else {
+            vx = Math.cos(this.time * 1.4 + frog.variantIndex * 1.7) * 42;
+            vy = Math.sin(this.time * 1.9 + frog.variantIndex * 1.1) * 20;
+          }
+          frog.x = Math.max(92, Math.min(this.level.worldWidth - 92, frog.x + vx * dt));
+          frog.y = Math.max(waterMinY, Math.min(waterMaxY, frog.y + vy * dt));
+          if (Math.abs(vx) > 4) frog.facing = vx >= 0 ? 'right' : 'left';
+        } else {
+          // Coast is clear! Swim smoothly toward the nearest safe lily pad and climb up to rest peacefully
+          const safePads = lilyPads
+            .filter(lp => {
+              const dRaft = hasRaftThreat ? Math.hypot(lp.x - raftCX, lp.y - raftCY) : 9999;
+              return dRaft > 160;
+            })
+            .sort((a, b) => Math.hypot(a.x - frog.x, a.y - frog.y) - Math.hypot(b.x - frog.x, b.y - frog.y));
+          const goalPad = safePads[0];
+          const gx = goalPad ? goalPad.x : (frog.padX ?? frog.homeX);
+          const gy = goalPad ? goalPad.y - 4 : Math.max(waterMinY, Math.min(waterMaxY, frog.padY ?? frog.homeY));
+          const dx = gx - frog.x;
+          const dy = gy - frog.y;
+          const dist = Math.hypot(dx, dy);
+          frog.facing = dx >= 0 ? 'right' : 'left';
+          if (dist < 62) {
+            // Hop right up onto the lily pad to sit peacefully!
+            frog.homeX = frog.x;
+            frog.homeY = frog.y;
+            frog.targetX = gx;
+            frog.targetY = gy;
+            frog.padX = gx;
+            frog.padY = gy;
+            frog.hopIntoWater = false;
+            frog.hopProgress = 0;
+            frog.onWater = true;
+            frog.state = 'hopping';
+          } else {
+            const swimSpd = 64;
+            frog.x += (dx / dist) * swimSpd * dt;
+            frog.y = Math.max(waterMinY, Math.min(waterMaxY, frog.y + (dy / dist) * swimSpd * dt));
+          }
         }
       }
     }

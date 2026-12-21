@@ -158,8 +158,6 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
   { id: 'corn_nibbler', title: 'Pellet Nibbler', description: 'Collected your first golden Pellet Coin', icon: 'money', tier: 'bronze' },
   { id: 'predator_bane', title: 'Predator Bane', description: 'Slain your first wild predator in the wild trails', icon: 'sword', tier: 'silver' },
   { id: 'iron_feather', title: 'Iron Blade', description: 'Wielded Silkie Sam’s forged Iron Sword against the Cockatrice', icon: 'sword', tier: 'silver' },
-  { id: 'golden_crest', title: 'Golden Crest', description: 'Equipped gleaming Comb Gear atop your chicken’s comb', icon: 'crown', tier: 'gold' },
-  { id: 'diamond_hero', title: 'Comb Crown Champion', description: 'Unlocked the radiant Phoenix Comb Crown in Sam’s Shop', icon: 'diamond', tier: 'diamond' },
   { id: 'aegis_master', title: 'Aegis Master', description: 'Shield-deflected a lethal boss fireball back to stun it', icon: 'shield', tier: 'gold' },
   { id: 'frost_walker', title: 'Frost Walker', description: 'Scaled the snow, dirt, and icicles of World 5', icon: 'snowflake', tier: 'gold' },
   { id: 'apex_conqueror', title: 'Apex Conqueror', description: 'Vanquished the 200 Hearts Ancient Cockatrice', icon: 'dragon', tier: 'diamond' },
@@ -271,10 +269,6 @@ export function getBadgesWithStatus(saveData: SaveData): BadgeItem[] {
         return (saveData.stats?.enemiesDefeated || 0) >= 1;
       case 'iron_feather':
         return saveData.sword === 'iron' || (saveData.unlockedSwords || []).includes('iron');
-      case 'golden_crest':
-        return Boolean(saveData.comb_armor && saveData.comb_armor !== 'none');
-      case 'diamond_hero':
-        return saveData.comb_armor === 'phoenix_crown' || (saveData.unlockedCombArmors || []).includes('phoenix_crown');
       case 'aegis_master':
         return (saveData.stats?.projectilesDeflected || 0) >= 1;
       case 'frost_walker':

@@ -99,7 +99,9 @@ export function loadSaveData(): SaveData {
       soundEnabled: parsed.soundEnabled !== undefined ? Boolean(parsed.soundEnabled) : true,
       musicEnabled: parsed.musicEnabled !== undefined ? Boolean(parsed.musicEnabled) : true,
       claimedQuests: parsed.claimedQuests && typeof parsed.claimedQuests === 'object' ? parsed.claimedQuests : {},
-      unlockedBadges: Array.isArray(parsed.unlockedBadges) ? parsed.unlockedBadges : [],
+      unlockedBadges: Array.isArray(parsed.unlockedBadges)
+        ? parsed.unlockedBadges.filter((b: unknown) => b !== 'golden_crest' && b !== 'diamond_hero')
+        : [],
       dailyChallenges: normalizeDailyChallengesSave(parsed.dailyChallenges),
       stats: parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {
         enemiesDefeated: 0,

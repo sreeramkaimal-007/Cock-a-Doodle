@@ -4,7 +4,7 @@ import {
   ChickenGender, ArmorType, CombArmorType, SwordType, GrowthStage, CockatriceBoss, BossFireProjectile, SilkieSamFriend, FarmerMiniBoss,
   DesertFalcon, DesertBonePile, SandCatWildlife, DesertCactus, ShieldSnatchCutscene,
   AxeStump, ChoppableTree, WoodLogPickup, CoastalRaft, SeaRock, SeafloorCrab, SeaShark, CoastalSeagull, SeaFish, SeaFishSpecies,
-  SwampIsland, SwampReptile, SwampReptileKind, SwampPlant, SwampFrog
+  SwampIsland, SwampReptile, SwampReptileKind, SwampPlant, SwampFrog, SwampBug
 } from './types';
 import { getSkinPalette } from './skins';
 import { getCombArmorDefinition } from './combArmor';
@@ -17504,15 +17504,15 @@ export class GameRenderer {
         ctx.fillRect(Math.round(sx), Math.round(sy), 3, 2);
       }
     } else if (theme === 'swamp') {
-      // Studio-crafted bioluminescent bayou fireflies & drifting ambient sparks
-      for (let i = 0; i < 6; i++) {
+      // Distant ambient bayou fireflies & bioluminescent sparks (interactive frog prey bugs render in world layer!)
+      for (let i = 0; i < 2; i++) {
         const seed = i * 83.7 + 19;
-        const fx = wrap(seed * 31 - camera.x * (0.34 + (i % 3) * 0.08) + Math.sin(time * (0.9 + (i % 3) * 0.2) + seed) * 44, w + 100) - 50;
-        const fy = 82 + ((i * 59) % Math.max(115, h - 165)) + Math.sin(time * (1.5 + (i % 3) * 0.35) + seed) * 20;
+        const fx = wrap(seed * 31 - camera.x * (0.28 + (i % 2) * 0.08) + Math.sin(time * (0.9 + (i % 2) * 0.2) + seed) * 44, w + 100) - 50;
+        const fy = 62 + i * 48 + Math.sin(time * (1.4 + i * 0.35) + seed) * 16;
         ctx.save();
         ctx.translate(fx, fy);
         if (Math.cos(time * 0.9 + seed) < 0) ctx.scale(-1, 1);
-        this.drawFireflySprite(ctx, time + i * 0.7, 0.78 + (i % 2) * 0.14, i % 3);
+        this.drawFireflySprite(ctx, time + i * 0.7, 0.74, i % 3);
         ctx.restore();
       }
       for (let i = 0; i < 10; i++) {
@@ -17527,17 +17527,15 @@ export class GameRenderer {
         ctx.fillStyle = `rgba(254, 249, 195, ${(pulse * 0.94).toFixed(2)})`;
         ctx.fillRect(Math.round(fx - 1), Math.round(fy - 1), 2.5, 2.5);
       }
-      // Studio-crafted hovering iridescent swamp dragonflies
-      for (let i = 0; i < 4; i++) {
-        const seed = i * 97.1 + 12;
-        const dx = wrap(seed * 41 - camera.x * 0.45 + Math.sin(time * 0.9 + i * 2) * 85, w + 120) - 60;
-        const dy = 115 + ((i * 63) % 185) + Math.cos(time * 2.2 + seed) * 18;
-        ctx.save();
-        ctx.translate(dx, dy);
-        ctx.rotate(Math.cos(time * 0.9 + i * 2) >= 0 ? 0.55 : -0.55);
-        this.drawDragonflySprite(ctx, time + i * 0.45, 0.88 + (i % 2) * 0.14, i % 3);
-        ctx.restore();
-      }
+      // Single high distant soaring dragonfly silhouette
+      const dSeed = 97.1 + 12;
+      const dx = wrap(dSeed * 41 - camera.x * 0.35 + Math.sin(time * 0.9) * 85, w + 120) - 60;
+      const dy = 72 + Math.cos(time * 2.1 + dSeed) * 14;
+      ctx.save();
+      ctx.translate(dx, dy);
+      ctx.rotate(Math.cos(time * 0.9) >= 0 ? 0.45 : -0.45);
+      this.drawDragonflySprite(ctx, time + 0.45, 0.82, 1);
+      ctx.restore();
     } else {
       // Plains / Coop / Trail / Juvenile / Restored Green Fields: warm sunlight beams, golden pollen & drifting petals/dandelions
       ctx.fillStyle = 'rgba(254, 249, 195, 0.045)';
@@ -19549,7 +19547,7 @@ export class GameRenderer {
     scale: number = 1,
     flipLeft: boolean = false,
     variantIndex: number = 0,
-    pose: 'idle' | 'croaking' | 'hopping' | 'tongue' = 'idle',
+    pose: 'idle' | 'croaking' | 'hopping' | 'tongue' | 'swimming' = 'idle',
     croakAmount: number = 0
   ) {
     const s = Math.max(0.75, Math.abs(scale));
@@ -19558,14 +19556,16 @@ export class GameRenderer {
     const thickness = Math.max(1.3, Math.min(2.2, 1.55 * Math.sqrt(s)));
     const safeV = ((variantIndex % 3) + 3) % 3;
     const isHopping = pose === 'hopping';
+    const isSwimming = pose === 'swimming';
     const isCroaking = pose === 'croaking' || croakAmount > 0.15;
     if (this.lastRenderTime > 0 && !isCroaking) {
-      const period = isHopping ? 0.48 : 1.6;
+      const period = isSwimming ? 0.56 : isHopping ? 0.48 : 1.6;
       const frameIdx = Math.floor(((((animTime % period) + period) % period) / period) * 6) % 6;
       const qTime = (frameIdx / 6) * period;
+      const pTag = isSwimming ? 's' : isHopping ? 'h' : pose === 'tongue' ? 't' : 'i';
       this.drawCyclicOutlinedStamp(
         ctx,
-        `frog_${safeV}_${flipLeft ? 1 : 0}_${isHopping ? 'h' : pose === 'tongue' ? 't' : 'i'}_${Math.round(s * 6)}`,
+        `frog_${safeV}_${flipLeft ? 1 : 0}_${pTag}_${Math.round(s * 6)}`,
         frameIdx,
         6,
         bw,
@@ -19594,7 +19594,7 @@ export class GameRenderer {
     scale: number,
     flipLeft: boolean,
     variantIndex: number,
-    pose: 'idle' | 'croaking' | 'hopping' | 'tongue',
+    pose: 'idle' | 'croaking' | 'hopping' | 'tongue' | 'swimming',
     croakAmount: number
   ) {
     const palettes = [
@@ -19608,13 +19608,26 @@ export class GameRenderer {
     const pal = palettes[variantIndex];
     const breath = pose === 'idle' ? Math.sin(animTime * 4.2) * 0.55 : 0;
     const isHopping = pose === 'hopping';
+    const isSwimming = pose === 'swimming';
+    const kick = isSwimming ? Math.sin(animTime * ((Math.PI * 2) / 0.56)) : 0;
 
     ctx.save();
     ctx.scale(flipLeft ? -scale : scale, scale);
 
     // Back far webbed hind leg
     ctx.fillStyle = pal.top;
-    if (isHopping) {
+    if (isSwimming) {
+      ctx.beginPath();
+      ctx.ellipse(-11.5 - kick * 3.8, 3.2, 8.8, 2.7, -0.08 + kick * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.toe;
+      ctx.beginPath();
+      ctx.moveTo(-18.5 - kick * 4.2, 3.4);
+      ctx.lineTo(-23.5 - kick * 4.8, 5.2 + kick * 1.4);
+      ctx.lineTo(-20.5 - kick * 4.2, 1.4);
+      ctx.closePath();
+      ctx.fill();
+    } else if (isHopping) {
       ctx.beginPath();
       ctx.ellipse(-11.5, 4.5, 8.2, 3.0, -0.35, 0, Math.PI * 2);
       ctx.fill();
@@ -19635,7 +19648,15 @@ export class GameRenderer {
     bGrad.addColorStop(1, pal.belly);
     ctx.fillStyle = bGrad;
     ctx.beginPath();
-    ctx.ellipse(0, -1.2 - breath * 0.4, 10.6, 6.8 + breath * 0.35, isHopping ? -0.24 : -0.06, 0, Math.PI * 2);
+    ctx.ellipse(
+      0,
+      isSwimming ? 0.6 : -1.2 - breath * 0.4,
+      isSwimming ? 11.4 : 10.6,
+      isSwimming ? 5.6 : 6.8 + breath * 0.35,
+      isHopping ? -0.24 : isSwimming ? -0.02 : -0.06,
+      0,
+      Math.PI * 2
+    );
     ctx.fill();
 
     // Soft creamy underbelly patch
@@ -19728,7 +19749,18 @@ export class GameRenderer {
     legGrad.addColorStop(0, pal.mid);
     legGrad.addColorStop(1, pal.top);
     ctx.fillStyle = legGrad;
-    if (isHopping) {
+    if (isSwimming) {
+      ctx.beginPath();
+      ctx.ellipse(-9.8 + kick * 3.4, 4.2, 8.6, 2.7, -0.14 - kick * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.toe;
+      ctx.beginPath();
+      ctx.moveTo(-16.5 + kick * 3.8, 4.6);
+      ctx.lineTo(-21.8 + kick * 4.4, 6.6 - kick * 1.4);
+      ctx.lineTo(-18.6 + kick * 3.8, 2.5);
+      ctx.closePath();
+      ctx.fill();
+    } else if (isHopping) {
       ctx.beginPath();
       ctx.ellipse(-9.5, 5.2, 7.6, 2.8, -0.42, 0, Math.PI * 2);
       ctx.fill();
@@ -19763,17 +19795,42 @@ export class GameRenderer {
       const sy = Math.round(f.y - camera.y);
       if (sx < -80 || sx > this.canvas.width + 80) return;
 
-      const bob = f.onWater && f.state !== 'hopping' ? Math.sin(time * 2.0 + f.variantIndex) * 1.8 : 0;
-      const hopArc = f.state === 'hopping' ? Math.sin(f.hopProgress * Math.PI) * 28 : 0;
+      const isSwimming = f.state === 'swimming';
+      const bob = isSwimming
+        ? Math.sin(time * 4.5 + f.variantIndex) * 1.4
+        : f.onWater && f.state !== 'hopping'
+          ? Math.sin(time * 2.0 + f.variantIndex) * 1.8
+          : 0;
+      const hopArc = f.state === 'hopping' ? Math.sin(f.hopProgress * Math.PI) * (f.hopIntoWater ? 34 : 28) : 0;
       const drawY = sy + bob - hopArc;
 
       ctx.save();
-      // Ground/lily-pad contact shadow
-      const shScale = Math.max(0.45, 1 - hopArc / 48);
-      ctx.fillStyle = 'rgba(7, 26, 20, 0.36)';
-      ctx.beginPath();
-      ctx.ellipse(sx, sy + bob + 5, 13 * f.scale * shScale, 4.2 * f.scale * shScale, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (isSwimming) {
+        // Expanding oval ripple rings & V-shaped wake behind the swimming frog!
+        const dir = f.facing === 'right' ? 1 : -1;
+        const rip = (time * 1.6 + f.variantIndex * 0.37) % 1;
+        ctx.strokeStyle = `rgba(187, 247, 208, ${(0.72 * (1 - rip)).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(sx, drawY + 2, (14 + rip * 18) * f.scale, (5.5 + rip * 7) * f.scale, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.62)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(sx - dir * 6 * f.scale, drawY + 1);
+        ctx.lineTo(sx - dir * 24 * f.scale, drawY - 5 * f.scale);
+        ctx.moveTo(sx - dir * 6 * f.scale, drawY + 3);
+        ctx.lineTo(sx - dir * 24 * f.scale, drawY + 9 * f.scale);
+        ctx.stroke();
+      } else {
+        // Ground/lily-pad contact shadow
+        const shScale = Math.max(0.45, 1 - hopArc / 48);
+        ctx.fillStyle = 'rgba(7, 26, 20, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + bob + 5, 13 * f.scale * shScale, 4.2 * f.scale * shScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Gentle croak soundwave ring around vocalizing frog
       if (f.state === 'croaking' && f.croakAmount > 0.25) {
@@ -19785,32 +19842,51 @@ export class GameRenderer {
         ctx.stroke();
       }
 
-      // Snappy pink tongue flicking up toward a flying bug!
+      // Snappy pink tongue flicking directly toward the real flying bug!
       if (f.state === 'tongue' && f.tongueProgress > 0) {
         const ext = Math.sin(f.tongueProgress * Math.PI);
         const dir = f.facing === 'right' ? 1 : -1;
-        const tx = sx + dir * (12 * f.scale + ext * 34);
-        const ty = drawY - 4 * f.scale - ext * 26;
+        const mouthX = sx + dir * 10 * f.scale;
+        const mouthY = drawY - 2 * f.scale;
+        const fullTX = f.tongueTargetX !== undefined
+          ? f.tongueTargetX - camera.x
+          : sx + dir * (12 * f.scale + 34);
+        const fullTY = f.tongueTargetY !== undefined
+          ? f.tongueTargetY - camera.y
+          : drawY - 4 * f.scale - 26;
+        const tx = mouthX + (fullTX - mouthX) * ext;
+        const ty = mouthY + (fullTY - mouthY) * ext;
         ctx.strokeStyle = '#09090b';
         ctx.lineWidth = 4.6;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(sx + dir * 10 * f.scale, drawY - 2 * f.scale);
+        ctx.moveTo(mouthX, mouthY);
         ctx.lineTo(tx, ty);
         ctx.stroke();
         ctx.strokeStyle = '#fb7185';
         ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.moveTo(sx + dir * 10 * f.scale, drawY - 2 * f.scale);
+        ctx.moveTo(mouthX, mouthY);
         ctx.lineTo(tx, ty);
         ctx.stroke();
         ctx.fillStyle = '#fda4af';
         ctx.beginPath();
         ctx.arc(tx, ty, 2.2, 0, Math.PI * 2);
         ctx.fill();
+        // Draw the caught firefly or dragonfly stuck on the retracting tongue tip!
+        if (f.tongueProgress >= 0.46 && f.caughtBugKind) {
+          ctx.save();
+          ctx.translate(tx, ty);
+          if (f.caughtBugKind === 'dragonfly') {
+            this.drawDragonflySprite(ctx, time, 0.72, f.caughtBugVariant ?? 0);
+          } else {
+            this.drawFireflySprite(ctx, time, 0.72, f.caughtBugVariant ?? 0);
+          }
+          ctx.restore();
+        }
       }
 
-      ctx.translate(sx, drawY - 4 * f.scale);
+      ctx.translate(sx, drawY + (isSwimming ? 1 : -4 * f.scale));
       this.drawSwampFrogSprite(
         ctx,
         time + f.variantIndex * 0.7,
@@ -19820,6 +19896,41 @@ export class GameRenderer {
         f.state,
         f.croakAmount
       );
+
+      // Subtle murky swamp waterline lapping across the frog's belly while swimming
+      if (isSwimming) {
+        ctx.fillStyle = 'rgba(20, 83, 45, 0.56)';
+        ctx.beginPath();
+        ctx.ellipse(0, 5.2 * f.scale, 15.5 * f.scale, 3.8 * f.scale, 0, 0, Math.PI);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(187, 247, 208, 0.7)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-14 * f.scale, 3.2 * f.scale);
+        ctx.quadraticCurveTo(0, 5.2 * f.scale, 14 * f.scale, 3.2 * f.scale);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
+  public renderSwampBugs(bugs: SwampBug[], camera: Camera, time: number) {
+    const ctx = this.ctx;
+    bugs.forEach(b => {
+      if (b.eaten) return;
+      const sx = b.x - camera.x;
+      const sy = b.y - camera.y;
+      if (sx < -60 || sx > this.canvas.width + 60) return;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      if (b.kind === 'dragonfly') {
+        ctx.rotate(b.facing === 'right' ? 0.38 : -0.38);
+        this.drawDragonflySprite(ctx, time + b.phase, b.scale, b.variantIndex);
+      } else {
+        if (b.facing === 'left') ctx.scale(-1, 1);
+        this.drawFireflySprite(ctx, time + b.phase, b.scale, b.variantIndex);
+      }
       ctx.restore();
     });
   }
@@ -20337,24 +20448,33 @@ export class GameRenderer {
       if (
         r.state === 'stalking' ||
         r.state === 'hunting_fish' ||
+        r.state === 'hunting_frog' ||
         r.state === 'submerging' ||
         r.state === 'climbing_to_land' ||
         r.state === 'returning_to_water'
       ) {
-        // Always swim smoothly with the SAME sneaking animation when stalking, hunting,
+        // Always swim smoothly with the sneaking animation when stalking, hunting fish or frogs,
         // heading to land to rest, OR slipping back into the water!
+        if (r.state === 'hunting_fish' || r.state === 'hunting_frog') {
+          const wakePulse = 0.55 + Math.sin(time * 14) * 0.25;
+          ctx.strokeStyle = `rgba(190, 242, 100, ${wakePulse.toFixed(2)})`;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 2, 34, 12, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         this.drawSneakingSwampReptile(ctx, r, sx, sy, time);
       } else if (r.state === 'telegraph') {
         const totalDur = r.telegraphDuration || 0.75;
         const progress = Math.max(0, Math.min(1, r.attackPhase ?? (1 - r.timer / totalDur)));
-        const isFishHunt = Boolean(r.targetFishId);
-        const isTailSweep = !isFishHunt && r.attackType === 'tail_sweep';
+        const isPreyHunt = Boolean(r.targetFishId || r.targetFrogId);
+        const isTailSweep = !isPreyHunt && r.attackType === 'tail_sweep';
         const urgent = progress > 0.62;
         const pulse = 1 + Math.sin(time * 26) * 0.14;
-        const shakeX = isFishHunt ? 0 : Math.sin(time * 52) * (1.2 + progress * 2.6);
+        const shakeX = isPreyHunt ? 0 : Math.sin(time * 52) * (1.2 + progress * 2.6);
 
-        if (isFishHunt) {
-          // Subtle aqua-lime ripple ring when ambushing a fish (no red player alarm)
+        if (isPreyHunt) {
+          // Subtle aqua-lime ripple ring when ambushing a fish or frog (no red player alarm)
           ctx.strokeStyle = 'rgba(190, 242, 100, 0.85)';
           ctx.lineWidth = 2.6;
           ctx.beginPath();
@@ -20504,7 +20624,7 @@ export class GameRenderer {
         }
       } else if (r.state === 'lunging') {
         const phase = r.attackPhase ?? 0.35;
-        const isFishHunt = Boolean(r.targetFishId);
+        const isFishHunt = Boolean(r.targetFishId || r.targetFrogId);
 
         // Twin water-breach plume fans erupting at the waterline during launch!
         if (phase < 0.52) {

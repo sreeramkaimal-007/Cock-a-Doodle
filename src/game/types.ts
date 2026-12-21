@@ -467,6 +467,23 @@ export interface SwampPlant {
   onWater?: boolean;
 }
 
+export interface SwampBug {
+  id: string;
+  kind: 'firefly' | 'dragonfly';
+  x: number;
+  y: number;
+  homeX: number;
+  homeY: number;
+  vx: number;
+  vy: number;
+  phase: number;
+  variantIndex: 0 | 1 | 2;
+  scale: number;
+  facing: 'left' | 'right';
+  eaten?: boolean;
+  respawnTimer?: number;
+}
+
 export interface SwampFrog {
   id: string;
   x: number;
@@ -477,7 +494,7 @@ export interface SwampFrog {
   targetY: number;
   hopProgress: number;
   facing: 'left' | 'right';
-  state: 'idle' | 'croaking' | 'hopping' | 'tongue';
+  state: 'idle' | 'croaking' | 'hopping' | 'tongue' | 'swimming';
   timer: number;
   croakAmount: number;
   tongueProgress: number;
@@ -486,6 +503,15 @@ export interface SwampFrog {
   scale: number;
   eaten?: boolean;
   respawnTimer?: number;
+  targetBugId?: string;
+  tongueTargetX?: number;
+  tongueTargetY?: number;
+  caughtBugKind?: 'firefly' | 'dragonfly';
+  caughtBugVariant?: 0 | 1 | 2;
+  hopIntoWater?: boolean;
+  swimTimer?: number;
+  padX?: number;
+  padY?: number;
 }
 
 export interface SwampReptile {
@@ -837,6 +863,7 @@ export interface LevelConfig {
   swampReptiles?: SwampReptile[];
   swampPlants?: SwampPlant[];
   swampFrogs?: SwampFrog[];
+  swampBugs?: SwampBug[];
   // Archaeology Brush pickup (shown on Level 1 to dig buried treasure mounds)
   brushPickup?: BrushPickup;
 }

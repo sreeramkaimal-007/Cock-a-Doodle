@@ -18,6 +18,7 @@ import {
   User as UserIcon,
   Square,
 } from 'lucide-react';
+import { getBadgesWithStatus } from '../game/quests';
 import {
   PROFILE_PIXEL_SIZE,
   PROFILE_PIXEL_COUNT,
@@ -463,7 +464,7 @@ export const ProfileCustomizerModal: React.FC<ProfileCustomizerModalProps> = ({
                   <span aria-hidden="true" className="text-slate-500">·</span>
                   <span>{saveData.totalCoins} Coins</span>
                   <span aria-hidden="true" className="text-slate-500">·</span>
-                  <span>{(saveData.unlockedBadges || []).length} Badges</span>
+                  <span>{getBadgesWithStatus(saveData).filter(b => b.unlocked).length} Badges</span>
                   <span aria-hidden="true" className="text-slate-500">·</span>
                   <span className="truncate max-w-[200px] text-slate-400">{currentUser.email}</span>
                 </div>

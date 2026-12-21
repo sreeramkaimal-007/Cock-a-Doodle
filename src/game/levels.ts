@@ -1,7 +1,7 @@
 import {
   LevelConfig, Platform, Coin, TreasureChest, Checkpoint, VolcanoHazard, BoulderHazard,
   ThundercloudHazard, Enemy, FarmerMiniBoss, SeaFish, SeaFishSpecies,
-  SwampIsland, SwampReptile, SwampPlant, SwampFrog,
+  SwampIsland, SwampReptile, SwampPlant, SwampFrog, SwampBug,
 } from './types';
 
 function hashId(id: string): number {
@@ -2480,6 +2480,33 @@ export const LEVELS: LevelConfig[] = [
       });
     });
 
+    // Interactive Swamp Bugs (fireflies & dragonflies) hovering near lily pads & mudbanks for frogs to eat!
+    const swampBugs: SwampBug[] = [];
+    swampFrogs.forEach((fr, bIdx) => {
+      const bugCount = bIdx % 2 === 0 ? 2 : 1;
+      for (let k = 0; k < bugCount; k++) {
+        const isDragonfly = (bIdx + k) % 3 === 0;
+        const offsetX = (k === 0 ? 1 : -1) * (32 + ((bIdx * 17 + k * 23) % 44));
+        const offsetY = -(30 + ((bIdx * 19 + k * 15) % 34));
+        const bx = fr.x + offsetX;
+        const by = fr.y + offsetY;
+        swampBugs.push({
+          id: `bug_${spec.id}_${bIdx}_${k}`,
+          kind: isDragonfly ? 'dragonfly' : 'firefly',
+          x: bx,
+          y: by,
+          homeX: bx,
+          homeY: by,
+          vx: 0,
+          vy: 0,
+          phase: bIdx * 1.3 + k * 2.1,
+          variantIndex: ((bIdx + k + idx) % 3) as 0 | 1 | 2,
+          scale: isDragonfly ? 0.88 : 0.82,
+          facing: k % 2 === 0 ? 'left' : 'right',
+        });
+      }
+    });
+
     // Crocodiles & Alligators that patrol water, walk up onto mudbanks to rest, and return to water!
     const swampReptiles: SwampReptile[] = spec.reptileSpecs.map((rs, rIdx) => {
       const isl = swampIslands[rs.islandIdx % swampIslands.length];
@@ -2508,7 +2535,7 @@ export const LEVELS: LevelConfig[] = [
         targetIslandId: isl.id,
         landRestX: restX,
         landRestY: restY,
-        hungerTimer: 6 + rIdx * 3.5,
+        hungerTimer: 1.8 + (rIdx % 3) * 1.3,
         restCooldown: 8 + rIdx * 2.5,
       };
     });
@@ -2663,6 +2690,7 @@ export const LEVELS: LevelConfig[] = [
       swampReptiles,
       swampPlants,
       swampFrogs,
+      swampBugs,
       waterStartX,
       waterLevelY,
       woodTarget: 0,

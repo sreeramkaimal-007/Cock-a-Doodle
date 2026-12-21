@@ -166,6 +166,7 @@ export default function App() {
               : prev.unlockedSwords,
             unlockedBadges: Array.isArray(remote.unlockedBadges)
               ? Array.from(new Set([...(prev.unlockedBadges || []), ...remote.unlockedBadges.filter((b: unknown) => typeof b === 'string')]))
+                  .filter(b => b !== 'golden_crest' && b !== 'diamond_hero')
               : prev.unlockedBadges,
             hasShield: remote.hasShield !== undefined ? Boolean(remote.hasShield) : prev.hasShield,
             hasAxe: remote.hasAxe !== undefined ? Boolean(remote.hasAxe) : prev.hasAxe,
@@ -506,7 +507,7 @@ export default function App() {
       new Set(['copper_crest', ...(next.unlockedCombArmors || []).filter(c => UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>))])
     ).slice(0, 10);
     const safeUnlockedSwords = (next.unlockedSwords || []).includes('iron') || safeSword === 'iron' ? ['iron'] : [];
-    const safeUnlockedBadges = Array.from(new Set((next.unlockedBadges || []).filter(b => typeof b === 'string' && b.length > 0 && b.length <= 64))).slice(0, 50);
+    const safeUnlockedBadges = Array.from(new Set((next.unlockedBadges || []).filter(b => typeof b === 'string' && b.length > 0 && b.length <= 64 && b !== 'golden_crest' && b !== 'diamond_hero'))).slice(0, 50);
     const safeProfile = sanitizeProfileCustomization({
       displayName: next.displayName || auth.currentUser.displayName || '',
       profileAvatarPixels: next.profileAvatarPixels,
@@ -1917,6 +1918,9 @@ export default function App() {
           }
           if (engine.level.swampFrogs) {
             renderer.renderSwampFrogs(engine.level.swampFrogs, engine.camera, engine.time);
+          }
+          if (engine.level.swampBugs) {
+            renderer.renderSwampBugs(engine.level.swampBugs, engine.camera, engine.time);
           }
         }
 
