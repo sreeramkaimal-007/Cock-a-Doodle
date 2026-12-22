@@ -11,9 +11,14 @@ interface ActiveMusicTrack {
 }
 
 class AudioManager {
+  private static readonly BASE_SFX_GAIN = 0.78;
+  private static readonly BASE_MUSIC_GAIN = 0.36;
+
   private ctx: AudioContext | null = null;
   private soundEnabled = true;
   private musicEnabled = true;
+  private sfxVolume = 1;
+  private musicVolume = 1;
   private activeTrack: ActiveMusicTrack | null = null;
   private fadingTracks: Set<ActiveMusicTrack> = new Set();
   private currentMusicTheme: string | null = null;
@@ -192,11 +197,11 @@ class AudioManager {
       this.musicFilter.connect(this.masterGain);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = this.musicEnabled ? 0.36 : 0;
+      this.musicGain.gain.value = this.getTargetMusicGain();
       this.musicGain.connect(this.musicFilter);
 
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = this.soundEnabled ? 0.78 : 0;
+      this.sfxGain.gain.value = this.getTargetSfxGain();
       this.sfxGain.connect(this.masterGain);
     }
     if (this.ctx.state !== 'running') {
@@ -204,30 +209,83 @@ class AudioManager {
     }
   }
 
-  public setSoundEnabled(enabled: boolean) {
+  private clampVolume(volume: number): number {
+    if (typeof volume !== 'number' || !Number.isFinite(volume)) return 1;
+    return Math.max(0, Math.min(1, volume));
+  }
+
+  private getTargetSfxGain(): number {
+    return this.soundEnabled ? AudioManager.BASE_SFX_GAIN * this.sfxVolume : 0;
+  }
+
+  private getTargetMusicGain(): number {
+    return this.musicEnabled ? AudioManager.BASE_MUSIC_GAIN * this.musicVolume : 0;
+  }
+
+  public setSoundEnabled(enabled: boolean, shouldUnlock = true) {
     this.soundEnabled = enabled;
-    if (enabled) this.unlock();
-    if (this.sfxGain) {
-      this.sfxGain.gain.value = enabled ? 0.75 : 0;
+    if (enabled && shouldUnlock) this.unlock();
+    if (this.sfxGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.sfxGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.setValueAtTime(this.sfxGain.gain.value, now);
+      this.sfxGain.gain.linearRampToValueAtTime(this.getTargetSfxGain(), now + 0.04);
+    } else if (this.sfxGain) {
+      this.sfxGain.gain.value = this.getTargetSfxGain();
     }
   }
 
-  public setMusicEnabled(enabled: boolean) {
+  public setMusicEnabled(enabled: boolean, shouldUnlock = true) {
+    const wasEnabled = this.musicEnabled;
     this.musicEnabled = enabled;
-    if (enabled) this.unlock();
+    if (enabled && shouldUnlock) this.unlock();
     if (this.musicGain && this.ctx) {
       const now = this.ctx.currentTime;
       this.musicGain.gain.cancelScheduledValues(now);
       this.musicGain.gain.setValueAtTime(this.musicGain.gain.value, now);
-      this.musicGain.gain.linearRampToValueAtTime(enabled ? 0.36 : 0, now + 0.12);
+      this.musicGain.gain.linearRampToValueAtTime(this.getTargetMusicGain(), now + 0.12);
     } else if (this.musicGain) {
-      this.musicGain.gain.value = enabled ? 0.36 : 0;
+      this.musicGain.gain.value = this.getTargetMusicGain();
     }
     if (!enabled) {
       this.stopMusic(0.18, true);
-    } else if (this.currentMusicTheme) {
+    } else if (!wasEnabled && this.currentMusicTheme) {
+      this.playMusic(this.currentMusicTheme, 0.8);
+    } else if (this.currentMusicTheme && !this.activeTrack && this.ctx?.state === 'running') {
       this.playMusic(this.currentMusicTheme, 0.8);
     }
+  }
+
+  public setSfxVolume(volume: number) {
+    this.sfxVolume = this.clampVolume(volume);
+    if (this.sfxGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.sfxGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.setValueAtTime(this.sfxGain.gain.value, now);
+      this.sfxGain.gain.linearRampToValueAtTime(this.getTargetSfxGain(), now + 0.04);
+    } else if (this.sfxGain) {
+      this.sfxGain.gain.value = this.getTargetSfxGain();
+    }
+  }
+
+  public setMusicVolume(volume: number) {
+    this.musicVolume = this.clampVolume(volume);
+    if (this.musicGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.musicGain.gain.cancelScheduledValues(now);
+      this.musicGain.gain.setValueAtTime(this.musicGain.gain.value, now);
+      this.musicGain.gain.linearRampToValueAtTime(this.getTargetMusicGain(), now + 0.06);
+    } else if (this.musicGain) {
+      this.musicGain.gain.value = this.getTargetMusicGain();
+    }
+  }
+
+  public getSfxVolume(): number {
+    return this.sfxVolume;
+  }
+
+  public getMusicVolume(): number {
+    return this.musicVolume;
   }
 
   public isSoundEnabled(): boolean {
@@ -4317,10 +4375,17 @@ class AudioManager {
 
     const ctx = this.ctx;
     const now = ctx.currentTime + 0.04;
+    const fanfareScale = Math.max(
+      this.musicEnabled ? this.musicVolume : 0,
+      this.soundEnabled ? this.sfxVolume : 0
+    );
+    if (fanfareScale <= 0.001) return false;
+
     const fanfareBus = ctx.createGain();
+    const peakGain = 0.48 * fanfareScale;
     fanfareBus.gain.setValueAtTime(0.001, now);
-    fanfareBus.gain.linearRampToValueAtTime(0.48, now + 0.14);
-    fanfareBus.gain.setValueAtTime(0.48, now + 4.1);
+    fanfareBus.gain.linearRampToValueAtTime(peakGain, now + 0.14);
+    fanfareBus.gain.setValueAtTime(peakGain, now + 4.1);
     fanfareBus.gain.linearRampToValueAtTime(0.0001, now + 4.85);
     fanfareBus.connect(this.masterGain);
 

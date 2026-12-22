@@ -20,6 +20,8 @@ const DEFAULT_SAVE: SaveData = {
   levelCoinsCollected: {},
   soundEnabled: true,
   musicEnabled: true,
+  sfxVolume: 1,
+  musicVolume: 1,
   hasVisitedShop: false,
   hasSeenSamLevel1Joke: false,
   hasClaimedBossReward: false,
@@ -98,6 +100,14 @@ export function loadSaveData(): SaveData {
       levelCoinsCollected: parsed.levelCoinsCollected && typeof parsed.levelCoinsCollected === 'object' ? parsed.levelCoinsCollected : {},
       soundEnabled: parsed.soundEnabled !== undefined ? Boolean(parsed.soundEnabled) : true,
       musicEnabled: parsed.musicEnabled !== undefined ? Boolean(parsed.musicEnabled) : true,
+      sfxVolume:
+        typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)
+          ? Math.max(0, Math.min(1, parsed.sfxVolume))
+          : 1,
+      musicVolume:
+        typeof parsed.musicVolume === 'number' && Number.isFinite(parsed.musicVolume)
+          ? Math.max(0, Math.min(1, parsed.musicVolume))
+          : 1,
       claimedQuests: parsed.claimedQuests && typeof parsed.claimedQuests === 'object' ? parsed.claimedQuests : {},
       unlockedBadges: Array.isArray(parsed.unlockedBadges)
         ? parsed.unlockedBadges.filter((b: unknown) => b !== 'golden_crest' && b !== 'diamond_hero')

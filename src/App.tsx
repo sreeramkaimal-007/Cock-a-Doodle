@@ -103,11 +103,12 @@ export default function App() {
   // Smooth black fade & un-fade transition (Post-Boss -> Sam's Shop, and Level 45 completion -> Farmer Jed's Shed)
   const [blackFadePhase, setBlackFadePhase] = useState<'idle' | 'fading_out' | 'holding' | 'fading_in'>('idle');
   const [pendingPostBossNextLevel, setPendingPostBossNextLevel] = useState<number | null>(null);
+  const [farmerAlreadyDefeatedFinale, setFarmerAlreadyDefeatedFinale] = useState<boolean>(false);
   const blackFadeTimersRef = useRef<number[]>([]);
   const blackFadeActiveRef = useRef<boolean>(false);
   const transitionToPostBossShopRef = useRef<(nextLvl: number) => void>(() => {});
   const transitionToFarmerJedShedRef = useRef<() => void>(() => {});
-  const transitionToToBeContinuedRef = useRef<() => void>(() => {});
+  const transitionToToBeContinuedRef = useRef<(alreadyDefeated?: boolean) => void>(() => {});
 
   useEffect(() => {
     return () => {
@@ -892,7 +893,7 @@ export default function App() {
           if (levelId >= 45) {
             if (saveDataRef.current.hasDefeatedFarmerBoss) {
               // Farmer Jed is already defeated — fade smoothly to black and display "TO BE CONTINUED..."
-              transitionToToBeContinuedRef.current();
+              transitionToToBeContinuedRef.current(true);
             } else {
               // First clear of all 45 levels -> fade to black and return to Farmer Jed's Shed (Level 1) for the rematch!
               transitionToFarmerJedShedRef.current();
@@ -977,7 +978,7 @@ export default function App() {
           });
         },
         onFarmerBossDefeated: () => {
-          transitionToToBeContinuedRef.current();
+          transitionToToBeContinuedRef.current(false);
         },
       }
     );
@@ -1145,9 +1146,10 @@ export default function App() {
   transitionToFarmerJedShedRef.current = transitionToFarmerJedShed;
 
   // Smoothly fade to solid black, show the "TO BE CONTINUED..." sign screen after defeating stronger Farmer Jed, then un-fade
-  const transitionToToBeContinued = useCallback(() => {
+  const transitionToToBeContinued = useCallback((alreadyDefeated: boolean = false) => {
     runBlackFadeTransition(() => {
       setPendingPostBossNextLevel(null);
+      setFarmerAlreadyDefeatedFinale(alreadyDefeated);
       if (engineRef.current) {
         engineRef.current.isPaused = true;
       }
@@ -1210,7 +1212,7 @@ export default function App() {
 
     if (nextLvl > 45) {
       if (latestSave.hasDefeatedFarmerBoss) {
-        transitionToToBeContinued();
+        transitionToToBeContinued(true);
       } else {
         transitionToFarmerJedShed();
       }
@@ -1327,18 +1329,46 @@ export default function App() {
     }
   }, [updateSaveData]);
 
-  // Audio toggles
+  // Keep audio engine synced with persisted mute and volume settings without forcing unlock on boot
+  useEffect(() => {
+    audio.setSfxVolume(saveData.sfxVolume ?? 1);
+    audio.setMusicVolume(saveData.musicVolume ?? 1);
+    audio.setSoundEnabled(saveData.soundEnabled, false);
+    audio.setMusicEnabled(saveData.musicEnabled, false);
+  }, [saveData.sfxVolume, saveData.musicVolume, saveData.soundEnabled, saveData.musicEnabled]);
+
+  // Audio toggles & master volume sliders
   const handleToggleSound = useCallback(() => {
     const next = !saveData.soundEnabled;
-    audio.setSoundEnabled(next);
-    updateSaveData(prev => ({ ...prev, soundEnabled: next }));
-  }, [saveData.soundEnabled, updateSaveData]);
+    const restoredVol = next && (saveData.sfxVolume ?? 1) <= 0 ? 0.7 : (saveData.sfxVolume ?? 1);
+    audio.setSfxVolume(restoredVol);
+    audio.setSoundEnabled(next, next);
+    updateSaveData(prev => ({ ...prev, soundEnabled: next, sfxVolume: restoredVol }));
+  }, [saveData.soundEnabled, saveData.sfxVolume, updateSaveData]);
 
   const handleToggleMusic = useCallback(() => {
     const next = !saveData.musicEnabled;
-    audio.setMusicEnabled(next);
-    updateSaveData(prev => ({ ...prev, musicEnabled: next }));
-  }, [saveData.musicEnabled, updateSaveData]);
+    const restoredVol = next && (saveData.musicVolume ?? 1) <= 0 ? 0.7 : (saveData.musicVolume ?? 1);
+    audio.setMusicVolume(restoredVol);
+    audio.setMusicEnabled(next, next);
+    updateSaveData(prev => ({ ...prev, musicEnabled: next, musicVolume: restoredVol }));
+  }, [saveData.musicEnabled, saveData.musicVolume, updateSaveData]);
+
+  const handleSfxVolumeChange = useCallback((volume: number) => {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 1));
+    const enabled = clamped > 0;
+    audio.setSfxVolume(clamped);
+    audio.setSoundEnabled(enabled, enabled);
+    updateSaveData(prev => ({ ...prev, sfxVolume: clamped, soundEnabled: enabled }));
+  }, [updateSaveData]);
+
+  const handleMusicVolumeChange = useCallback((volume: number) => {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 1));
+    const enabled = clamped > 0;
+    audio.setMusicVolume(clamped);
+    audio.setMusicEnabled(enabled, enabled);
+    updateSaveData(prev => ({ ...prev, musicVolume: clamped, musicEnabled: enabled }));
+  }, [updateSaveData]);
 
   const handleResetProgress = useCallback(() => {
     const reset = clearSaveData();
@@ -2288,6 +2318,7 @@ export default function App() {
         evolutionStage={evolutionStage}
         renderer={rendererRef.current}
         foundBadge={foundBadge}
+        farmerAlreadyDefeatedFinale={farmerAlreadyDefeatedFinale}
         onDismissFoundBadge={() => setFoundBadge(null)}
         onStartGame={handleStartGame}
         onStartNewRun={handleStartNewRun}
@@ -2313,6 +2344,8 @@ export default function App() {
         }}
         onToggleSound={handleToggleSound}
         onToggleMusic={handleToggleMusic}
+        onSfxVolumeChange={handleSfxVolumeChange}
+        onMusicVolumeChange={handleMusicVolumeChange}
         onResetProgress={handleResetProgress}
         onClaimQuest={handleClaimQuest}
         onClaimDailyChallenge={handleClaimDailyChallenge}

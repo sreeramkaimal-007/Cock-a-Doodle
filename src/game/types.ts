@@ -936,6 +936,8 @@ export interface SaveData {
   levelCoinsCollected: Record<number, number>;
   soundEnabled: boolean;
   musicEnabled: boolean;
+  sfxVolume?: number;
+  musicVolume?: number;
   claimedQuests?: Record<string, boolean>;
   unlockedBadges?: string[];
   dailyChallenges?: DailyChallengesSave;

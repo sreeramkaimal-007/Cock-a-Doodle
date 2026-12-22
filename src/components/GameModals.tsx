@@ -40,6 +40,7 @@ interface ModalProps {
   evolutionStage: GrowthStage | null;
   renderer?: Renderer | null;
   foundBadge?: BadgeItem | null;
+  farmerAlreadyDefeatedFinale?: boolean;
   onDismissFoundBadge?: () => void;
   onStartGame: (levelId?: number, watchIntro?: boolean) => void;
   onStartNewRun?: () => void;
@@ -53,6 +54,8 @@ interface ModalProps {
   onOpenScreen: (screen: GameScreen) => void;
   onToggleSound: () => void;
   onToggleMusic: () => void;
+  onSfxVolumeChange?: (volume: number) => void;
+  onMusicVolumeChange?: (volume: number) => void;
   onResetProgress: () => void;
   onClaimQuest?: (questId: string, rewardCoins: number) => void;
   onClaimDailyChallenge?: (challengeId: string, rewardCoins: number) => void;
@@ -1138,6 +1141,7 @@ export const GameModals: React.FC<ModalProps> = ({
   evolutionStage: _evolutionStage,
   renderer,
   foundBadge,
+  farmerAlreadyDefeatedFinale,
   onDismissFoundBadge,
   onStartGame,
   onStartNewRun,
@@ -1151,6 +1155,8 @@ export const GameModals: React.FC<ModalProps> = ({
   onOpenScreen,
   onToggleSound,
   onToggleMusic,
+  onSfxVolumeChange,
+  onMusicVolumeChange,
   onResetProgress,
   onClaimQuest,
   onClaimDailyChallenge,
@@ -2513,47 +2519,99 @@ export const GameModals: React.FC<ModalProps> = ({
             </div>
 
             {/* Sound & Music Controls */}
-            <div className="flex items-center justify-between p-3 bg-slate-950 border-2 border-slate-700 shadow-[0_3px_0_#000000]">
-              <div className="flex items-center gap-2.5">
-                <Volume2 className="w-4 h-4 text-emerald-400" />
-                <div>
-                  <span className="text-xs font-pixel-arcade text-slate-100 font-bold block">SOUND EFFECTS</span>
-                  <span className="text-[9px] text-slate-400 font-body">Layered feather, steel &amp; wildlife audio</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onToggleSound}
-                className={`min-h-[38px] px-3.5 py-1.5 text-[10px] font-pixel-arcade font-bold border-2 border-black transition-all cursor-pointer active:translate-y-0.5 ${
-                  saveData.soundEnabled
-                    ? 'bg-emerald-500 text-slate-950 shadow-[0_3px_0_#064e3b]'
-                    : 'bg-slate-800 text-slate-400 shadow-[0_3px_0_#000000]'
-                }`}
-              >
-                {saveData.soundEnabled ? 'ON' : 'MUTED'}
-              </button>
-            </div>
+            {(() => {
+              const sfxPercent = saveData.soundEnabled ? Math.round((saveData.sfxVolume ?? 1) * 100) : 0;
+              const musicPercent = saveData.musicEnabled ? Math.round((saveData.musicVolume ?? 1) * 100) : 0;
+              return (
+                <>
+                  <div className="p-3 bg-slate-950 border-2 border-slate-700 shadow-[0_3px_0_#000000] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <Volume2 className={`w-4 h-4 ${saveData.soundEnabled && sfxPercent > 0 ? 'text-emerald-400' : 'text-slate-500'}`} />
+                        <div>
+                          <span className="text-xs font-pixel-arcade text-slate-100 font-bold block">SOUND EFFECTS</span>
+                          <span className="text-[9px] text-slate-400 font-body">Layered feather, steel &amp; wildlife audio</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onToggleSound}
+                        className={`min-h-[38px] px-3.5 py-1.5 text-[10px] font-pixel-arcade font-bold border-2 border-black transition-all cursor-pointer active:translate-y-0.5 ${
+                          saveData.soundEnabled && sfxPercent > 0
+                            ? 'bg-emerald-500 text-slate-950 shadow-[0_3px_0_#064e3b]'
+                            : 'bg-slate-800 text-slate-400 shadow-[0_3px_0_#000000]'
+                        }`}
+                      >
+                        {saveData.soundEnabled && sfxPercent > 0 ? 'ON' : 'MUTED'}
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2.5 pt-2 border-t border-slate-800">
+                      <span className="text-[9px] font-pixel-arcade text-slate-400 w-16 shrink-0">SFX VOL</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={sfxPercent}
+                        onChange={(e) => onSfxVolumeChange?.(Number(e.target.value) / 100)}
+                        aria-label="Sound effects master volume"
+                        className="flex-1 h-2 bg-slate-800 border border-slate-600 cursor-pointer accent-emerald-400"
+                      />
+                      <span
+                        className={`text-[10px] font-pixel-arcade font-bold tabular-nums w-10 text-right shrink-0 ${
+                          sfxPercent > 0 ? 'text-emerald-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {sfxPercent}%
+                      </span>
+                    </div>
+                  </div>
 
-            <div className="flex items-center justify-between p-3 bg-slate-950 border-2 border-slate-700 shadow-[0_3px_0_#000000]">
-              <div className="flex items-center gap-2.5">
-                <Music className="w-4 h-4 text-yellow-400" />
-                <div>
-                  <span className="text-xs font-pixel-arcade text-slate-100 font-bold block">BIOME SOUNDTRACK</span>
-                  <span className="text-[9px] text-slate-400 font-body">8 world themes, boss symphony &amp; lounge</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onToggleMusic}
-                className={`min-h-[38px] px-3.5 py-1.5 text-[10px] font-pixel-arcade font-bold border-2 border-black transition-all cursor-pointer active:translate-y-0.5 ${
-                  saveData.musicEnabled
-                    ? 'bg-yellow-400 text-slate-950 shadow-[0_3px_0_#78350f]'
-                    : 'bg-slate-800 text-slate-400 shadow-[0_3px_0_#000000]'
-                }`}
-              >
-                {saveData.musicEnabled ? 'ON' : 'MUTED'}
-              </button>
-            </div>
+                  <div className="p-3 bg-slate-950 border-2 border-slate-700 shadow-[0_3px_0_#000000] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <Music className={`w-4 h-4 ${saveData.musicEnabled && musicPercent > 0 ? 'text-yellow-400' : 'text-slate-500'}`} />
+                        <div>
+                          <span className="text-xs font-pixel-arcade text-slate-100 font-bold block">BIOME SOUNDTRACK</span>
+                          <span className="text-[9px] text-slate-400 font-body">8 world themes, boss symphony &amp; lounge</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onToggleMusic}
+                        className={`min-h-[38px] px-3.5 py-1.5 text-[10px] font-pixel-arcade font-bold border-2 border-black transition-all cursor-pointer active:translate-y-0.5 ${
+                          saveData.musicEnabled && musicPercent > 0
+                            ? 'bg-yellow-400 text-slate-950 shadow-[0_3px_0_#78350f]'
+                            : 'bg-slate-800 text-slate-400 shadow-[0_3px_0_#000000]'
+                        }`}
+                      >
+                        {saveData.musicEnabled && musicPercent > 0 ? 'ON' : 'MUTED'}
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2.5 pt-2 border-t border-slate-800">
+                      <span className="text-[9px] font-pixel-arcade text-slate-400 w-16 shrink-0">MUSIC VOL</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={musicPercent}
+                        onChange={(e) => onMusicVolumeChange?.(Number(e.target.value) / 100)}
+                        aria-label="Background music master volume"
+                        className="flex-1 h-2 bg-slate-800 border border-slate-600 cursor-pointer accent-yellow-400"
+                      />
+                      <span
+                        className={`text-[10px] font-pixel-arcade font-bold tabular-nums w-10 text-right shrink-0 ${
+                          musicPercent > 0 ? 'text-yellow-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {musicPercent}%
+                      </span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
 
             {/* Coop Shop 2-Hour Cooldown Status & Toggle */}
             {onToggleShopStatus && (() => {
@@ -4660,7 +4718,7 @@ export const GameModals: React.FC<ModalProps> = ({
             <div className="flex items-center justify-center gap-3 mb-2">
               <span className="w-2.5 h-2.5 bg-amber-300 border-2 border-amber-950 shadow-[2px_2px_0_#000]" />
               <span className="font-pixel-arcade text-[9px] sm:text-[10px] text-amber-300 tracking-[0.18em] pixel-text-outline">
-                FARMER JED DEFEATED
+                {farmerAlreadyDefeatedFinale ? 'FARMER JED ALREADY DEFEATED' : 'FARMER JED DEFEATED'}
               </span>
               <span className="w-2.5 h-2.5 bg-amber-300 border-2 border-amber-950 shadow-[2px_2px_0_#000]" />
             </div>
