@@ -442,6 +442,51 @@ const BestiarySpriteCanvas: React.FC<{
         ctx.rotate(Math.sin(time * 1.4) * 0.08);
         renderer.drawStarfishSprite(ctx, time, scale, colorVariantIndex);
         ctx.restore();
+      } else if (entryId === 'zlorp' || entryId === 'zlorp_spitter') {
+        const isSpitter = entryId === 'zlorp_spitter';
+        const scale = variant === 'hero' ? (isSpitter ? 2.85 : 3.0) : 0.85;
+        const zColor = colorVariantIndex % 2 === 1 ? 'green' : 'blue';
+        const mouthCycle = Math.max(0, Math.sin(time * 2.4));
+        const mouthOpen = mouthCycle > 0.45 ? (mouthCycle - 0.45) / 0.55 : 0;
+        ctx.save();
+        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 14 : 4));
+        renderer.drawZlorpSprite(ctx, zColor, isSpitter, mouthOpen, time * 1.1, scale, flipped);
+        ctx.restore();
+      } else if (entryId === 'geyser') {
+        const scale = variant === 'hero' ? 1.18 : 0.4;
+        const cycle = time % 3.6;
+        const gState: 'dormant' | 'bubbling' | 'erupting' = cycle < 1.2 ? 'dormant' : cycle < 2.1 ? 'bubbling' : 'erupting';
+        ctx.save();
+        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 54 : 18));
+        renderer.drawGeyserSprite(ctx, gState, colorVariantIndex % 3, 38, 72, time, scale);
+        ctx.restore();
+      } else if (entryId === 'the_reptilian') {
+        const scale = variant === 'hero' ? 1.32 : 0.42;
+        const cycle = time % 4.0;
+        const jawOpen = cycle > 2.2 ? Math.sin((cycle - 2.2) * 3.5) * 0.8 + 0.2 : 0.15;
+        const clawSwing = cycle > 1.0 && cycle < 2.0 ? Math.sin((cycle - 1.0) * Math.PI) * 1.1 : 0;
+        ctx.save();
+        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 76 : 24));
+        GameRenderer.drawReptilianSprite(ctx, {
+          time,
+          jawOpen,
+          clawSwing,
+          facing: flipped ? 'right' : 'left',
+          scale,
+        });
+        ctx.restore();
+      } else if (entryId === 'space_lizard') {
+        const scale = variant === 'hero' ? 3.2 : 1.05;
+        const jawCycle = Math.max(0, Math.sin(time * 3.2));
+        ctx.save();
+        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 56 : 18));
+        GameRenderer.drawSpaceLizardSprite(ctx, {
+          time,
+          jawOpen: jawCycle * 0.9,
+          facing: flipped ? 'right' : 'left',
+          scale,
+        });
+        ctx.restore();
       } else if (
         entryId === 'desert_cactus' ||
         entryId === 'grass_wildflower' ||
@@ -458,7 +503,10 @@ const BestiarySpriteCanvas: React.FC<{
         entryId === 'swamp_willow' ||
         entryId === 'swamp_mangrove' ||
         entryId === 'swamp_lily_cattail' ||
-        entryId === 'swamp_flytrap'
+        entryId === 'swamp_flytrap' ||
+        entryId === 'alien_spiral_bulb' ||
+        entryId === 'alien_umbrella_tendril' ||
+        entryId === 'alien_crystal_bark'
       ) {
         const scale = variant === 'hero' ? 2.45 : 0.78;
         ctx.save();
@@ -688,7 +736,25 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
       case 'swamp_mangrove':
       case 'swamp_lily_cattail':
       case 'swamp_flytrap':
+      case 'alien_spiral_bulb':
+      case 'alien_umbrella_tendril':
+      case 'alien_crystal_bark':
         audio.playPlantRustle();
+        break;
+      case 'zlorp':
+        audio.playZlorpSquelch();
+        break;
+      case 'zlorp_spitter':
+        audio.playZlorpSpit();
+        break;
+      case 'geyser':
+        audio.playGeyserHiss();
+        break;
+      case 'the_reptilian':
+        audio.playReptilianRoar();
+        break;
+      case 'space_lizard':
+        audio.playLizardBite();
         break;
       default:
         audio.playWildlifeChime('insect');
@@ -709,6 +775,9 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
     else if (selectedEntry.id === 'alligator') audio.playCrocSwim(1.0, 'alligator');
     else if (selectedEntry.id === 'farmer') audio.playFarmerStep(farmerPose === 'lunge', 1.0);
     else if (selectedEntry.id === 'cockatrice') audio.playBossStep(true, 1.0);
+    else if (selectedEntry.id === 'zlorp' || selectedEntry.id === 'zlorp_spitter') audio.playZlorpSquelch();
+    else if (selectedEntry.id === 'the_reptilian') audio.playReptilianSlash();
+    else if (selectedEntry.id === 'space_lizard') audio.playLizardBite();
   };
 
   const filterCounts = useMemo(
@@ -1323,7 +1392,7 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
                 <div className="flex items-center gap-2 text-[11px] text-slate-400 font-body pt-1">
                   <Compass className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                   <span>
-                    Current frontier: Stage {saveData.unlockedLevel || 1} of 45
+                    Current frontier: Stage {saveData.unlockedLevel || 1} of 60
                   </span>
                 </div>
               </div>

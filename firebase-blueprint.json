@@ -51,7 +51,7 @@
         },
         "unlockedLevel": {
           "type": "number",
-          "description": "Highest unlocked level number from 1 to 45."
+          "description": "Highest unlocked level number from 1 to 60."
         },
         "totalCoins": {
           "type": "number",
@@ -94,6 +94,22 @@
         "hasBrush": {
           "type": "boolean",
           "description": "Whether player has acquired the archaeology brush."
+        },
+        "hasSampler": {
+          "type": "boolean",
+          "description": "Whether player has acquired the space sampler tool."
+        },
+        "discoveredSamples": {
+          "type": "array",
+          "description": "List of discovered rare space sample IDs (max 70)."
+        },
+        "sampleInventory": {
+          "type": "object",
+          "description": "Map of rare space sample IDs to owned sellable counts (max 70 keys)."
+        },
+        "samplesSoldCount": {
+          "type": "number",
+          "description": "Total number of space samples sold to Silkie Sam."
         },
         "hasCompletedGame": {
           "type": "boolean",

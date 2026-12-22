@@ -2,7 +2,9 @@ import {
   LevelConfig, Platform, Coin, TreasureChest, Checkpoint, VolcanoHazard, BoulderHazard,
   ThundercloudHazard, Enemy, FarmerMiniBoss, SeaFish, SeaFishSpecies,
   SwampIsland, SwampReptile, SwampPlant, SwampFrog, SwampBug,
+  ZlorpEnemy, GeyserHazard, WastelandTree, WastelandStructure,
 } from './types';
+import { rollStageSampleSpawns } from './samples';
 
 function hashId(id: string): number {
   let h = 2166136261;
@@ -2698,6 +2700,500 @@ export const LEVELS: LevelConfig[] = [
       hint: 'Steer ▲▼ past mossy rocks! Crocodiles & Alligators climb onto mudbanks to rest, then slide back in to hunt Catfish & ambush you!',
     };
   }),
+
+  // --- World 10: The Roostria Planet (Stage 46: Grassy Landing & Broken Rocket Repair Quest) ---
+  (() => {
+    const coins = [
+      // Breadcrumbs leading from spawn toward broken rocket and across all 5 piece perches
+      { x: 250, y: 404 }, { x: 310, y: 404 }, { x: 370, y: 404 },
+      { x: 760, y: 404 }, { x: 820, y: 404 },
+      { x: 930, y: 342 }, { x: 1090, y: 342 },
+      { x: 1260, y: 404 }, { x: 1320, y: 404 },
+      { x: 1410, y: 300 }, { x: 1550, y: 300 },
+      { x: 1730, y: 356 }, { x: 1850, y: 304 },
+      { x: 2110, y: 368 }, { x: 2230, y: 368 },
+      { x: 2510, y: 312 }, { x: 2600, y: 290 },
+    ].map((pt, i) => ({
+      id: `c_r46_${i}`,
+      x: pt.x,
+      y: pt.y,
+      collected: false,
+      radius: 10,
+      animOffset: i * 0.45,
+    }));
+
+    return {
+      id: 46,
+      world: 10,
+      worldName: 'The Roostria Planet',
+      title: 'The Roostria Planet',
+      subtitle: 'Find 5 missing pieces, fix the broken rocket, push it upright & blast off!',
+      worldWidth: 2860,
+      worldHeight: 540,
+      spawnPoint: { x: 110, y: 392 },
+      exitPoint: { x: 2830, y: 440 },
+      theme: 'roostria' as const,
+      platforms: [
+        // Main grassy planet meadow (continuous, peaceful, Worlds 1-3 look)
+        { id: 'r46_g0', x: 0, y: 440, width: 2860, height: 100, type: 'grass' as const },
+        // Elevated scenic terraces & bridges leading to the 5 missing rocket pieces
+        { id: 'r46_p1', x: 860, y: 368, width: 110, height: 24, type: 'grass' as const },
+        { id: 'r46_p2', x: 960, y: 352, width: 160, height: 28, type: 'grass' as const },
+        { id: 'r46_p3', x: 1320, y: 374, width: 110, height: 24, type: 'grass' as const },
+        { id: 'r46_p4', x: 1410, y: 318, width: 160, height: 20, type: 'bridge' as const, oneWay: true },
+        { id: 'r46_p5', x: 1680, y: 378, width: 110, height: 24, type: 'grass' as const },
+        { id: 'r46_p6', x: 1790, y: 332, width: 110, height: 24, type: 'grass' as const },
+        { id: 'r46_p7', x: 1880, y: 282, width: 150, height: 26, type: 'grass' as const },
+        { id: 'r46_p8', x: 2150, y: 382, width: 120, height: 24, type: 'grass' as const },
+        { id: 'r46_p9', x: 2290, y: 356, width: 150, height: 26, type: 'grass' as const },
+        { id: 'r46_p10', x: 2490, y: 344, width: 110, height: 24, type: 'grass' as const },
+        { id: 'r46_p11', x: 2600, y: 294, width: 170, height: 28, type: 'grass' as const },
+      ],
+      coins,
+      chests: [
+        {
+          id: 'ch_r46_1',
+          x: 1180,
+          y: 408,
+          width: 36,
+          height: 32,
+          opened: false,
+          rewardType: 'coins' as const,
+          rewardAmount: 60,
+          animProgress: 0,
+        },
+      ],
+      checkpoints: [],
+      enemies: [],
+      roostriaRocket: {
+        x: 560,
+        y: 440,
+        state: 'broken' as const,
+        fixProgress: 0,
+        pushProgress: 0,
+        tiltAngle: 1.18, // lying tilted on its side on the grass
+        countdownTimer: 5,
+        lastBeepNum: 6,
+        launchTimer: 0,
+        launchAltitude: 0,
+        buttonPressed: false,
+        buttonFlash: 0,
+        doorOpen: 0,
+        playerBracing: false,
+      },
+      rocketPieces: [
+        { id: 'rp_engine', x: 1035, y: 326, type: 'engine_nozzle' as const, label: 'Engine Thruster', collected: false, bobOffset: 0 },
+        { id: 'rp_fuel', x: 1490, y: 290, type: 'fuel_tank' as const, label: 'Fuel Cell', collected: false, bobOffset: 1.2 },
+        { id: 'rp_fin', x: 1955, y: 254, type: 'fin_wing' as const, label: 'Tail Fin', collected: false, bobOffset: 2.3 },
+        { id: 'rp_nose', x: 2365, y: 328, type: 'nose_cone' as const, label: 'Cockpit Dome', collected: false, bobOffset: 3.4 },
+        { id: 'rp_gear', x: 2685, y: 266, type: 'control_gear' as const, label: 'Control Gear', collected: false, bobOffset: 4.5 },
+      ],
+      hint: 'Find all 5 missing rocket pieces, return to fix the rocket, hold → to push it upright, board inside, and press the RED button!',
+    };
+  })(),
+
+  // --- World 10: The Alien Wasteland (Stage 47: Arrived After Blastoff!) ---
+  (() => {
+    const coins = [
+      { x: 420, y: 404 }, { x: 520, y: 404 }, { x: 760, y: 344 }, { x: 850, y: 344 },
+      { x: 1120, y: 404 }, { x: 1290, y: 318 }, { x: 1480, y: 404 }, { x: 1710, y: 332 },
+      { x: 1980, y: 404 }, { x: 2210, y: 296 }, { x: 2450, y: 356 }, { x: 2740, y: 404 },
+      { x: 2860, y: 404 },
+    ].map((pt, i) => ({
+      id: `c_r47_${i}`,
+      x: pt.x,
+      y: pt.y,
+      collected: false,
+      radius: 10,
+      animOffset: i * 0.55,
+    }));
+
+    return {
+      id: 47,
+      world: 10,
+      worldName: 'The Roostria Planet',
+      title: 'The Alien Wasteland',
+      subtitle: 'An empty frontier of weird trees & ancient sci-fi structures...',
+      worldWidth: 3200,
+      worldHeight: 540,
+      spawnPoint: { x: 250, y: 392 },
+      exitPoint: { x: 3020, y: 440 },
+      theme: 'wasteland' as const,
+      hasLandedRocket: true,
+      platforms: [
+        { id: 'r47_g0', x: 0, y: 440, width: 3200, height: 100, type: 'ruins' as const },
+        { id: 'r47_p1', x: 690, y: 374, width: 220, height: 26, type: 'ruins' as const },
+        { id: 'r47_p2', x: 1200, y: 348, width: 190, height: 26, type: 'stone' as const },
+        { id: 'r47_p3', x: 1620, y: 362, width: 210, height: 26, type: 'ruins' as const },
+        { id: 'r47_p4', x: 2110, y: 326, width: 220, height: 26, type: 'stone' as const },
+        { id: 'r47_p5', x: 2390, y: 382, width: 160, height: 24, type: 'ruins' as const },
+      ],
+      coins,
+      chests: [
+        {
+          id: 'ch_r47_1',
+          x: 2195,
+          y: 294,
+          width: 36,
+          height: 32,
+          opened: false,
+          rewardType: 'coins' as const,
+          rewardAmount: 100,
+          animProgress: 0,
+        },
+      ],
+      checkpoints: [],
+      enemies: [],
+      wastelandTrees: [
+        { x: 430, y: 440, variant: 'spiral_bulb' as const, scale: 1.1, phase: 0.2 },
+        { x: 790, y: 374, variant: 'crystal_bark' as const, scale: 0.95, phase: 1.1 },
+        { x: 1050, y: 440, variant: 'umbrella_tendril' as const, scale: 1.25, phase: 2.0 },
+        { x: 1380, y: 440, variant: 'spiral_bulb' as const, scale: 0.9, phase: 2.9 },
+        { x: 1540, y: 440, variant: 'crystal_bark' as const, scale: 1.18, phase: 3.7 },
+        { x: 1750, y: 362, variant: 'umbrella_tendril' as const, scale: 0.9, phase: 4.3 },
+        { x: 1960, y: 440, variant: 'spiral_bulb' as const, scale: 1.3, phase: 5.1 },
+        { x: 2260, y: 326, variant: 'crystal_bark' as const, scale: 0.85, phase: 0.8 },
+        { x: 2560, y: 440, variant: 'umbrella_tendril' as const, scale: 1.15, phase: 1.7 },
+        { x: 2790, y: 440, variant: 'crystal_bark' as const, scale: 1.22, phase: 2.5 },
+      ],
+      wastelandStructures: [
+        { x: 580, y: 440, variant: 'conduit_pylon' as const, scale: 1.0, phase: 0.4 },
+        { x: 890, y: 440, variant: 'sat_dish' as const, scale: 1.05, phase: 1.2 },
+        { x: 1290, y: 348, variant: 'relay_tower' as const, scale: 1.0, phase: 2.1 },
+        { x: 1680, y: 440, variant: 'biodome' as const, scale: 1.1, phase: 0.0 },
+        { x: 2040, y: 440, variant: 'alien_arch' as const, scale: 1.08, phase: 3.2 },
+        { x: 2470, y: 382, variant: 'conduit_pylon' as const, scale: 0.95, phase: 1.6 },
+        { x: 2680, y: 440, variant: 'sat_dish' as const, scale: 0.92, phase: 2.8 },
+        { x: 2990, y: 440, variant: 'relay_tower' as const, scale: 1.2, phase: 0.5 },
+      ],
+      sampleSpawnSpots: [
+        { id: 'sp47_0', x: 780, y: 344 },
+        { id: 'sp47_1', x: 1300, y: 318 },
+        { id: 'sp47_2', x: 1720, y: 332 },
+        { id: 'sp47_3', x: 2220, y: 296 },
+        { id: 'sp47_4', x: 2660, y: 410 },
+      ],
+      hint: 'Use your SAMPLER [F / X] to collect rare space samples glowing across the wasteland — some appear only on lucky visits!',
+    };
+  })(),
+
+  // --- World 10: 13 New Alien Wasteland Stages (Stages 48–60: Zlorps, Toxic Geysers & Rare Samples!) ---
+  ...[
+    { id: 48, title: 'Zlorp Outskirts', subtitle: 'Squishy blue & green Zlorps prowl the cracked flats', width: 3200, blues: 2, greens: 1, spitters: 0, geysers: 1, gaps: 1, chestAmt: 110, sampleSpots: 5 },
+    { id: 49, title: 'Fume Crater Basin', subtitle: 'Beware boiling geysers erupting with toxic gas!', width: 3300, blues: 1, greens: 2, spitters: 0, geysers: 3, gaps: 2, chestAmt: 120, sampleSpots: 6 },
+    { id: 50, title: 'Slime Spitter Ridge', subtitle: 'Evolved Zlorps spit toxic waste across the ledges!', width: 3400, blues: 1, greens: 1, spitters: 2, geysers: 2, gaps: 2, chestAmt: 130, sampleSpots: 6 },
+    { id: 51, title: 'Crystal Bark Grove', subtitle: 'Alien crystal trees shelter rich mineral deposits', width: 3450, blues: 2, greens: 2, spitters: 1, geysers: 3, gaps: 2, chestAmt: 140, sampleSpots: 7 },
+    { id: 52, title: 'Relay Tower Trench', subtitle: 'Broken sci-fi relays buzz above glowing fume pits', width: 3500, blues: 2, greens: 1, spitters: 2, geysers: 4, gaps: 3, chestAmt: 150, sampleSpots: 7 },
+    { id: 53, title: 'Spore Canopy Wastes', subtitle: 'Drift past umbrella trees & bubbling acid vents', width: 3550, blues: 1, greens: 2, spitters: 3, geysers: 4, gaps: 3, chestAmt: 165, sampleSpots: 7 },
+    { id: 54, title: 'Twin-Moon Salt Flats', subtitle: 'Rare moonbeam samples shimmer between geyser rings', width: 3650, blues: 2, greens: 2, spitters: 3, geysers: 5, gaps: 3, chestAmt: 180, sampleSpots: 8 },
+    { id: 55, title: 'Bio-Dome Gauntlet', subtitle: 'Ancient domes guarded by spitting evolved Zlorps', width: 3700, blues: 2, greens: 2, spitters: 4, geysers: 5, gaps: 3, chestAmt: 195, sampleSpots: 8 },
+    { id: 56, title: 'Toxic Conduit Pass', subtitle: 'Twin geyser surges line the path to Roostria’s heart', width: 3800, blues: 2, greens: 3, spitters: 4, geysers: 6, gaps: 4, chestAmt: 215, sampleSpots: 8 },
+    { id: 57, title: 'Core of Roostria', subtitle: 'Cross the glowing reactor flats toward the alien rift!', width: 4000, blues: 2, greens: 3, spitters: 5, geysers: 7, gaps: 4, chestAmt: 260, sampleSpots: 9 },
+    { id: 58, title: 'Prism Monolith Rift', subtitle: 'Twin alien monoliths pulse above deep toxic canyons', width: 4150, blues: 3, greens: 3, spitters: 5, geysers: 8, gaps: 5, chestAmt: 285, sampleSpots: 9 },
+    { id: 59, title: 'Roostria Star-Citadel', subtitle: 'Push past the alien citadel toward Roostria’s toxic summit!', width: 4350, blues: 3, greens: 4, spitters: 6, geysers: 9, gaps: 5, chestAmt: 330, sampleSpots: 10 },
+    { id: 60, title: 'Apex of Roostria', subtitle: 'World 10 Finale: conquer the toxic summit & claim mythic samples!', width: 4550, blues: 3, greens: 4, spitters: 7, geysers: 10, gaps: 6, chestAmt: 380, sampleSpots: 11 },
+  ].map((spec, sIdx) => {
+    const platforms: LevelConfig['platforms'] = [];
+    // Build segmented ground with jumpable crater gaps
+    const segCount = spec.gaps + 1;
+    const gapW = 92;
+    const usableW = spec.width - spec.gaps * gapW;
+    const segW = Math.floor(usableW / segCount);
+    let gx = 0;
+    const groundSegments: { x: number; w: number }[] = [];
+    for (let i = 0; i < segCount; i++) {
+      const w = i === segCount - 1 ? spec.width - gx : segW;
+      platforms.push({ id: `r${spec.id}_g${i}`, x: gx, y: 440, width: w, height: 100, type: 'ruins' });
+      groundSegments.push({ x: gx, w });
+      gx += w + gapW;
+    }
+
+    // Elevated alien stone & ruins ledges spaced safely across the stage
+    const ledgeCount = 6 + (sIdx % 3);
+    const elevated: { x: number; y: number; w: number }[] = [];
+    for (let i = 0; i < ledgeCount; i++) {
+      const lx = Math.round(440 + i * ((spec.width - 780) / ledgeCount));
+      const ly = i % 3 === 0 ? 364 : i % 3 === 1 ? 314 : 346;
+      const lw = 175 + ((i * 29 + sIdx * 17) % 60);
+      platforms.push({
+        id: `r${spec.id}_p${i}`,
+        x: lx,
+        y: ly,
+        width: lw,
+        height: 24,
+        type: i % 2 === 0 ? 'stone' : 'ruins',
+        oneWay: ly < 330,
+      });
+      elevated.push({ x: lx, y: ly, w: lw });
+    }
+
+    // Breadcrumb coins across ground & ledges
+    const coins: LevelConfig['coins'] = [];
+    elevated.forEach((p, i) => {
+      coins.push(
+        { id: `c_r${spec.id}_e${i}a`, x: Math.round(p.x + p.w * 0.3), y: p.y - 28, collected: false, radius: 10, animOffset: i * 0.4 },
+        { id: `c_r${spec.id}_e${i}b`, x: Math.round(p.x + p.w * 0.7), y: p.y - 28, collected: false, radius: 10, animOffset: i * 0.4 + 0.5 }
+      );
+    });
+    for (let cx = 360; cx < spec.width - 260; cx += 260) {
+      if (groundSegments.some(s => cx > s.x + 28 && cx < s.x + s.w - 28)) {
+        coins.push({ id: `c_r${spec.id}_g${cx}`, x: cx, y: 406, collected: false, radius: 10, animOffset: cx * 0.01 });
+      }
+    }
+
+    // Weird alien trees
+    const treeVariants: WastelandTree['variant'][] = ['spiral_bulb', 'umbrella_tendril', 'crystal_bark'];
+    const wastelandTrees: WastelandTree[] = [];
+    for (let i = 0; i < 9 + (sIdx % 3); i++) {
+      const tx = Math.round(320 + i * ((spec.width - 520) / (9 + (sIdx % 3))));
+      const onSeg = groundSegments.find(s => tx > s.x + 24 && tx < s.x + s.w - 24);
+      if (onSeg) {
+        wastelandTrees.push({
+          x: tx,
+          y: 440,
+          variant: treeVariants[(i + sIdx) % treeVariants.length],
+          scale: 0.92 + ((i * 19 + sIdx * 7) % 38) / 100,
+          phase: i * 0.85 + sIdx * 0.4,
+        });
+      }
+    }
+
+    // Ancient sci-fi structures
+    const structVariants: WastelandStructure['variant'][] = ['relay_tower', 'biodome', 'alien_arch', 'sat_dish', 'conduit_pylon'];
+    const wastelandStructures: WastelandStructure[] = [];
+    for (let i = 0; i < 7 + (sIdx % 2); i++) {
+      const sx = Math.round(520 + i * ((spec.width - 780) / (7 + (sIdx % 2))));
+      const onSeg = groundSegments.find(s => sx > s.x + 54 && sx < s.x + s.w - 54);
+      if (onSeg) {
+        wastelandStructures.push({
+          x: sx,
+          y: 440,
+          variant: structVariants[(i * 2 + sIdx) % structVariants.length],
+          scale: 0.92 + ((i * 13) % 28) / 100,
+          phase: i * 1.1,
+        });
+      }
+    }
+
+    // Zlorps (Blue, Green, and Evolved Toxic Slime Spitters!)
+    const zlorps: ZlorpEnemy[] = [];
+    const totalZlorps = spec.blues + spec.greens + spec.spitters;
+    let blueLeft = spec.blues;
+    let greenLeft = spec.greens;
+    for (let i = 0; i < totalZlorps; i++) {
+      const isSpitter = i >= spec.blues + spec.greens;
+      let color: 'blue' | 'green' = 'blue';
+      if (!isSpitter) {
+        if (blueLeft > 0 && (i % 2 === 0 || greenLeft <= 0)) { color = 'blue'; blueLeft--; }
+        else { color = 'green'; greenLeft--; }
+      } else {
+        color = (i + sIdx) % 2 === 0 ? 'green' : 'blue';
+      }
+      // Pick either an elevated ledge or a wide ground segment
+      const targetSeg = groundSegments[i % groundSegments.length];
+      const useLedge = isSpitter && i % 2 === 1 && elevated.length > 0;
+      const ledge = elevated[i % elevated.length];
+      const minX = useLedge ? ledge.x + 14 : Math.max(400, targetSeg.x + 48);
+      const maxX = useLedge ? ledge.x + ledge.w - 52 : Math.max(minX + 110, targetSeg.x + targetSeg.w - 72);
+      const baseY = useLedge ? ledge.y - 36 : 440 - 36;
+      const hp = isSpitter ? 5 : color === 'green' ? 4 : 3;
+      zlorps.push({
+        id: `zl_${spec.id}_${i}`,
+        x: Math.round(minX + ((maxX - minX) * ((i % 3) + 1)) / 4),
+        y: baseY,
+        vx: 0,
+        vy: 0,
+        width: isSpitter ? 42 : 38,
+        height: isSpitter ? 38 : 34,
+        patrolLeft: minX,
+        patrolRight: Math.max(minX + 40, maxX),
+        facing: i % 2 === 0 ? 'left' : 'right',
+        color,
+        isSpitter,
+        health: hp,
+        maxHealth: hp,
+        speed: isSpitter ? 46 : color === 'green' ? 68 : 58,
+        state: 'patrol',
+        mouthOpen: 0,
+        animTimer: i * 0.9,
+        spitCooldown: 1.8 + (i % 3) * 0.65,
+        spitWindupTimer: 0,
+        hurtTimer: 0,
+        slimeBalls: [],
+      });
+    }
+
+    // Toxic Fume Geysers (volcano-like alien craters)
+    const geysers: GeyserHazard[] = [];
+    for (let i = 0; i < spec.geysers; i++) {
+      const targetSeg = groundSegments[(i + 1) % groundSegments.length];
+      const candidateX = Math.round(480 + i * ((spec.width - 780) / Math.max(1, spec.geysers)));
+      const clampedSeg = groundSegments.find(s => candidateX > s.x + 56 && candidateX < s.x + s.w - 56) || targetSeg;
+      const gxPos = Math.max(clampedSeg.x + 56, Math.min(clampedSeg.x + clampedSeg.w - 56, candidateX));
+      geysers.push({
+        id: `gy_${spec.id}_${i}`,
+        x: gxPos,
+        y: 440,
+        width: 54,
+        height: 28 + (i % 2) * 8,
+        plumeHeight: 155 + (i % 3) * 28,
+        state: i % 2 === 0 ? 'dormant' : 'bubbling',
+        timer: 0.6 + (i * 0.45) % 1.4,
+        dormantDuration: Math.max(1.4, 2.2 - sIdx * 0.05),
+        warningDuration: 1.05,
+        eruptDuration: 1.45,
+        cooldownDuration: 0.95,
+        fumeParticles: [],
+        styleVariant: (i + sIdx) % 3,
+      });
+    }
+
+    // Candidate space sample spawn spots ("sometimes they appear and sometimes they don't!")
+    const sampleSpawnSpots: { id: string; x: number; y: number }[] = [];
+    for (let i = 0; i < spec.sampleSpots; i++) {
+      if (i % 2 === 0 && elevated.length > 0) {
+        const ledge = elevated[Math.floor(i / 2) % elevated.length];
+        sampleSpawnSpots.push({
+          id: `sp${spec.id}_${i}`,
+          x: Math.round(ledge.x + ledge.w * 0.5),
+          y: ledge.y - 26,
+        });
+      } else {
+        const sx = Math.round(420 + i * ((spec.width - 720) / Math.max(1, spec.sampleSpots)));
+        const seg = groundSegments.find(s => sx > s.x + 40 && sx < s.x + s.w - 40) || groundSegments[0];
+        sampleSpawnSpots.push({
+          id: `sp${spec.id}_${i}`,
+          x: Math.max(seg.x + 40, Math.min(seg.x + seg.w - 40, sx)),
+          y: 412,
+        });
+      }
+    }
+
+    const midSeg = groundSegments[Math.floor(groundSegments.length / 2)] || groundSegments[0];
+    const chestLedge = elevated[elevated.length - 1];
+
+    const isReptilianStage = spec.id === 60;
+    const realmStartX = spec.width - 40;
+    const realmWidth = 880;
+    const finalWidth = isReptilianStage ? realmStartX + realmWidth : spec.width;
+    const finalExitX = isReptilianStage ? finalWidth - 110 : spec.width - 140;
+
+    if (isReptilianStage) {
+      // Solid flat boss realm floor (no pits inside The Reptilian's domain!)
+      platforms.push({
+        id: 'r60_boss_realm_floor',
+        x: realmStartX - 20,
+        y: 440,
+        width: realmWidth + 40,
+        height: 100,
+        type: 'ruins',
+      });
+      // Two low flanking tactical ledges to dodge venom & jump over lizards
+      platforms.push(
+        { id: 'r60_realm_ledge_l', x: realmStartX + 120, y: 344, width: 140, height: 22, type: 'stone', oneWay: true },
+        { id: 'r60_realm_ledge_r', x: realmStartX + realmWidth - 260, y: 344, width: 140, height: 22, type: 'stone', oneWay: true }
+      );
+    }
+
+    const reptilianBoss = isReptilianStage
+      ? {
+          id: 'boss_the_reptilian',
+          name: 'The Reptilian',
+          x: realmStartX + 610,
+          y: 440 - 118,
+          vx: 0,
+          vy: 0,
+          width: 94,
+          height: 118,
+          arenaLeft: realmStartX,
+          arenaRight: finalWidth - 20,
+          arenaFloorY: 440,
+          health: 40,
+          maxHealth: 40,
+          phase: 1 as const,
+          facing: 'left' as const,
+          activated: false,
+          state: 'dormant' as const,
+          stateTimer: 0,
+          attackCooldown: 1.6,
+          attackPatternIndex: 0,
+          summonTimer: 0,
+          maxSummonTime: 16,
+          summonKind: 'zlorps' as const,
+          summonWaveCount: 0,
+          invulnerableTimer: 0,
+          hurtTimer: 0,
+          animTimer: 0,
+          jawOpen: 0,
+          clawSwing: 0,
+          slashArcs: [],
+          venomGlobs: [],
+          doomShockwaveTimer: 0,
+          defeatTimer: 0,
+        }
+      : undefined;
+
+    return {
+      id: spec.id,
+      world: 10,
+      worldName: 'The Roostria Planet',
+      title: spec.title,
+      subtitle: isReptilianStage
+        ? 'Enter the Boss Realm & defeat The Reptilian with your beak (3 DMG)!'
+        : spec.subtitle,
+      worldWidth: finalWidth,
+      worldHeight: 540,
+      spawnPoint: { x: 110, y: 392 },
+      exitPoint: { x: finalExitX, y: 440 },
+      theme: 'wasteland' as const,
+      platforms,
+      coins,
+      chests: [
+        {
+          id: `ch_r${spec.id}_1`,
+          x: chestLedge ? Math.round(chestLedge.x + chestLedge.w * 0.5 - 18) : spec.width - 420,
+          y: chestLedge ? chestLedge.y - 32 : 408,
+          width: 36,
+          height: 32,
+          opened: false,
+          rewardType: 'coins' as const,
+          rewardAmount: spec.chestAmt,
+          animProgress: 0,
+        },
+      ],
+      checkpoints: isReptilianStage
+        ? [
+            { id: 'cp_r60_1', x: Math.round(midSeg.x + midSeg.w * 0.5), y: 440, reached: false },
+            { id: 'cp_r60_boss', x: realmStartX - 110, y: 440, reached: false },
+          ]
+        : [
+            {
+              id: `cp_r${spec.id}_1`,
+              x: Math.round(midSeg.x + midSeg.w * 0.5),
+              y: 440,
+              reached: false,
+            },
+          ],
+      enemies: [],
+      wastelandTrees,
+      wastelandStructures,
+      zlorps,
+      geysers,
+      sampleSpawnSpots,
+      ...(isReptilianStage
+        ? {
+            bossRealmStartX: realmStartX,
+            reptilianBoss,
+            spaceLizards: [],
+          }
+        : {}),
+      hint: isReptilianStage
+        ? 'Enter the Boss Realm at the end! Only your BEAK hurts The Reptilian (3 DMG) — defeat summoned Zlorps & space lizards first!'
+        : spec.spitters > 0
+          ? 'Evolved Zlorps spit toxic waste! Dodge geyser fumes & press [F / X] to take space samples!'
+          : 'Watch for bubbling geysers & wiggling Zlorps! Use [F / X] near glowing samples!',
+    };
+  }),
 ];
 
 export function getLevelConfig(id: number): LevelConfig {
@@ -2788,6 +3284,12 @@ export function getLevelConfig(id: number): LevelConfig {
         ch.digProgress = 0;
       }
     });
+  }
+
+  // Roll probabilistic space sample spawns for World 10 wasteland stages ("sometimes they appear and sometimes they don't!")
+  if (lvl.theme === 'wasteland' && lvl.sampleSpawnSpots && lvl.sampleSpawnSpots.length > 0) {
+    const appearChance = lvl.id === 47 ? 0.72 : Math.min(0.75, 0.54 + (lvl.id - 47) * 0.02);
+    lvl.sampleNodes = rollStageSampleSpawns(lvl.id, lvl.sampleSpawnSpots, appearChance);
   }
 
   return lvl;

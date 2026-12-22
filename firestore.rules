@@ -42,7 +42,8 @@ service cloud.firestore {
           'unlockedLevel', 'totalCoins',
           'gender', 'armor', 'comb_armor', 'sword', 'selectedSkin', 'unlockedSkins',
           'unlockedBadges', 'unlockedArmors', 'unlockedCombArmors', 'unlockedSwords', 'upgrades',
-          'hasShield', 'hasAxe', 'hasBrush', 'hasCompletedGame',
+          'hasShield', 'hasAxe', 'hasBrush', 'hasSampler', 'hasCompletedGame',
+          'discoveredSamples', 'sampleInventory', 'samplesSoldCount',
           'shopClosedUntil', 'createdAt', 'updatedAt'
         ])
         && data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid
@@ -54,7 +55,7 @@ service cloud.firestore {
         && (!('profileTitle' in data) || (data.profileTitle is string && data.profileTitle.size() <= 40))
         && (!('profileBio' in data) || (data.profileBio is string && data.profileBio.size() <= 80))
         && (!('profileBannerTheme' in data) || (data.profileBannerTheme is string && data.profileBannerTheme.size() <= 16 && (data.profileBannerTheme == 'meadow' || data.profileBannerTheme == 'forest' || data.profileBannerTheme == 'jungle' || data.profileBannerTheme == 'arctic' || data.profileBannerTheme == 'volcano' || data.profileBannerTheme == 'desert' || data.profileBannerTheme == 'coast' || data.profileBannerTheme == 'swamp')))
-        && (!('unlockedLevel' in data) || (data.unlockedLevel is number && data.unlockedLevel >= 1 && data.unlockedLevel <= 45))
+        && (!('unlockedLevel' in data) || (data.unlockedLevel is number && data.unlockedLevel >= 1 && data.unlockedLevel <= 60))
         && (!('totalCoins' in data) || (data.totalCoins is number && data.totalCoins >= 0))
         && (!('gender' in data) || (data.gender is string && (data.gender == 'rooster' || data.gender == 'hen')))
         && (!('armor' in data) || (data.armor is string && (data.armor == 'none' || data.armor == 'iron' || data.armor == 'gold' || data.armor == 'diamond' || data.armor == 'netherite' || data.armor == 'coral')))
@@ -67,6 +68,10 @@ service cloud.firestore {
         && (!('hasShield' in data) || data.hasShield is bool)
         && (!('hasAxe' in data) || data.hasAxe is bool)
         && (!('hasBrush' in data) || data.hasBrush is bool)
+        && (!('hasSampler' in data) || data.hasSampler is bool)
+        && (!('discoveredSamples' in data) || (data.discoveredSamples is list && data.discoveredSamples.size() <= 70))
+        && (!('sampleInventory' in data) || (data.sampleInventory is map && data.sampleInventory.size() <= 70))
+        && (!('samplesSoldCount' in data) || (data.samplesSoldCount is number && data.samplesSoldCount >= 0 && data.samplesSoldCount <= 1000000))
         && (!('hasCompletedGame' in data) || data.hasCompletedGame is bool)
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
         && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
@@ -114,7 +119,8 @@ service cloud.firestore {
           'unlockedLevel', 'totalCoins', 'gender',
           'armor', 'comb_armor', 'sword', 'selectedSkin', 'unlockedSkins',
           'unlockedBadges', 'unlockedArmors', 'unlockedCombArmors', 'unlockedSwords', 'upgrades',
-          'hasShield', 'hasAxe', 'hasBrush', 'hasCompletedGame',
+          'hasShield', 'hasAxe', 'hasBrush', 'hasSampler', 'hasCompletedGame',
+          'discoveredSamples', 'sampleInventory', 'samplesSoldCount',
           'shopClosedUntil', 'updatedAt'
         ]);
 

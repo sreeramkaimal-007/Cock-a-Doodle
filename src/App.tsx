@@ -4,6 +4,7 @@ import { GameRenderer } from './game/renderer';
 import { GameScreen, SaveData, GrowthStage, ChickenGender, ChickenSkinId, BadgeItem, EmoteId, CombArmorType, DeathCause } from './game/types';
 import { DeathMessage, pickDeathMessage } from './game/deathMessages';
 import { loadSaveData, saveSaveData, clearSaveData } from './game/storage';
+import { getSampleById } from './game/samples';
 import { audio } from './game/audio';
 import { LEVELS } from './game/levels';
 import { getBadgesWithStatus } from './game/quests';
@@ -53,21 +54,23 @@ export default function App() {
   const [playerStage, setPlayerStage] = useState<GrowthStage>('baby');
   const [playerPoisonTimer, setPlayerPoisonTimer] = useState<number>(0);
   const [playerPoisonMaxDuration, setPlayerPoisonMaxDuration] = useState<number>(0);
+  const [playerPoisonKind, setPlayerPoisonKind] = useState<'venom' | 'toxic_waste' | 'reptilian_venom'>('venom');
   const [emoteTrayOpen, setEmoteTrayOpen] = useState<boolean>(false);
   const [activePlayerEmote, setActivePlayerEmote] = useState<EmoteId | null>(null);
   const [playerOnRaft, setPlayerOnRaft] = useState<boolean>(false);
   const [activeHasShield, setActiveHasShield] = useState<boolean>(false);
   const [playerHasAxe, setPlayerHasAxe] = useState<boolean>(false);
-  const [playerSelectedItem, setPlayerSelectedItem] = useState<'sword' | 'axe' | 'brush'>('sword');
+  const [playerSelectedItem, setPlayerSelectedItem] = useState<'sword' | 'axe' | 'brush' | 'sampler'>('sword');
   // Refs to prevent redundant React state updates every animation frame
   const hudSyncRef = useRef({
     emote: null as EmoteId | null,
     onRaft: false,
     hasShield: false,
     hasAxe: false,
-    selectedItem: 'sword' as 'sword' | 'axe' | 'brush',
+    selectedItem: 'sword' as 'sword' | 'axe' | 'brush' | 'sampler',
     poison: 0,
     poisonMax: 0,
+    poisonKind: 'venom' as 'venom' | 'toxic_waste' | 'reptilian_venom',
   });
   const [showTouchControls, setShowTouchControls] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -150,7 +153,7 @@ export default function App() {
             ...prev,
             ...mergedProfile,
             unlockedLevel: typeof remote.unlockedLevel === 'number'
-              ? Math.max(prev.unlockedLevel, Math.max(1, Math.min(45, Math.round(remote.unlockedLevel))))
+              ? Math.max(prev.unlockedLevel, Math.max(1, Math.min(60, Math.round(remote.unlockedLevel))))
               : prev.unlockedLevel,
             totalCoins: typeof remote.totalCoins === 'number' ? remote.totalCoins : prev.totalCoins,
             gender: remote.gender === 'hen' ? 'hen' : (remote.gender === 'rooster' ? 'rooster' : prev.gender),
@@ -172,6 +175,21 @@ export default function App() {
             hasShield: remote.hasShield !== undefined ? Boolean(remote.hasShield) : prev.hasShield,
             hasAxe: remote.hasAxe !== undefined ? Boolean(remote.hasAxe) : prev.hasAxe,
             hasBrush: remote.hasBrush !== undefined ? Boolean(remote.hasBrush) : prev.hasBrush,
+            hasSampler: remote.hasSampler !== undefined ? Boolean(remote.hasSampler) : prev.hasSampler,
+            discoveredSamples: Array.isArray(remote.discoveredSamples)
+              ? Array.from(new Set([...(prev.discoveredSamples || []), ...remote.discoveredSamples.filter((s: unknown) => typeof s === 'string')])).slice(0, 70)
+              : prev.discoveredSamples,
+            sampleInventory: (remote.sampleInventory && typeof remote.sampleInventory === 'object' && !Array.isArray(remote.sampleInventory))
+              ? Object.fromEntries(
+                  Object.entries(remote.sampleInventory as Record<string, unknown>)
+                    .filter(([k, v]) => typeof k === 'string' && typeof v === 'number' && v > 0)
+                    .slice(0, 70)
+                    .map(([k, v]) => [k, Math.floor(v as number)])
+                )
+              : prev.sampleInventory,
+            samplesSoldCount: typeof remote.samplesSoldCount === 'number'
+              ? Math.max(prev.samplesSoldCount || 0, Math.floor(remote.samplesSoldCount))
+              : prev.samplesSoldCount,
             hasCompletedGame: remote.hasCompletedGame !== undefined ? Boolean(remote.hasCompletedGame) : prev.hasCompletedGame,
           };
           saveSaveData(mergedSave);
@@ -501,7 +519,7 @@ export default function App() {
     const safeCombArmor = isValidCombArmor(next.comb_armor) ? next.comb_armor : 'none';
     const safeSword = next.sword === 'iron' ? 'iron' : 'none';
     const safeGender = next.gender === 'hen' ? 'hen' : 'rooster';
-    const safeLevel = Math.max(1, Math.min(45, Math.round(Number(next.unlockedLevel) || 1)));
+    const safeLevel = Math.max(1, Math.min(60, Math.round(Number(next.unlockedLevel) || 1)));
     const safeCoins = Math.max(0, Math.floor(Number(next.totalCoins) || 0));
     const safeUnlockedArmors: string[] = [];
     const safeUnlockedCombArmors = Array.from(
@@ -542,6 +560,15 @@ export default function App() {
       hasShield: Boolean(next.hasShield),
       hasAxe: Boolean(next.hasAxe),
       hasBrush: Boolean(next.hasBrush),
+      hasSampler: Boolean(next.hasSampler),
+      discoveredSamples: Array.from(new Set((next.discoveredSamples || []).filter(s => typeof s === 'string' && s.length > 0 && s.length <= 32))).slice(0, 70),
+      sampleInventory: Object.fromEntries(
+        Object.entries(next.sampleInventory || {})
+          .filter(([k, v]) => typeof k === 'string' && k.length > 0 && k.length <= 32 && typeof v === 'number' && v > 0)
+          .slice(0, 70)
+          .map(([k, v]) => [k, Math.min(999999, Math.floor(v))])
+      ),
+      samplesSoldCount: Math.max(0, Math.min(1000000, Math.floor(Number(next.samplesSoldCount) || 0))),
       hasCompletedGame: Boolean(next.hasCompletedGame),
       updatedAt: new Date().toISOString()
     }, { merge: true }).catch(err => console.error('Firestore save sync error:', err));
@@ -721,6 +748,10 @@ export default function App() {
 
     setPlayerPoisonTimer(0);
     setPlayerPoisonMaxDuration(0);
+    setPlayerPoisonKind('venom');
+    hudSyncRef.current.poison = 0;
+    hudSyncRef.current.poisonMax = 0;
+    hudSyncRef.current.poisonKind = 'venom';
 
     const currentSave = { ...saveDataRef.current };
     currentSave.armor = 'none';
@@ -793,7 +824,7 @@ export default function App() {
           );
 
           updateSaveData(prev => {
-            const nextLvl = Math.min(45, Math.max(prev.unlockedLevel, completedLevelId + 1));
+            const nextLvl = Math.min(60, Math.max(prev.unlockedLevel, completedLevelId + 1));
             return {
               ...prev,
               unlockedLevel: nextLvl,
@@ -808,10 +839,19 @@ export default function App() {
           });
           setCoinsEarned(earnedCoins);
 
+          // Stage 46 rocket blastoff transitions seamlessly straight into Stage 47 (The Alien Wasteland)!
+          if (completedLevelId === 46) {
+            queueMicrotask(() => {
+              initLevelEngineRef.current(47);
+              setScreen('PLAYING');
+            });
+            return;
+          }
+
           // When replaying the game as an adult after finishing it, skip the big Level Clear modal,
           // Evolution popups, and Next World loading screen — advance straight into the next level!
           // If the Cockatrice boss (Level 30) was already defeated in this run, skip straight past Level 30 to Level 31!
-          if (isSeamlessAdultReplay && completedLevelId < 45) {
+          if (isSeamlessAdultReplay && completedLevelId < 60) {
             const nextLvl = (completedLevelId === 29 && latestSave.hasCompletedGame) ? 31 : completedLevelId + 1;
             if (completedLevelId === 30) {
               // After defeating the Cockatrice boss, fade to black and automatically visit Sam's Shop before entering Level 31!
@@ -843,7 +883,7 @@ export default function App() {
         },
         onEvolution: (stage) => {
           flushLocalSave();
-          const nextLvl = Math.min(45, levelId + 1);
+          const nextLvl = Math.min(60, levelId + 1);
           const latestSave = saveDataRef.current;
           const isAdultPlayer = engineRef.current?.player.stage === 'adult' || (latestSave.unlockedLevel || 1) >= 20;
           const isSeamlessAdultReplay = Boolean(
@@ -863,7 +903,7 @@ export default function App() {
             };
           });
 
-          if (isSeamlessAdultReplay && levelId < 45) {
+          if (isSeamlessAdultReplay && levelId < 60) {
             queueMicrotask(() => {
               initLevelEngineRef.current(nextLvl);
               setScreen('PLAYING');
@@ -883,19 +923,19 @@ export default function App() {
         onVictory: (earnedCoins) => {
           updateSaveData(prev => ({
             ...prev,
-            unlockedLevel: Math.min(45, Math.max(prev.unlockedLevel, levelId + 1)),
+            unlockedLevel: Math.min(60, Math.max(prev.unlockedLevel, levelId === 45 ? 46 : levelId + 1)),
             totalCoins: prev.totalCoins + earnedCoins,
             hasCompletedGame: true,
             hasFinishedEntireGame: prev.hasFinishedEntireGame || levelId >= 45,
             dailyChallenges: incrementDailyChallengeProgress(prev.dailyChallenges, 'levels_cleared', 1),
           }));
           setCoinsEarned(earnedCoins);
-          if (levelId >= 45) {
+          if (levelId >= 60) {
             if (saveDataRef.current.hasDefeatedFarmerBoss) {
-              // Farmer Jed is already defeated — fade smoothly to black and display "TO BE CONTINUED..."
+              // Farmer Jed is already defeated — fade smoothly to black and display "THE END"
               transitionToToBeContinuedRef.current(true);
             } else {
-              // First clear of all 45 levels -> fade to black and return to Farmer Jed's Shed (Level 1) for the rematch!
+              // First clear of all 60 levels -> fade to black and return to Farmer Jed's Shed (Level 1) for the rematch!
               transitionToFarmerJedShedRef.current();
             }
           } else {
@@ -1133,7 +1173,7 @@ export default function App() {
         if (engineRef.current) {
           engineRef.current.isPaused = false;
           engineRef.current.addFloatingText(
-            "★ ALL 45 LEVELS COMPLETE! BACK AT FARMER JED'S SHED! ★",
+            "★ ALL 60 LEVELS COMPLETE! BACK AT FARMER JED'S SHED! ★",
             engineRef.current.player.x + engineRef.current.player.width / 2 + 60,
             engineRef.current.player.y - 34,
             '#fde047'
@@ -1145,7 +1185,7 @@ export default function App() {
 
   transitionToFarmerJedShedRef.current = transitionToFarmerJedShed;
 
-  // Smoothly fade to solid black, show the "TO BE CONTINUED..." sign screen after defeating stronger Farmer Jed, then un-fade
+  // Smoothly fade to solid black, show the "THE END" sign screen after defeating stronger Farmer Jed, then un-fade
   const transitionToToBeContinued = useCallback((alreadyDefeated: boolean = false) => {
     runBlackFadeTransition(() => {
       setPendingPostBossNextLevel(null);
@@ -1210,7 +1250,7 @@ export default function App() {
       return;
     }
 
-    if (nextLvl > 45) {
+    if (nextLvl > 60) {
       if (latestSave.hasDefeatedFarmerBoss) {
         transitionToToBeContinued(true);
       } else {
@@ -1552,6 +1592,52 @@ export default function App() {
     }
   }, [updateSaveData]);
 
+  const handleSellSamples = useCallback((sampleId: string | 'all'): number => {
+    const curSave = saveDataRef.current;
+    const inv = { ...(curSave.sampleInventory || {}) };
+    let totalCoinsEarned = 0;
+    let totalSoldItems = 0;
+
+    if (sampleId === 'all') {
+      for (const [id, rawQty] of Object.entries(inv)) {
+        const qty = Math.max(0, Math.floor(Number(rawQty) || 0));
+        if (qty <= 0) continue;
+        const def = getSampleById(id);
+        if (!def) continue;
+        totalCoinsEarned += def.value * qty;
+        totalSoldItems += qty;
+        delete inv[id];
+      }
+    } else {
+      const qty = Math.max(0, Math.floor(Number(inv[sampleId]) || 0));
+      const def = getSampleById(sampleId);
+      if (qty > 0 && def) {
+        totalCoinsEarned = def.value * qty;
+        totalSoldItems = qty;
+        delete inv[sampleId];
+      }
+    }
+
+    if (totalCoinsEarned > 0) {
+      audio.playSampleSell();
+      updateSaveData(prev => ({
+        ...prev,
+        totalCoins: prev.totalCoins + totalCoinsEarned,
+        sampleInventory: inv,
+        samplesSoldCount: (prev.samplesSoldCount || 0) + totalSoldItems,
+      }));
+    }
+    return totalCoinsEarned;
+  }, [updateSaveData]);
+
+  const handleUnlockSampler = useCallback(() => {
+    audio.playSamplerScan(2);
+    updateSaveData(prev => ({
+      ...prev,
+      hasSampler: true,
+    }));
+  }, [updateSaveData]);
+
   // Centralized dynamic music manager:
   // Smoothly crossfades between biome-specific ambient tracks (menus, pause, shop, world transitions)
   // and full level/boss/victory scores based on the player's current biome and progression.
@@ -1577,6 +1663,7 @@ export default function App() {
       screen === 'QUESTS_BADGES' ||
       screen === 'SHOP' ||
       screen === 'BESTIARY' ||
+      screen === 'SAMPLE_INDEX' ||
       screen === 'WORLD_LOADING' ||
       screen === 'RESTART_LOADING'
     ) {
@@ -1710,7 +1797,7 @@ export default function App() {
         return;
       }
 
-      // "TO BE CONTINUED..." sign continue key -> returns to Main Menu
+      // "THE END" sign continue key -> returns to Main Menu
       if (screen === 'TO_BE_CONTINUED') {
         if (code === 'space' || code === 'enter' || key === ' ' || key === 'enter') {
           e.preventDefault();
@@ -1733,6 +1820,14 @@ export default function App() {
         return;
       }
 
+      if (screen === 'PLAYING' && engineRef.current?.level.roostriaRocket?.state === 'inside_cockpit') {
+        if (code === 'enter' || key === 'enter' || code === 'space' || key === ' ' || code === 'keyx' || key === 'x' || code === 'keyk' || key === 'k') {
+          e.preventDefault();
+          engineRef.current.pressRocketLaunchButton();
+          return;
+        }
+      }
+
       if ((code === 'keye' || key === 'e') && screen === 'PLAYING') {
         e.preventDefault();
         const curSave = saveDataRef.current;
@@ -1747,6 +1842,22 @@ export default function App() {
       if ((code === 'keyt' || key === 't') && screen === 'PLAYING') {
         e.preventDefault();
         setEmoteTrayOpen(prev => !prev);
+        return;
+      }
+
+      if ((code === 'keyf' || key === 'f') && screen === 'PLAYING') {
+        e.preventDefault();
+        engineRef.current?.trySampleNearby();
+        return;
+      }
+
+      if ((code === 'keyq' || key === 'q') && screen === 'PLAYING') {
+        e.preventDefault();
+        const eng = engineRef.current;
+        if (eng) {
+          const nextTool = eng.player.selectedItem === 'sampler' ? 'sword' : 'sampler';
+          eng.selectInventoryItem(nextTool);
+        }
         return;
       }
 
@@ -2009,6 +2120,18 @@ export default function App() {
           engine.level.enemies.forEach(e => renderer.renderEnemy(e, engine.camera, engine.level.theme, engine.level.id));
         }
 
+        // World 10: Toxic Fume Geysers, Collectible Space Sample Nodes, Zlorps & Toxic Slime Balls
+        if (engine.level.geysers && engine.level.geysers.length > 0) {
+          renderer.renderGeysers(engine.level.geysers, engine.camera, engine.time);
+        }
+        if (engine.level.sampleNodes && engine.level.sampleNodes.length > 0) {
+          renderer.renderSampleNodes(engine.level.sampleNodes, engine.camera, engine.player, engine.time);
+        }
+        if (engine.level.zlorps && engine.level.zlorps.length > 0) {
+          renderer.renderZlorps(engine.level.zlorps, engine.camera, engine.time);
+          renderer.renderZlorpSlimeBalls(engine.level.zlorps, engine.camera, engine.time);
+        }
+
         // World 8: Coastal Axe Stump, Choppable Trees, Wood Logs, Sea Rocks, Sharks & Wooden Raft
         if (engine.level.axeStump) {
           renderer.renderAxeStump(engine.level.axeStump, engine.camera, engine.time);
@@ -2097,17 +2220,77 @@ export default function App() {
           renderer.renderSilkieSam(engine.level.silkieSam, engine.camera, engine.time, engine.player);
         }
 
-        // Biome-specific ambient atmospheric effects (pollen, fireflies, arctic glints, embers/petals, desert sand, coastal spray)
+        // World 10: Alien Wasteland Trees, Sci-Fi Structures, Landed Rocket & Exit Beacon
+        if (engine.level.wastelandStructures) {
+          renderer.renderWastelandStructures(engine.level.wastelandStructures, engine.camera, engine.time);
+        }
+        if (engine.level.wastelandTrees) {
+          renderer.renderWastelandTrees(engine.level.wastelandTrees, engine.camera, engine.time);
+        }
+        if (engine.level.hasLandedRocket) {
+          renderer.renderLandedRocket(135, 440, engine.camera, engine.time);
+        }
+        if (engine.level.theme === 'wasteland') {
+          renderer.renderWastelandExitBeacon(engine.level.exitPoint, engine.camera, engine.time);
+        }
+        // Stage 60 Boss Realm: The Reptilian & Tiny Space Lizards
+        if (engine.level.reptilianBoss) {
+          renderer.renderReptilianBossRealm(engine.level.reptilianBoss, engine.camera, engine.time);
+        }
+        if (engine.level.spaceLizards && engine.level.spaceLizards.length > 0) {
+          renderer.renderSpaceLizards(engine.level.spaceLizards, engine.camera, engine.time);
+        }
+        if (engine.level.reptilianBoss) {
+          renderer.renderReptilianBoss(engine.level.reptilianBoss, engine.camera, engine.time);
+        }
+
+        // World 10: The Roostria Planet Rocket & 5 Missing Collectible Pieces
+        if (engine.level.rocketPieces) {
+          renderer.renderRocketPieces(engine.level.rocketPieces, engine.camera, engine.time);
+        }
+        if (engine.level.roostriaRocket) {
+          const rPieces = engine.level.rocketPieces || [];
+          const rCollected = rPieces.filter(p => p.collected).length;
+          renderer.renderRoostriaRocket(
+            engine.level.roostriaRocket,
+            rCollected,
+            rPieces.length,
+            engine.player.x + engine.player.width / 2,
+            engine.camera,
+            engine.time
+          );
+          renderer.renderRoostriaHudPill(engine.level.roostriaRocket, rCollected, rPieces.length);
+        }
+
+        // Biome-specific ambient atmospheric effects (pollen, fireflies, arctic glints, embers/petals, desert sand, coastal spray, alien spores)
         renderer.renderBiomeAmbientEffects(engine.level.theme, engine.camera, engine.time, isSkyBlue);
 
         // Particles & Floating Text
         renderer.renderParticles(engine.particles, engine.camera);
         renderer.renderFloatingTexts(engine.floatingTexts, engine.camera);
 
+        // World 10: Fullscreen Rocket Cockpit Interior, Red Launch Button, Countdown & Blastoff!
+        if (engine.level.roostriaRocket) {
+          renderer.renderRoostriaCockpitOverlay(
+            engine.level.roostriaRocket,
+            engine.player,
+            curSave.selectedSkin || 'classic',
+            engine.time
+          );
+        }
+
         // Bright blinding explosion flash when Cockatrice bursts into ashes
         if (engine.level.cockatrice) {
           renderer.renderBossAshExplosionFlash(engine.level.cockatrice);
           renderer.renderBossBar(engine.level.cockatrice, engine.time);
+        }
+        if (engine.level.reptilianBoss) {
+          renderer.renderReptilianBossBar(
+            engine.level.reptilianBoss,
+            engine.level.zlorps,
+            engine.level.spaceLizards,
+            engine.time
+          );
         }
 
         // Sync HUD state ONLY when values actually change (prevents unnecessary 60fps React re-checks)
@@ -2145,6 +2328,7 @@ export default function App() {
 
         const currentPoison = engine.player.poisonTimer ?? 0;
         const currentPoisonMax = engine.player.poisonMaxDuration ?? 0;
+        const currentPoisonKind: 'venom' | 'toxic_waste' | 'reptilian_venom' = engine.player.poisonKind || 'venom';
         if (
           (hud.poison === 0 && currentPoison > 0) ||
           (hud.poison > 0 && currentPoison === 0) ||
@@ -2156,6 +2340,10 @@ export default function App() {
         if (hud.poisonMax !== currentPoisonMax) {
           hud.poisonMax = currentPoisonMax;
           setPlayerPoisonMaxDuration(currentPoisonMax);
+        }
+        if (hud.poisonKind !== currentPoisonKind) {
+          hud.poisonKind = currentPoisonKind;
+          setPlayerPoisonKind(currentPoisonKind);
         }
       }
 
@@ -2240,6 +2428,13 @@ export default function App() {
             setScreen('MENU');
           }
         } else if (screen === 'PLAYING' && engineRef.current) {
+          const canvas = canvasRef.current;
+          if (canvas) {
+            const rect = canvas.getBoundingClientRect();
+            const normX = (e.clientX - rect.left) / Math.max(1, rect.width);
+            const normY = (e.clientY - rect.top) / Math.max(1, rect.height);
+            if (engineRef.current.handleCanvasClick(normX, normY)) return;
+          }
           engineRef.current.advanceBossDialogue();
         }
       }}
@@ -2266,6 +2461,7 @@ export default function App() {
             stage={playerStage}
             poisonTimer={playerPoisonTimer}
             poisonMaxDuration={playerPoisonMaxDuration}
+            poisonKind={playerPoisonKind}
             soundEnabled={saveData.soundEnabled}
             musicEnabled={saveData.musicEnabled}
             showTouchControls={showTouchControls}
@@ -2361,6 +2557,8 @@ export default function App() {
         onEquipSkin={handleEquipSkin}
         onUnlockSkin={handleUnlockSkin}
         onChangeDifficulty={handleChangeDifficulty}
+        onSellSamples={handleSellSamples}
+        onUnlockSampler={handleUnlockSampler}
         currentUser={currentUser}
         onLogOut={handleLogOut}
         onOpenProfileCustomizer={() => {

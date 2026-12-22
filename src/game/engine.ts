@@ -1,10 +1,11 @@
 import { 
-  PlayerState, LevelConfig, Camera, Particle, FloatingText, Platform, SaveData, Enemy, TreasureChest, ChickenGender, CockatriceBoss, ArmorType, CombArmorType, SwordType, FarmerMiniBoss, EmoteId, ShieldSnatchCutscene, DeathCause, PlayerHurtEffect
+  PlayerState, LevelConfig, Camera, Particle, FloatingText, Platform, SaveData, Enemy, TreasureChest, ChickenGender, CockatriceBoss, ArmorType, CombArmorType, SwordType, FarmerMiniBoss, EmoteId, ShieldSnatchCutscene, DeathCause, PlayerHurtEffect, ReptilianBoss, SpaceLizardMinion
 } from './types';
 import { getLevelConfig } from './levels';
 import { audio } from './audio';
 import { getEmoteDefinition } from './emotes';
 import { getCombArmorDefinition } from './combArmor';
+import { getSampleById, RARITY_META } from './samples';
 
 export interface GameEngineCallbacks {
   onLevelClear: (levelId: number, coinsEarned: number) => void;
@@ -26,6 +27,7 @@ export class GameEngine {
   public camera: Camera;
   public particles: Particle[] = [];
   public floatingTexts: FloatingText[] = [];
+  public activeSampleTargetId: string | null = null;
   public coinsEarnedThisLevel = 0;
   public isPaused = false;
   public time = 0;
@@ -176,6 +178,7 @@ export class GameEngine {
       poisonTickTimer: 0,
       poisonTickInterval: 1.6,
       poisonDrainRemaining: 0,
+      poisonKind: 'venom',
       activeEmote: null,
       emoteTimer: 0,
       emoteDuration: 0,
@@ -194,8 +197,15 @@ export class GameEngine {
       hasBrush: Boolean(saveData.hasBrush || this.level.theme === 'desert'),
       isBrushing: false,
       brushTimer: 0,
+      hasSampler: Boolean(saveData.hasSampler || this.level.theme === 'wasteland'),
+      isSampling: false,
+      samplerTimer: 0,
       selectedItem: 'sword',
     };
+    if (this.level.theme === 'wasteland' && !this.saveData.hasSampler) {
+      this.saveData.hasSampler = true;
+      this.callbacks.onSaveDataUpdate?.({ hasSampler: true });
+    }
 
     // World 7: the Desert lands — Falcon snatches BOTH the Royal Shield AND Iron Sword in Level 31 cutscene,
     // and player must traverse the Desert Lands without a shield or sword using crouch (Down Arrow / S)!
@@ -639,12 +649,19 @@ export class GameEngine {
 
   private coyoteTimer = 0;
   private jumpBufferTimer = 0;
+  private rocketPushCreakTimer = 0;
+  private rocketSparkTimer = 0;
+  private rocketLaunchCompleteFired = false;
 
   public setInput(controls: { left?: boolean; right?: boolean; jump?: boolean; attack?: boolean; block?: boolean; down?: boolean }) {
     if (controls.left !== undefined) this.input.left = controls.left;
     if (controls.right !== undefined) this.input.right = controls.right;
     if (controls.down !== undefined) this.input.down = controls.down;
     if (controls.jump !== undefined) {
+      if (controls.jump && this.tryRoostriaCockpitOrBoard('jump')) {
+        this.input.jump = controls.jump;
+        return;
+      }
       if (controls.jump && !this.player.onRaft) {
         this.jumpBufferTimer = 0.16; // Jump buffer window
         if (this.player.isGrounded || this.coyoteTimer > 0) {
@@ -655,7 +672,9 @@ export class GameEngine {
     }
     if (controls.attack !== undefined) {
       if (controls.attack && !this.input.attack) {
-        this.triggerAttack();
+        if (!this.tryRoostriaCockpitOrBoard('attack')) {
+          this.triggerAttack();
+        }
       }
       this.input.attack = controls.attack;
     }
@@ -670,6 +689,60 @@ export class GameEngine {
       this.input.block = canBlock;
       this.player.isBlocking = canBlock;
     }
+  }
+
+  private tryRoostriaCockpitOrBoard(source: 'jump' | 'attack' | 'click'): boolean {
+    const rocket = this.level.roostriaRocket;
+    if (!rocket) return false;
+    if (rocket.state === 'inside_cockpit') {
+      if (source === 'attack' || source === 'jump' || source === 'click') {
+        this.pressRocketLaunchButton();
+        return true;
+      }
+      return true;
+    }
+    if (rocket.state === 'countdown' || rocket.state === 'blastoff') {
+      return true;
+    }
+    if (rocket.state === 'upright_ready') {
+      const pCenterX = this.player.x + this.player.width / 2;
+      if (Math.abs(pCenterX - rocket.x) < 96 && this.player.y + this.player.height >= rocket.y - 60) {
+        rocket.state = 'inside_cockpit';
+        rocket.buttonPressed = false;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.facing = 'right';
+        audio.playRocketUprightThud();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public pressRocketLaunchButton(): boolean {
+    const rocket = this.level.roostriaRocket;
+    if (!rocket || rocket.state !== 'inside_cockpit' || rocket.buttonPressed) return false;
+    rocket.buttonPressed = true;
+    rocket.state = 'countdown';
+    rocket.countdownTimer = 5.0;
+    rocket.lastBeepNum = 6;
+    audio.playRocketButtonPress();
+    this.triggerScreenShake(4, 0.25);
+    return true;
+  }
+
+  public handleCanvasClick(normX: number, normY: number): boolean {
+    const rocket = this.level.roostriaRocket;
+    if (!rocket) return false;
+    if (rocket.state === 'inside_cockpit') {
+      // Generous hit box centered over the red console launch button
+      if (normX >= 0.34 && normX <= 0.66 && normY >= 0.56 && normY <= 0.88) {
+        return this.pressRocketLaunchButton();
+      }
+    } else if (rocket.state === 'upright_ready') {
+      return this.tryRoostriaCockpitOrBoard('click');
+    }
+    return false;
   }
 
   public triggerEmote(emoteId: EmoteId) {
@@ -1008,6 +1081,70 @@ export class GameEngine {
       }
     }
 
+    // World 10: Strike alien Zlorps with sword/peck
+    if (this.level.zlorps) {
+      for (const z of this.level.zlorps) {
+        if (z.state === 'defeated' || z.hurtTimer > 0) continue;
+        if (
+          hitX < z.x + z.width + 10 &&
+          hitX + hitW > z.x - 10 &&
+          hitY < z.y + z.height + 10 &&
+          hitY + hitH > z.y - 10
+        ) {
+          this.damageZlorp(z, 1);
+        }
+      }
+    }
+
+    // World 10 (Stage 60 Boss Realm): Strike Tiny Space Lizards summoned by The Reptilian
+    if (this.level.spaceLizards) {
+      for (const liz of this.level.spaceLizards) {
+        if (liz.state === 'defeated' || liz.hurtTimer > 0) continue;
+        if (
+          hitX < liz.x + liz.width + 10 &&
+          hitX + hitW > liz.x - 10 &&
+          hitY < liz.y + liz.height + 10 &&
+          hitY + hitH > liz.y - 10
+        ) {
+          this.damageSpaceLizard(liz, 1);
+        }
+      }
+    }
+
+    // World 10 (Stage 60 Boss Realm): Hit The Reptilian — ONLY BARE BEAK hurts him (strictly 3 DMG!)
+    if (this.level.reptilianBoss) {
+      const rb = this.level.reptilianBoss;
+      if (rb.activated && rb.state !== 'defeated' && rb.state !== 'roar_intro') {
+        const hitRb =
+          hitX < rb.x + rb.width + 10 &&
+          hitX + hitW > rb.x - 10 &&
+          hitY < rb.y + rb.height + 10 &&
+          hitY + hitH > rb.y - 10;
+        if (hitRb) {
+          const equippedTool = this.player.selectedItem || 'sword';
+          const isUsingBeak =
+            this.swordType === 'none' &&
+            equippedTool !== 'sampler' &&
+            equippedTool !== 'axe' &&
+            equippedTool !== 'brush';
+          if (rb.state === 'waiting_summons') {
+            audio.playRockSmash();
+            this.addFloatingText('DEFEAT HIS SUMMONED MINIONS FIRST!', rb.x + rb.width / 2, rb.y - 16, '#fde047');
+          } else if (!isUsingBeak) {
+            audio.playRockSmash();
+            this.addFloatingText('USE YOUR BEAK! (3 DMG)', rb.x + rb.width / 2, rb.y - 16, '#38bdf8');
+          } else if (rb.invulnerableTimer <= 0) {
+            this.damageReptilianBoss(rb, 3);
+          }
+        }
+      }
+    }
+
+    // World 10: If attacking near a glowing space sample, automatically scan it with the Sampler!
+    if (this.level.sampleNodes && this.level.sampleNodes.some(n => n.present && !n.collected)) {
+      this.trySampleNearby();
+    }
+
     // World 8: Chop coastal trees & extra fallen tree stumps (any side, except the extra big & small stump!) for the Paddle
     if (this.level.choppableTrees && this.player.hasAxe && !this.player.onRaft) {
       const pCenter = this.player.x + this.player.width / 2;
@@ -1329,11 +1466,23 @@ export class GameEngine {
 
     this.updateMovingPlatforms(delta);
     this.updateDesertShieldSnatch(delta);
-    this.updatePlayer(delta);
+    const rocketState = this.level.roostriaRocket?.state;
+    const lockedInsideRocket =
+      rocketState === 'inside_cockpit' || rocketState === 'countdown' || rocketState === 'blastoff';
+    if (!lockedInsideRocket) {
+      this.updatePlayer(delta);
+    }
     if (this.player.brushTimer && this.player.brushTimer > 0) {
       this.player.brushTimer = Math.max(0, this.player.brushTimer - delta);
       if (this.player.brushTimer <= 0) {
         this.player.isBrushing = false;
+      }
+    }
+    if (this.player.samplerTimer && this.player.samplerTimer > 0) {
+      this.player.samplerTimer = Math.max(0, this.player.samplerTimer - delta);
+      if (this.player.samplerTimer <= 0) {
+        this.player.isSampling = false;
+        this.activeSampleTargetId = null;
       }
     }
     this.updateEmote(delta);
@@ -1346,6 +1495,12 @@ export class GameEngine {
     this.updateSwampReptiles(delta);
     this.updateSwampBugs(delta);
     this.updateSwampFrogs(delta);
+    this.updateZlorps(delta);
+    this.updateSpaceLizards(delta);
+    this.updateReptilianBoss(delta);
+    this.updateGeysers(delta);
+    this.updateSampleNodes(delta);
+    this.updateRoostriaRocket(delta);
     this.updateFarmer(delta);
     this.updateCockatrice(delta);
     this.updateSilkieSam(delta);
@@ -1720,7 +1875,7 @@ export class GameEngine {
     }
   }
 
-  private inflictPoison() {
+  private inflictPoison(kind: 'venom' | 'toxic_waste' | 'reptilian_venom' = 'venom') {
     // Slowly drain half of the player's max health in 0.5-heart ticks
     const halfMax = Math.max(0.5, Math.round((this.player.maxHealth * 0.5) * 2) / 2);
     const tickInterval = 1.6;
@@ -1731,6 +1886,7 @@ export class GameEngine {
     this.player.poisonTickTimer = tickInterval;
     this.player.poisonTimer = totalDuration;
     this.player.poisonMaxDuration = totalDuration;
+    this.player.poisonKind = kind;
 
     for (let i = 0; i < 12; i++) {
       this.particles.push({
@@ -1739,7 +1895,11 @@ export class GameEngine {
         vx: (Math.random() - 0.5) * 90,
         vy: -Math.random() * 85 - 25,
         size: 3 + Math.random() * 2.5,
-        color: i % 2 === 0 ? '#22c55e' : '#a3e635',
+        color: kind === 'toxic_waste'
+          ? (i % 2 === 0 ? '#a3e635' : '#fde047')
+          : kind === 'reptilian_venom'
+            ? (i % 2 === 0 ? '#34d399' : '#c084fc')
+            : (i % 2 === 0 ? '#22c55e' : '#a3e635'),
         life: 0.55,
         maxLife: 0.55,
       });
@@ -1751,13 +1911,16 @@ export class GameEngine {
       this.player.poisonTimer = 0;
       this.player.poisonMaxDuration = 0;
       this.player.poisonDrainRemaining = 0;
+      this.player.poisonKind = 'venom';
       return;
     }
 
+    const isToxicWaste = this.player.poisonKind === 'toxic_waste';
+    const isReptilianVenom = this.player.poisonKind === 'reptilian_venom';
     this.player.poisonTimer = Math.max(0, (this.player.poisonTimer ?? 0) - dt);
     this.player.poisonTickTimer = (this.player.poisonTickTimer ?? 1.6) - dt;
 
-    // Emit rising venom bubbles while poisoned
+    // Emit rising venom / toxic waste bubbles while poisoned
     if (Math.random() < dt * 7.5) {
       this.particles.push({
         x: this.player.x + this.player.width / 2 + (Math.random() - 0.5) * 18,
@@ -1765,7 +1928,11 @@ export class GameEngine {
         vx: (Math.random() - 0.5) * 20,
         vy: -35 - Math.random() * 35,
         size: 2.5 + Math.random() * 2,
-        color: Math.random() > 0.4 ? '#4ade80' : '#84cc16',
+        color: isToxicWaste
+          ? (Math.random() > 0.45 ? '#bef264' : '#facc15')
+          : isReptilianVenom
+            ? (Math.random() > 0.45 ? '#34d399' : '#a855f7')
+            : (Math.random() > 0.4 ? '#4ade80' : '#84cc16'),
         life: 0.55,
         maxLife: 0.55,
       });
@@ -1782,7 +1949,12 @@ export class GameEngine {
       this.player.hurtEffectDuration = 0.55;
       this.player.hurtEffectTimer = 0.55;
       audio.playPoisonTick();
-      this.addFloatingText('-0.5 POISON', this.player.x + this.player.width / 2, this.player.y - 18, '#4ade80');
+      this.addFloatingText(
+        isToxicWaste ? '-0.5 TOXIC WASTE' : isReptilianVenom ? '-0.5 VENOM' : '-0.5 POISON',
+        this.player.x + this.player.width / 2,
+        this.player.y - 18,
+        isToxicWaste ? '#bef264' : isReptilianVenom ? '#c084fc' : '#4ade80'
+      );
       this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
 
       if (this.player.health <= 0) {
@@ -1792,22 +1964,30 @@ export class GameEngine {
           this.player.poisonTimer = 0;
           this.player.poisonMaxDuration = 0;
           this.player.poisonDrainRemaining = 0;
+          this.player.poisonKind = 'venom';
           this.player.invulnerableTimer = 2.5;
           audio.playEvolution();
-          this.addFloatingText('★ PHOENIX FEATHER REVIVAL! POISON CURED! ★', this.player.x + this.player.width / 2, this.player.y - 35, '#facc15');
+          this.addFloatingText('★ PHOENIX FEATHER REVIVAL! CLEANSED! ★', this.player.x + this.player.width / 2, this.player.y - 35, '#facc15');
           this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
           return;
         }
+        const cause: DeathCause = isToxicWaste
+          ? 'toxic_waste'
+          : isReptilianVenom
+            ? 'reptilian_venom'
+            : 'poison';
         this.player.poisonTimer = 0;
         this.player.poisonMaxDuration = 0;
         this.player.poisonDrainRemaining = 0;
-        this.startDeathAnimation('poison', 'poisoned', 0);
+        this.player.poisonKind = 'venom';
+        this.startDeathAnimation(cause, 'poisoned', 0);
         return;
       }
 
       if ((this.player.poisonDrainRemaining ?? 0) <= 0) {
         this.player.poisonTimer = 0;
         this.player.poisonMaxDuration = 0;
+        this.player.poisonKind = 'venom';
       }
     }
   }
@@ -1940,6 +2120,27 @@ export class GameEngine {
         for (const r of this.level.swampReptiles) {
           if (r.state !== 'defeated' && r.x + 70 >= viewLeft && r.x - 70 <= viewRight) {
             this.reportEncounter(r.kind);
+          }
+        }
+      }
+    } else if (this.level.world === 10 || this.level.theme === 'wasteland') {
+      if (this.level.theme === 'wasteland') {
+        this.reportEncounter('alien_spiral_bulb');
+        this.reportEncounter('alien_umbrella_tendril');
+        this.reportEncounter('alien_crystal_bark');
+      }
+      if (this.level.zlorps) {
+        for (const z of this.level.zlorps) {
+          if (z.state !== 'defeated' && z.x + z.width >= viewLeft && z.x <= viewRight) {
+            this.reportEncounter(z.isSpitter ? 'zlorp_spitter' : 'zlorp');
+          }
+        }
+      }
+      if (this.level.geysers) {
+        for (const g of this.level.geysers) {
+          if (g.x + g.width >= viewLeft && g.x - g.width <= viewRight) {
+            this.reportEncounter('geyser');
+            break;
           }
         }
       }
@@ -2254,6 +2455,13 @@ export class GameEngine {
         if (this.level.cockatrice.state === 'defeated') {
           this.handleLevelClear();
         }
+      } else if (this.level.reptilianBoss) {
+        if (this.level.reptilianBoss.state === 'defeated') {
+          this.handleLevelClear();
+        } else {
+          p.x = Math.min(p.x, this.level.exitPoint.x - 24);
+          p.vx = Math.min(0, p.vx);
+        }
       } else if (
         this.level.farmer &&
         this.level.farmer.state !== 'injured' &&
@@ -2279,6 +2487,10 @@ export class GameEngine {
             '#fbbf24'
           );
         }
+      } else if (this.level.roostriaRocket) {
+        // On The Roostria Planet (Stage 46), you leave by fixing & launching the rocket!
+        p.x = Math.min(p.x, this.level.exitPoint.x - 24);
+        p.vx = Math.min(0, p.vx);
       } else {
         this.handleLevelClear();
       }
@@ -2849,6 +3061,12 @@ export class GameEngine {
     }
     if (this.level.theme === 'swamp') {
       return plat && (plat.type === 'wood' || plat.type === 'bridge') ? 'wood' : 'swamp';
+    }
+    if (this.level.theme === 'wasteland') {
+      return 'stone';
+    }
+    if (this.level.theme === 'roostria') {
+      return plat && (plat.type === 'wood' || plat.type === 'bridge') ? 'wood' : 'grass';
     }
     if (plat) {
       if (plat.type === 'wood' || plat.type === 'bridge' || plat.type === 'fence') return 'wood';
@@ -7661,7 +7879,7 @@ export class GameEngine {
     );
   }
 
-  public selectInventoryItem(item: 'sword' | 'axe' | 'brush') {
+  public selectInventoryItem(item: 'sword' | 'axe' | 'brush' | 'sampler') {
     if (item === 'axe') {
       if (!this.player.hasAxe && !this.saveData.hasAxe) return;
       this.player.hasAxe = true;
@@ -7669,6 +7887,10 @@ export class GameEngine {
     if (item === 'brush') {
       if (!this.player.hasBrush && !this.saveData.hasBrush) return;
       this.player.hasBrush = true;
+    }
+    if (item === 'sampler') {
+      if (!this.player.hasSampler && !this.saveData.hasSampler && this.level.theme !== 'wasteland') return;
+      this.player.hasSampler = true;
     }
     this.player.selectedItem = item;
     audio.playCoin();
@@ -8110,6 +8332,1118 @@ export class GameEngine {
     this.callbacks.onGameOver(cause);
   }
 
+  private updateRoostriaRocket(dt: number) {
+    const rocket = this.level.roostriaRocket;
+    if (!rocket) return;
+    const pieces = this.level.rocketPieces || [];
+    const p = this.player;
+    const pCenterX = p.x + p.width / 2;
+    const pCenterY = p.y + p.height / 2;
+
+    // 1. Collect any missing rocket pieces & gear
+    let collectedCount = 0;
+    for (const piece of pieces) {
+      if (piece.collected) {
+        collectedCount++;
+        continue;
+      }
+      const dist = Math.hypot(pCenterX - piece.x, pCenterY - piece.y);
+      if (dist < 42) {
+        piece.collected = true;
+        collectedCount++;
+        audio.playRocketPiecePickup(collectedCount);
+        this.addFloatingText(
+          `+1 ${piece.label.toUpperCase()} (${collectedCount}/${pieces.length})`,
+          piece.x,
+          piece.y - 24,
+          '#fde047'
+        );
+        for (let i = 0; i < 14; i++) {
+          const ang = (i / 14) * Math.PI * 2;
+          const spd = 45 + Math.random() * 85;
+          this.particles.push({
+            x: piece.x,
+            y: piece.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 30,
+            size: 3 + Math.random() * 2,
+            color: i % 2 === 0 ? '#fde047' : '#38bdf8',
+            life: 0.55,
+            maxLife: 0.55,
+            gravity: 140,
+          });
+        }
+        if (collectedCount >= pieces.length) {
+          this.addFloatingText(
+            '★ ALL 5 PIECES FOUND! RETURN TO THE ROCKET! ★',
+            pCenterX,
+            p.y - 44,
+            '#4ade80'
+          );
+        }
+      }
+    }
+
+    const distToRocketX = Math.abs(pCenterX - rocket.x);
+    const nearRocket = distToRocketX < 118 && p.y + p.height >= rocket.y - 52;
+    rocket.playerBracing = false;
+    rocket.buttonFlash += dt * 4;
+
+    if (rocket.state === 'broken') {
+      // Gentle smoke puffs drifting off the crashed broken hull
+      if (Math.random() < dt * 4.5) {
+        this.particles.push({
+          x: rocket.x + 14 + (Math.random() - 0.5) * 32,
+          y: rocket.y - 26 + (Math.random() - 0.5) * 14,
+          vx: -10 + Math.random() * 20,
+          vy: -26 - Math.random() * 24,
+          size: 5 + Math.random() * 4,
+          color: Math.random() < 0.3 ? '#fb923c' : '#94a3b8',
+          life: 0.9,
+          maxLife: 0.9,
+          gravity: -18,
+        });
+      }
+      // Once all 5 pieces are collected, returning near the rocket automatically begins fixing it!
+      if (pieces.length > 0 && collectedCount >= pieces.length && nearRocket) {
+        rocket.state = 'fixing';
+        rocket.fixProgress = 0;
+        this.rocketSparkTimer = 0;
+        audio.playRocketFix();
+        this.addFloatingText('FIXING ROCKET...', rocket.x, rocket.y - 98, '#38bdf8');
+      }
+    } else if (rocket.state === 'fixing') {
+      rocket.fixProgress = Math.min(1, rocket.fixProgress + dt * 0.58);
+      this.rocketSparkTimer -= dt;
+      if (this.rocketSparkTimer <= 0) {
+        this.rocketSparkTimer = 0.08;
+        for (let i = 0; i < 6; i++) {
+          this.particles.push({
+            x: rocket.x + (Math.random() - 0.5) * 76,
+            y: rocket.y - 20 - Math.random() * 28,
+            vx: (Math.random() - 0.5) * 140,
+            vy: -70 - Math.random() * 90,
+            size: 2.5 + Math.random() * 2,
+            color: i % 2 === 0 ? '#fde047' : '#38bdf8',
+            life: 0.35,
+            maxLife: 0.35,
+            gravity: 340,
+          });
+        }
+      }
+      if (rocket.fixProgress >= 1) {
+        rocket.state = 'fixed_tilted';
+        this.triggerScreenShake(5, 0.25);
+        this.addFloatingText('FIXED! HOLD → TO PUSH ROCKET UPRIGHT!', rocket.x, rocket.y - 106, '#4ade80');
+      }
+    } else if (rocket.state === 'fixed_tilted') {
+      const pushingToward =
+        nearRocket &&
+        (this.input.right || this.input.attack || (pCenterX > rocket.x + 12 && this.input.left));
+      if (pushingToward) {
+        rocket.playerBracing = true;
+        rocket.pushProgress = Math.min(1, rocket.pushProgress + dt * 0.48);
+        const eased = 1 - Math.pow(1 - rocket.pushProgress, 2.2);
+        rocket.tiltAngle = 1.18 * (1 - eased);
+        this.rocketPushCreakTimer -= dt;
+        if (this.rocketPushCreakTimer <= 0) {
+          this.rocketPushCreakTimer = 0.28;
+          audio.playRocketPushCreak();
+          this.addDustPuff(rocket.x + (Math.random() - 0.5) * 28, rocket.y, 2);
+          this.triggerScreenShake(2.2, 0.14);
+        }
+        if (rocket.pushProgress >= 1) {
+          rocket.tiltAngle = 0;
+          rocket.state = 'upright_ready';
+          rocket.playerBracing = false;
+          audio.playRocketUprightThud();
+          this.triggerScreenShake(8, 0.32);
+          this.addDustPuff(rocket.x - 24, rocket.y, 5);
+          this.addDustPuff(rocket.x + 24, rocket.y, 5);
+          this.addFloatingText('★ UPRIGHT! PRESS X / ▲ TO BOARD! ★', rocket.x, rocket.y - 186, '#fde047');
+        }
+      }
+    } else if (rocket.state === 'upright_ready') {
+      rocket.doorOpen = Math.min(1, rocket.doorOpen + dt * 2.6);
+    } else if (rocket.state === 'countdown') {
+      rocket.countdownTimer = Math.max(0, rocket.countdownTimer - dt);
+      const displayNum = Math.max(1, Math.ceil(rocket.countdownTimer));
+      if (rocket.countdownTimer > 0 && displayNum < rocket.lastBeepNum) {
+        rocket.lastBeepNum = displayNum;
+        audio.playRocketCountdownBeep(displayNum);
+        this.triggerScreenShake(2.2 + (5 - displayNum) * 1.1, 0.22);
+      }
+      if (rocket.countdownTimer <= 0) {
+        rocket.state = 'blastoff';
+        rocket.launchTimer = 0;
+        rocket.launchAltitude = 0;
+        this.rocketLaunchCompleteFired = false;
+        audio.playRocketBlastoff();
+        this.triggerScreenShake(12, 0.8);
+      }
+    } else if (rocket.state === 'blastoff') {
+      rocket.launchTimer += dt;
+      rocket.launchAltitude += (125 + rocket.launchTimer * rocket.launchTimer * 380) * dt;
+      this.triggerScreenShake(Math.min(11, 5 + rocket.launchTimer * 1.6), 0.16);
+      if (rocket.launchTimer >= 4.4 && !this.rocketLaunchCompleteFired) {
+        this.rocketLaunchCompleteFired = true;
+        this.handleLevelClear();
+      }
+    }
+  }
+
+  private damageZlorp(z: import('./types').ZlorpEnemy, amount: number) {
+    if (z.state === 'defeated') return;
+    z.health -= amount;
+    z.hurtTimer = 0.28;
+    z.mouthOpen = 1;
+    audio.playZlorpSquelch();
+    this.addFloatingText(`-${amount} ❤`, z.x + z.width / 2, z.y - 12, z.color === 'blue' ? '#38bdf8' : '#4ade80');
+    for (let i = 0; i < 8; i++) {
+      this.particles.push({
+        x: z.x + z.width / 2,
+        y: z.y + z.height / 2,
+        vx: (Math.random() - 0.5) * 140,
+        vy: -50 - Math.random() * 90,
+        size: 3 + Math.random() * 2.5,
+        color: z.color === 'blue' ? '#38bdf8' : '#4ade80',
+        life: 0.4,
+        maxLife: 0.4,
+        gravity: 260,
+      });
+    }
+    if (z.health <= 0) {
+      z.state = 'defeated';
+      this.recordDefeatedWorldEnemy(z.id);
+      this.addDefeatExplosion(z.x + z.width / 2, z.y + z.height / 2);
+      const bonus = z.isSpitter ? 18 : 10;
+      this.coinsEarnedThisLevel += bonus;
+      this.addFloatingText(`+${bonus} 🪙`, z.x + z.width / 2, z.y - 26, '#fde047');
+      this.callbacks.onActionStat?.('enemiesDefeated');
+      const entryId = z.isSpitter ? 'zlorp_spitter' : 'zlorp';
+      this.reportEncounter(entryId);
+      this.callbacks.onEnemyDefeated?.(entryId);
+      this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
+      this.triggerScreenShake(4.5, 0.16);
+    }
+  }
+
+  private updateZlorps(dt: number) {
+    const zlorps = this.level.zlorps;
+    if (!zlorps) return;
+    const p = this.player;
+    const pCx = p.x + p.width / 2;
+    const pCy = p.y + p.height / 2;
+
+    for (const z of zlorps) {
+      z.animTimer += dt;
+      if (z.hurtTimer > 0) z.hurtTimer = Math.max(0, z.hurtTimer - dt);
+
+      // Always update in-flight slime balls even if spitter was defeated
+      for (let i = z.slimeBalls.length - 1; i >= 0; i--) {
+        const b = z.slimeBalls[i];
+        b.life -= dt;
+        b.vy += 290 * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+
+        // Player hit check
+        if (b.life > 0 && p.invulnerableTimer <= 0 && !p.isDying) {
+          const dist = Math.hypot(b.x - pCx, b.y - pCy);
+          if (dist < b.radius + 16) {
+            if (p.isBlocking) {
+              audio.playShieldBlock();
+              this.callbacks.onActionStat?.('projectilesDeflected');
+              this.addFloatingText('BLOCKED!', pCx, p.y - 16, '#38bdf8');
+              p.invulnerableTimer = 0.3;
+            } else {
+              this.takeDamage(0.5, b.vx >= 0 ? 1 : -1, 'toxic_waste', 'poisoned');
+              this.inflictPoison('toxic_waste');
+              this.addFloatingText('TOXIC WASTE!', pCx, p.y - 26, '#bef264');
+            }
+            z.slimeBalls.splice(i, 1);
+            continue;
+          }
+        }
+        // Remove expired or off-ground slime balls
+        if (b.life <= 0 || b.y > this.level.worldHeight + 40) {
+          z.slimeBalls.splice(i, 1);
+        }
+      }
+
+      if (z.state === 'defeated') continue;
+
+      const zCx = z.x + z.width / 2;
+      const zCy = z.y + z.height / 2;
+      const dx = pCx - zCx;
+      const dy = pCy - zCy;
+      const dist = Math.hypot(dx, dy);
+
+      // Open mouth reactively whenever player comes close!
+      const closeMouthTarget = dist < 175 ? Math.min(1, (175 - dist) / 100) : 0;
+      const mouthTarget = z.state === 'windup' ? 1 : Math.max(closeMouthTarget, z.mouthOpen > 0.7 ? 0.5 : 0);
+      z.mouthOpen += (mouthTarget - z.mouthOpen) * Math.min(1, dt * 8);
+
+      // Patrol back and forth
+      if (z.state !== 'windup') {
+        const dir = z.facing === 'right' ? 1 : -1;
+        z.x += dir * z.speed * dt;
+        if (z.x <= z.patrolLeft) { z.x = z.patrolLeft; z.facing = 'right'; }
+        if (z.x >= z.patrolRight) { z.x = z.patrolRight; z.facing = 'left'; }
+        if (dist < 260) {
+          z.facing = dx >= 0 ? 'right' : 'left';
+        }
+      }
+
+      // Evolved Zlorps spit toxic waste slime balls!
+      if (z.isSpitter) {
+        z.spitCooldown -= dt;
+        if (z.state === 'windup') {
+          z.spitWindupTimer -= dt;
+          if (z.spitWindupTimer <= 0) {
+            const spdX = Math.max(-230, Math.min(230, dx * 1.15));
+            const spdY = -175 - Math.min(80, Math.max(0, -dy * 0.45));
+            z.slimeBalls.push({
+              id: `sb_${z.id}_${Math.random().toString(36).slice(2, 6)}`,
+              x: zCx + (z.facing === 'right' ? 16 : -16),
+              y: zCy - 2,
+              vx: Math.abs(spdX) < 85 ? (z.facing === 'right' ? 140 : -140) : spdX,
+              vy: spdY,
+              radius: 7.5,
+              color: z.color,
+              life: 2.8,
+            });
+            audio.playZlorpSpit();
+            z.state = 'patrol';
+            z.spitCooldown = 2.4 + Math.random() * 1.1;
+          }
+        } else if (dist < 380 && Math.abs(dy) < 160 && z.spitCooldown <= 0) {
+          z.state = 'windup';
+          z.spitWindupTimer = 0.52;
+          z.facing = dx >= 0 ? 'right' : 'left';
+          audio.playZlorpSquelch();
+        }
+      }
+
+      // Body collision: stomp from above defeats/hurts Zlorp, side contact hurts player!
+      if (!p.isDying && z.hurtTimer <= 0) {
+        const overlap =
+          p.x + p.width - 4 > z.x &&
+          p.x + 4 < z.x + z.width &&
+          p.y + p.height > z.y &&
+          p.y < z.y + z.height;
+        if (overlap) {
+          const isStomp = p.vy > 40 && p.y + p.height - p.vy * dt <= z.y + 18;
+          if (isStomp) {
+            p.vy = -340;
+            this.damageZlorp(z, 1);
+          } else if (p.invulnerableTimer <= 0) {
+            const knockDir = pCx >= zCx ? 1 : -1;
+            if (p.isBlocking) {
+              audio.playShieldBlock();
+              p.invulnerableTimer = 0.5;
+              p.vx = knockDir * 140;
+              this.addFloatingText('BLOCKED!', pCx, p.y - 16, '#38bdf8');
+            } else {
+              this.takeDamage(1, knockDir, 'zlorp', 'mauled');
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // --- World 10 (Stage 60 Boss Realm): Tiny Space Lizards & The Reptilian (40 Hearts, Beak-Only 3 DMG!) ---
+  private damageSpaceLizard(liz: SpaceLizardMinion, amount: number) {
+    if (liz.state === 'defeated' || liz.hurtTimer > 0) return;
+    liz.health = Math.max(0, liz.health - amount);
+    liz.hurtTimer = 0.28;
+    audio.playZlorpSquelch();
+    const cx = liz.x + liz.width / 2;
+    const cy = liz.y + liz.height / 2;
+    for (let i = 0; i < 8; i++) {
+      this.particles.push({
+        x: cx,
+        y: cy,
+        vx: (Math.random() - 0.5) * 160,
+        vy: -Math.random() * 110 - 20,
+        size: 3 + Math.random() * 2,
+        color: i % 2 === 0 ? '#10b981' : '#38bdf8',
+        life: 0.42,
+        maxLife: 0.42,
+      });
+    }
+    if (liz.health <= 0) {
+      liz.state = 'defeated';
+      this.callbacks.onEnemyDefeated?.('space_lizard');
+      this.addFloatingText('LIZARD DEFEATED!', cx, liz.y - 12, '#34d399');
+      this.triggerScreenShake(3, 0.12);
+    } else {
+      this.addFloatingText(`-${amount}`, cx, liz.y - 10, '#6ee7b7');
+      this.triggerScreenShake(2, 0.08);
+    }
+  }
+
+  private updateSpaceLizards(dt: number) {
+    const lizards = this.level.spaceLizards;
+    if (!lizards || lizards.length === 0) return;
+    const p = this.player;
+    const pCx = p.x + p.width / 2;
+
+    for (const liz of lizards) {
+      if (liz.state === 'defeated') continue;
+      liz.animTimer += dt;
+      if (liz.hurtTimer > 0) liz.hurtTimer = Math.max(0, liz.hurtTimer - dt);
+      if (liz.biteCooldown > 0) liz.biteCooldown = Math.max(0, liz.biteCooldown - dt);
+
+      const lCx = liz.x + liz.width / 2;
+      const dx = pCx - lCx;
+      const distX = Math.abs(dx);
+      const minX = (liz.arenaLeft ?? 0) + 12;
+      const maxX = (liz.arenaRight ?? this.level.worldWidth) - liz.width - 12;
+      const floorY = liz.arenaFloorY ?? 440;
+
+      // Apply gravity so spawned lizards drop cleanly onto the realm floor
+      liz.vy = Math.min(620, liz.vy + 980 * dt);
+      liz.y += liz.vy * dt;
+      if (liz.y + liz.height >= floorY) {
+        liz.y = floorY - liz.height;
+        liz.vy = 0;
+      }
+
+      if (liz.state === 'chase') {
+        liz.jawOpen += ((distX < 105 ? 0.65 : 0.12) - liz.jawOpen) * Math.min(1, dt * 8);
+        liz.facing = dx >= 0 ? 'right' : 'left';
+        const moveDir = dx >= 0 ? 1 : -1;
+        liz.x = Math.max(minX, Math.min(maxX, liz.x + moveDir * liz.speed * dt));
+
+        if (distX < 62 && liz.biteCooldown <= 0 && Math.abs(p.y + p.height - (liz.y + liz.height)) < 58) {
+          liz.state = 'bite_windup';
+          liz.stateTimer = 0.34;
+          audio.playLizardBite();
+        }
+      } else if (liz.state === 'bite_windup') {
+        liz.jawOpen = Math.min(1, liz.jawOpen + dt * 7);
+        liz.stateTimer -= dt;
+        if (liz.stateTimer <= 0) {
+          liz.state = 'biting';
+          liz.stateTimer = 0.24;
+          liz.vx = (liz.facing === 'right' ? 1 : -1) * 235;
+        }
+      } else if (liz.state === 'biting') {
+        liz.stateTimer -= dt;
+        liz.x = Math.max(minX, Math.min(maxX, liz.x + liz.vx * dt));
+        if (liz.stateTimer <= 0) {
+          liz.state = 'chase';
+          liz.vx = 0;
+          liz.biteCooldown = 1.1;
+          liz.jawOpen = 0.15;
+        }
+      }
+
+      // Stomp defeats/hurts lizard; body/bite contact deals 0.5 heart bite damage!
+      if (!p.isDying && liz.hurtTimer <= 0) {
+        const overlap =
+          p.x + p.width - 4 > liz.x &&
+          p.x + 4 < liz.x + liz.width &&
+          p.y + p.height > liz.y &&
+          p.y < liz.y + liz.height;
+        if (overlap) {
+          const isStomp = p.vy > 40 && p.y + p.height - p.vy * dt <= liz.y + 18;
+          if (isStomp) {
+            p.vy = -345;
+            this.damageSpaceLizard(liz, 1);
+          } else if (p.invulnerableTimer <= 0) {
+            const knockDir = pCx >= lCx ? 1 : -1;
+            if (p.isBlocking) {
+              audio.playShieldBlock();
+              p.invulnerableTimer = 0.45;
+              p.vx = knockDir * 150;
+              this.addFloatingText('BLOCKED!', pCx, p.y - 16, '#38bdf8');
+            } else {
+              audio.playLizardBite();
+              this.takeDamage(0.5, knockDir, 'space_lizard', 'mauled');
+              this.addFloatingText('CHOMP!', pCx, p.y - 24, '#22d3ee');
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private damageReptilianBoss(rb: ReptilianBoss, dmg: number) {
+    if (rb.state === 'defeated' || rb.invulnerableTimer > 0) return;
+    rb.health = Math.max(0, rb.health - dmg);
+    rb.invulnerableTimer = 0.42;
+    rb.hurtTimer = 0.25;
+    rb.phase = rb.health <= 20 ? 2 : 1;
+    audio.playBossHit(Math.max(1, Math.round((rb.maxHealth - rb.health) / 6)));
+    this.triggerScreenShake(5.5, 0.16);
+
+    const cx = rb.x + rb.width / 2;
+    const cy = rb.y + rb.height * 0.45;
+    for (let i = 0; i < 12; i++) {
+      this.particles.push({
+        x: cx + (Math.random() - 0.5) * 32,
+        y: cy + (Math.random() - 0.5) * 32,
+        vx: (Math.random() - 0.5) * 210,
+        vy: -Math.random() * 140 - 30,
+        size: 3.5 + Math.random() * 2.5,
+        color: i % 3 === 0 ? '#fde047' : i % 2 === 0 ? '#10b981' : '#38bdf8',
+        life: 0.48,
+        maxLife: 0.48,
+      });
+    }
+    this.addFloatingText(`-${dmg} BEAK!`, cx, rb.y - 16, '#fde047');
+
+    if (rb.health <= 0) {
+      rb.state = 'defeated';
+      rb.defeatTimer = 0;
+      rb.venomGlobs = [];
+      rb.slashArcs = [];
+      audio.playBossDefeat();
+      audio.playReptilianRoar();
+      this.triggerScreenShake(12, 0.7);
+      // Clear any leftover summoned minions on boss defeat
+      if (this.level.zlorps) {
+        this.level.zlorps.forEach(z => { if (z.fromBossSummon) z.state = 'defeated'; });
+      }
+      if (this.level.spaceLizards) {
+        this.level.spaceLizards.forEach(l => { if (l.fromBossSummon) l.state = 'defeated'; });
+      }
+      this.callbacks.onEnemyDefeated?.('the_reptilian');
+      this.addFloatingText('★ THE REPTILIAN DEFEATED! ★', cx, rb.y - 36, '#34d399');
+    }
+  }
+
+  private spawnReptilianSummons(rb: ReptilianBoss) {
+    if (!this.level.zlorps) this.level.zlorps = [];
+    if (!this.level.spaceLizards) this.level.spaceLizards = [];
+    rb.summonWaveCount += 1;
+
+    const kind: 'zlorps' | 'lizards' | 'both' =
+      rb.phase === 2 && rb.summonWaveCount % 2 === 0
+        ? 'both'
+        : rb.summonWaveCount % 2 === 1
+          ? 'zlorps'
+          : 'lizards';
+    rb.summonKind = kind;
+    rb.maxSummonTime = rb.phase === 2 ? 14 : 16;
+    rb.summonTimer = rb.maxSummonTime;
+
+    audio.playReptilianSummon();
+    this.triggerScreenShake(6, 0.25);
+
+    const spawnBurst = (bx: number, by: number, colorA: string, colorB: string) => {
+      for (let i = 0; i < 12; i++) {
+        this.particles.push({
+          x: bx,
+          y: by,
+          vx: (Math.random() - 0.5) * 180,
+          vy: -Math.random() * 140 - 30,
+          size: 3.5 + Math.random() * 2.5,
+          color: i % 2 === 0 ? colorA : colorB,
+          life: 0.55,
+          maxLife: 0.55,
+        });
+      }
+    };
+
+    const arenaMid = (rb.arenaLeft + rb.arenaRight) / 2;
+
+    if (kind === 'zlorps' || kind === 'both') {
+      const count = kind === 'both' ? 1 : 2;
+      for (let i = 0; i < count; i++) {
+        const sx = arenaMid - 140 + i * 240;
+        const zColor: 'blue' | 'green' = i % 2 === 0 ? 'green' : 'blue';
+        this.level.zlorps.push({
+          id: `rb_zl_${rb.summonWaveCount}_${i}_${Date.now()}`,
+          x: Math.max(rb.arenaLeft + 40, Math.min(rb.arenaRight - 80, sx)),
+          y: rb.arenaFloorY - 36,
+          vx: 0,
+          vy: 0,
+          width: 38,
+          height: 34,
+          patrolLeft: rb.arenaLeft + 24,
+          patrolRight: rb.arenaRight - 64,
+          facing: sx < this.player.x ? 'right' : 'left',
+          color: zColor,
+          isSpitter: false,
+          health: 3,
+          maxHealth: 3,
+          speed: 74,
+          state: 'patrol',
+          mouthOpen: 0,
+          animTimer: i * 0.7,
+          spitCooldown: 99,
+          spitWindupTimer: 0,
+          hurtTimer: 0,
+          slimeBalls: [],
+          fromBossSummon: true,
+        });
+        spawnBurst(sx + 18, rb.arenaFloorY - 22, '#38bdf8', '#22c55e');
+      }
+      this.reportEncounter('zlorp');
+    }
+
+    if (kind === 'lizards' || kind === 'both') {
+      const count = kind === 'both' ? 2 : 2;
+      for (let i = 0; i < count; i++) {
+        const sx = arenaMid - 190 + i * 320;
+        this.level.spaceLizards.push({
+          id: `rb_liz_${rb.summonWaveCount}_${i}_${Date.now()}`,
+          x: Math.max(rb.arenaLeft + 40, Math.min(rb.arenaRight - 80, sx)),
+          y: rb.arenaFloorY - 68,
+          vx: 0,
+          vy: -120,
+          width: 34,
+          height: 32,
+          facing: sx < this.player.x ? 'right' : 'left',
+          health: 3,
+          maxHealth: 3,
+          speed: rb.phase === 2 ? 128 : 112,
+          state: 'chase',
+          stateTimer: 0,
+          biteCooldown: 0.9,
+          hurtTimer: 0,
+          animTimer: i * 0.5,
+          jawOpen: 0.2,
+          fromBossSummon: true,
+          arenaLeft: rb.arenaLeft,
+          arenaRight: rb.arenaRight,
+          arenaFloorY: rb.arenaFloorY,
+        });
+        spawnBurst(sx + 17, rb.arenaFloorY - 40, '#10b981', '#22d3ee');
+      }
+      this.reportEncounter('space_lizard');
+    }
+
+    const label =
+      kind === 'both'
+        ? 'DEFEAT ZLORPS & SPACE LIZARDS!'
+        : kind === 'zlorps'
+          ? 'DEFEAT THE SUMMONED ZLORPS!'
+          : 'DEFEAT THE SPACE LIZARDS!';
+    this.addFloatingText(label, rb.x + rb.width / 2, rb.y - 26, '#fde047');
+  }
+
+  private getActiveReptilianMinionCount(): number {
+    let count = 0;
+    if (this.level.zlorps) {
+      for (const z of this.level.zlorps) {
+        if (z.fromBossSummon && z.state !== 'defeated') count++;
+      }
+    }
+    if (this.level.spaceLizards) {
+      for (const l of this.level.spaceLizards) {
+        if (l.fromBossSummon && l.state !== 'defeated') count++;
+      }
+    }
+    return count;
+  }
+
+  private updateReptilianBoss(dt: number) {
+    const rb = this.level.reptilianBoss;
+    if (!rb) return;
+    const p = this.player;
+    const pCx = p.x + p.width / 2;
+    const pCy = p.y + p.height / 2;
+    const rbCx = rb.x + rb.width / 2;
+    const rbCy = rb.y + rb.height / 2;
+
+    rb.animTimer += dt;
+    if (rb.invulnerableTimer > 0) rb.invulnerableTimer = Math.max(0, rb.invulnerableTimer - dt);
+    if (rb.hurtTimer > 0) rb.hurtTimer = Math.max(0, rb.hurtTimer - dt);
+    if (rb.doomShockwaveTimer > 0) rb.doomShockwaveTimer = Math.max(0, rb.doomShockwaveTimer - dt);
+
+    // Update slash arcs
+    for (let i = rb.slashArcs.length - 1; i >= 0; i--) {
+      const arc = rb.slashArcs[i];
+      arc.life -= dt;
+      arc.x += (arc.facing === 'right' ? 1 : -1) * 190 * dt;
+      if (arc.life <= 0) rb.slashArcs.splice(i, 1);
+    }
+
+    // Update in-flight venom globs even if boss finishes an attack or falls
+    for (let i = rb.venomGlobs.length - 1; i >= 0; i--) {
+      const g = rb.venomGlobs[i];
+      g.life -= dt;
+      g.vy += 320 * dt;
+      g.x += g.vx * dt;
+      g.y += g.vy * dt;
+
+      if (g.life > 0 && p.invulnerableTimer <= 0 && !p.isDying) {
+        const dist = Math.hypot(g.x - pCx, g.y - pCy);
+        if (dist < g.radius + 17) {
+          if (p.isBlocking) {
+            audio.playShieldBlock();
+            this.callbacks.onActionStat?.('projectilesDeflected');
+            this.addFloatingText('BLOCKED!', pCx, p.y - 16, '#38bdf8');
+            p.invulnerableTimer = 0.35;
+          } else {
+            this.takeDamage(0.5, g.vx >= 0 ? 1 : -1, 'reptilian_venom', 'poisoned');
+            this.inflictPoison('reptilian_venom');
+            this.addFloatingText('VENOM!', pCx, p.y - 26, '#c084fc');
+          }
+          rb.venomGlobs.splice(i, 1);
+          continue;
+        }
+      }
+      if (g.life <= 0 || g.y > this.level.worldHeight + 40) {
+        rb.venomGlobs.splice(i, 1);
+      }
+    }
+
+    if (rb.state === 'defeated') {
+      rb.defeatTimer += dt;
+      return;
+    }
+
+    // Activate boss realm when the player crosses the gateway!
+    if (!rb.activated) {
+      if (p.x >= rb.arenaLeft + 26) {
+        rb.activated = true;
+        rb.state = 'roar_intro';
+        rb.stateTimer = 1.65;
+        rb.facing = 'left';
+        audio.playReptilianRoar();
+        this.reportEncounter('the_reptilian');
+        this.triggerScreenShake(9, 0.5);
+        this.addFloatingText('★ REALM OF THE REPTILIAN ★', rbCx - 80, rb.y - 36, '#34d399');
+        this.addFloatingText('PECK WITH BEAK ONLY (3 DMG)!', pCx, p.y - 30, '#fde047');
+      }
+      return;
+    }
+
+    // Seal player inside the Boss Realm until The Reptilian is defeated
+    if (p.x < rb.arenaLeft + 6) {
+      p.x = rb.arenaLeft + 6;
+      if (p.vx < 0) p.vx = 0;
+    }
+    if (p.x + p.width > rb.arenaRight - 6) {
+      p.x = rb.arenaRight - p.width - 6;
+      if (p.vx > 0) p.vx = 0;
+    }
+
+    const dx = pCx - rbCx;
+    const distX = Math.abs(dx);
+    const speedScale = rb.phase === 2 ? 1.24 : 1;
+
+    switch (rb.state) {
+      case 'roar_intro':
+        rb.jawOpen = Math.min(1, rb.jawOpen + dt * 4.5);
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          rb.state = 'idle';
+          rb.stateTimer = 0.8;
+          rb.jawOpen = 0.1;
+        }
+        break;
+
+      case 'idle':
+        rb.facing = dx >= 0 ? 'right' : 'left';
+        rb.jawOpen += (0.1 - rb.jawOpen) * Math.min(1, dt * 6);
+        rb.clawSwing *= Math.max(0, 1 - dt * 8);
+        rb.attackCooldown -= dt;
+        if (rb.attackCooldown <= 0) {
+          // Cycle: claw slash -> venom spit -> summon Zlorps/lizards -> claw slash -> venom spit...
+          const cycle = rb.attackPatternIndex % 4;
+          rb.attackPatternIndex += 1;
+          if (cycle === 0) {
+            rb.state = 'stalk';
+            rb.stateTimer = 1.1;
+          } else if (cycle === 1) {
+            rb.state = 'prepare_venom';
+            rb.stateTimer = 0.72;
+            rb.facing = dx >= 0 ? 'right' : 'left';
+            audio.playReptilianRoar();
+          } else if (cycle === 2) {
+            rb.state = 'prepare_summon';
+            rb.stateTimer = 0.9;
+            audio.playReptilianSummon();
+            this.addFloatingText('SUMMONING MINIONS!', rbCx, rb.y - 24, '#38bdf8');
+          } else {
+            rb.state = 'stalk';
+            rb.stateTimer = 0.85;
+          }
+        }
+        break;
+
+      case 'stalk':
+        rb.facing = dx >= 0 ? 'right' : 'left';
+        rb.x = Math.max(
+          rb.arenaLeft + 24,
+          Math.min(rb.arenaRight - rb.width - 24, rb.x + (dx >= 0 ? 1 : -1) * 145 * speedScale * dt)
+        );
+        rb.stateTimer -= dt;
+        if (distX < 135 || rb.stateTimer <= 0) {
+          rb.state = 'prepare_claw';
+          rb.stateTimer = rb.phase === 2 ? 0.48 : 0.62;
+          rb.facing = dx >= 0 ? 'right' : 'left';
+        }
+        break;
+
+      case 'prepare_claw':
+        rb.clawSwing = Math.max(-1, rb.clawSwing - dt * 4);
+        rb.jawOpen = Math.min(0.85, rb.jawOpen + dt * 4);
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          rb.state = 'clawing';
+          rb.stateTimer = 0.36;
+          audio.playReptilianSlash();
+          const dir = rb.facing === 'right' ? 1 : -1;
+          rb.vx = dir * 320 * speedScale;
+          rb.slashArcs.push({
+            x: rbCx + dir * 48,
+            y: rbCy + 4,
+            facing: rb.facing,
+            life: 0.34,
+            maxLife: 0.34,
+          });
+          this.triggerScreenShake(5, 0.14);
+        }
+        break;
+
+      case 'clawing':
+        rb.clawSwing = Math.min(1.2, rb.clawSwing + dt * 11);
+        rb.x = Math.max(rb.arenaLeft + 24, Math.min(rb.arenaRight - rb.width - 24, rb.x + rb.vx * dt));
+        rb.stateTimer -= dt;
+        // Claw strike hitbox check
+        if (!p.isDying && p.invulnerableTimer <= 0) {
+          const dir = rb.facing === 'right' ? 1 : -1;
+          const clawX = dir > 0 ? rb.x + rb.width - 18 : rb.x - 56;
+          const clawW = 74;
+          if (
+            p.x + p.width > clawX &&
+            p.x < clawX + clawW &&
+            p.y + p.height > rb.y + 16 &&
+            p.y < rb.y + rb.height
+          ) {
+            if (p.isBlocking) {
+              audio.playShieldBlock();
+              p.invulnerableTimer = 0.5;
+              p.vx = dir * 180;
+              this.addFloatingText('BLOCKED!', pCx, p.y - 16, '#38bdf8');
+            } else {
+              this.takeDamage(1, dir, 'the_reptilian', 'mauled');
+              this.addFloatingText('SLASH!', pCx, p.y - 24, '#34d399');
+            }
+          }
+        }
+        if (rb.stateTimer <= 0) {
+          rb.state = 'idle';
+          rb.vx = 0;
+          rb.clawSwing = 0;
+          rb.jawOpen = 0.1;
+          rb.attackCooldown = rb.phase === 2 ? 0.95 : 1.35;
+        }
+        break;
+
+      case 'prepare_venom':
+        rb.facing = dx >= 0 ? 'right' : 'left';
+        rb.jawOpen = Math.min(1, rb.jawOpen + dt * 5);
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          rb.state = 'spitting_venom';
+          rb.stateTimer = 0.42;
+          audio.playReptilianVenomSpit();
+          const dir = rb.facing === 'right' ? 1 : -1;
+          const mouthX = rbCx + dir * 34;
+          const mouthY = rb.y + 30;
+          const globCount = rb.phase === 2 ? 3 : 2;
+          for (let i = 0; i < globCount; i++) {
+            const spread = (i - (globCount - 1) / 2) * 75;
+            rb.venomGlobs.push({
+              id: `rv_${Date.now()}_${i}`,
+              x: mouthX,
+              y: mouthY,
+              vx: Math.max(-360, Math.min(360, dir * Math.max(185, Math.min(310, distX * 0.9)) + spread)),
+              vy: -195 - i * 28,
+              radius: 9.5,
+              life: 3.1,
+            });
+          }
+        }
+        break;
+
+      case 'spitting_venom':
+        rb.stateTimer -= dt;
+        rb.jawOpen = Math.max(0.1, rb.jawOpen - dt * 2.5);
+        if (rb.stateTimer <= 0) {
+          rb.state = 'idle';
+          rb.attackCooldown = rb.phase === 2 ? 1.0 : 1.45;
+        }
+        break;
+
+      case 'prepare_summon':
+        rb.jawOpen = Math.min(1, rb.jawOpen + dt * 3.2);
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          this.spawnReptilianSummons(rb);
+          rb.state = 'waiting_summons';
+        }
+        break;
+
+      case 'waiting_summons': {
+        rb.facing = dx >= 0 ? 'right' : 'left';
+        const remaining = this.getActiveReptilianMinionCount();
+        rb.summonTimer -= dt;
+        if (remaining <= 0) {
+          // Player defeated ALL minions in time! Charge shatters -> Boss stunned & wide open!
+          rb.state = 'stunned';
+          rb.stateTimer = 4.2;
+          audio.playBossStunKnockdown();
+          this.triggerScreenShake(7, 0.3);
+          this.addFloatingText('★ CHARGE BROKEN! PECK HIM! (3 DMG) ★', rbCx, rb.y - 26, '#fde047');
+        } else if (rb.summonTimer <= 0) {
+          // Timer expired before minions defeated -> DEVASTATING DOOM BLAST!
+          rb.state = 'summon_doom_blast';
+          rb.stateTimer = 1.0;
+          rb.doomShockwaveTimer = 0.95;
+          audio.playReptilianRoar();
+          this.triggerScreenShake(14, 0.55);
+          this.addFloatingText('★ REPTILIAN BLAST! ★', rbCx, rb.y - 28, '#f43f5e');
+          if (!p.isDying && p.invulnerableTimer <= 0) {
+            if (p.isBlocking) {
+              audio.playShieldBlock();
+              this.takeDamage(0.5, pCx >= rbCx ? 1 : -1, 'the_reptilian', 'mauled');
+              this.addFloatingText('PARTIAL BLOCK!', pCx, p.y - 18, '#38bdf8');
+            } else {
+              this.takeDamage(2, pCx >= rbCx ? 1 : -1, 'the_reptilian', 'mauled');
+              this.inflictPoison('reptilian_venom');
+            }
+          }
+          // Despawn old wave minions after blast so next wave is fresh
+          if (this.level.zlorps) {
+            this.level.zlorps.forEach(z => { if (z.fromBossSummon) z.state = 'defeated'; });
+          }
+          if (this.level.spaceLizards) {
+            this.level.spaceLizards.forEach(l => { if (l.fromBossSummon) l.state = 'defeated'; });
+          }
+        }
+        break;
+      }
+
+      case 'summon_doom_blast':
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          rb.state = 'idle';
+          rb.attackCooldown = 1.4;
+          rb.jawOpen = 0.1;
+        }
+        break;
+
+      case 'stunned':
+        rb.jawOpen = 0.25;
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          rb.state = 'idle';
+          rb.attackCooldown = 0.9;
+        }
+        break;
+    }
+
+    // Contact / stomp check against The Reptilian (stomping does NOT hurt him — BEAK ONLY!)
+    if (!p.isDying && rb.state !== 'roar_intro') {
+      const overlap =
+        p.x + p.width - 6 > rb.x + 8 &&
+        p.x + 6 < rb.x + rb.width - 8 &&
+        p.y + p.height > rb.y + 10 &&
+        p.y < rb.y + rb.height;
+      if (overlap) {
+        const isStomp = p.vy > 40 && p.y + p.height - p.vy * dt <= rb.y + 28;
+        if (isStomp) {
+          p.vy = -370;
+          audio.playRockSmash();
+          this.addFloatingText('PECK WITH BEAK! (3 DMG)', rbCx, rb.y - 16, '#38bdf8');
+        } else if (rb.state !== 'stunned' && p.invulnerableTimer <= 0) {
+          const knockDir = pCx >= rbCx ? 1 : -1;
+          if (p.isBlocking) {
+            audio.playShieldBlock();
+            p.invulnerableTimer = 0.45;
+            p.vx = knockDir * 160;
+          } else {
+            this.takeDamage(1, knockDir, 'the_reptilian', 'mauled');
+          }
+        }
+      }
+    }
+  }
+
+  private updateGeysers(dt: number) {
+    const geysers = this.level.geysers;
+    if (!geysers) return;
+    const p = this.player;
+    const pCx = p.x + p.width / 2;
+    const pCy = p.y + p.height / 2;
+
+    for (const g of geysers) {
+      g.timer -= dt;
+      if (g.state === 'dormant') {
+        if (g.timer <= 0) {
+          g.state = 'bubbling';
+          g.timer = g.warningDuration;
+        }
+      } else if (g.state === 'bubbling') {
+        if (Math.random() < dt * 10) {
+          g.fumeParticles.push({
+            x: g.x + (Math.random() - 0.5) * 20,
+            y: g.y - g.height,
+            vx: (Math.random() - 0.5) * 28,
+            vy: -36 - Math.random() * 44,
+            radius: 4 + Math.random() * 4,
+            life: 0.55,
+            maxLife: 0.55,
+          });
+        }
+        if (g.timer <= 0) {
+          g.state = 'erupting';
+          g.timer = g.eruptDuration;
+          if (Math.abs(pCx - g.x) < 420) {
+            audio.playGeyserHiss();
+            this.triggerProximityShake(g.x, g.y, 4.5, 0.25, 420);
+          }
+        }
+      } else if (g.state === 'erupting') {
+        if (Math.random() < dt * 26) {
+          g.fumeParticles.push({
+            x: g.x + (Math.random() - 0.5) * 22,
+            y: g.y - g.height + 2,
+            vx: (Math.random() - 0.5) * 40,
+            vy: -165 - Math.random() * 90,
+            radius: 7 + Math.random() * 8,
+            life: 0.72,
+            maxLife: 0.72,
+          });
+        }
+        // Toxic fume column damages player & inflicts toxic waste!
+        if (p.invulnerableTimer <= 0 && !p.isDying) {
+          const hitX = Math.abs(pCx - g.x) < 26;
+          const hitY = pCy > g.y - g.height - g.plumeHeight && pCy < g.y - 6;
+          if (hitX && hitY) {
+            this.takeDamage(1, pCx >= g.x ? 1 : -1, 'geyser', 'poisoned');
+            this.inflictPoison('toxic_waste');
+            this.player.vy = -260;
+            this.addFloatingText('TOXIC FUMES!', pCx, p.y - 24, '#bef264');
+          }
+        }
+        if (g.timer <= 0) {
+          g.state = 'cooldown';
+          g.timer = g.cooldownDuration;
+        }
+      } else if (g.state === 'cooldown') {
+        if (g.timer <= 0) {
+          g.state = 'dormant';
+          g.timer = g.dormantDuration;
+        }
+      }
+
+      // Advance fume particles
+      for (let i = g.fumeParticles.length - 1; i >= 0; i--) {
+        const fp = g.fumeParticles[i];
+        fp.life -= dt;
+        fp.x += fp.vx * dt;
+        fp.y += fp.vy * dt;
+        fp.radius += dt * 10;
+        if (fp.life <= 0) g.fumeParticles.splice(i, 1);
+      }
+    }
+  }
+
+  public trySampleNearby(): boolean {
+    const nodes = this.level.sampleNodes;
+    if (!nodes) return false;
+    const p = this.player;
+    const pCx = p.x + p.width / 2;
+    const pCy = p.y + p.height / 2;
+
+    let closest: import('./types').SpaceSampleNode | null = null;
+    let bestDist = 86;
+    for (const node of nodes) {
+      if (!node.present || node.collected) continue;
+      const d = Math.hypot(pCx - node.x, pCy - node.y);
+      if (d < bestDist) {
+        bestDist = d;
+        closest = node;
+      }
+    }
+    if (!closest) return false;
+
+    closest.collected = true;
+    p.hasSampler = true;
+    p.isSampling = true;
+    p.samplerTimer = 0.6;
+    p.facing = closest.x >= pCx ? 'right' : 'left';
+    this.activeSampleTargetId = closest.id;
+
+    const sample = getSampleById(closest.sampleId);
+    if (!sample) return true;
+
+    const rarityOrder = RARITY_META[sample.rarity].order;
+    audio.playSamplerScan(rarityOrder);
+
+    const prevDiscovered = Array.isArray(this.saveData.discoveredSamples) ? this.saveData.discoveredSamples : [];
+    const isNew = !prevDiscovered.includes(sample.id);
+    const nextDiscovered = isNew ? [...prevDiscovered, sample.id].slice(0, 70) : prevDiscovered;
+    const prevInv = this.saveData.sampleInventory || {};
+    const nextInv = { ...prevInv, [sample.id]: Math.min(999, (prevInv[sample.id] || 0) + 1) };
+
+    this.saveData.hasSampler = true;
+    this.saveData.discoveredSamples = nextDiscovered;
+    this.saveData.sampleInventory = nextInv;
+    this.callbacks.onSaveDataUpdate?.({
+      hasSampler: true,
+      discoveredSamples: nextDiscovered,
+      sampleInventory: nextInv,
+    });
+
+    this.addFloatingText(
+      isNew
+        ? `★ NEW! ${sample.name.toUpperCase()} (${RARITY_META[sample.rarity].label})`
+        : `+1 ${sample.name.toUpperCase()}`,
+      closest.x,
+      closest.y - 26,
+      RARITY_META[sample.rarity].glowHex
+    );
+
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const spd = 40 + Math.random() * 85;
+      this.particles.push({
+        x: closest.x,
+        y: closest.y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        size: 2.5 + Math.random() * 2.5,
+        color: i % 2 === 0 ? sample.color : sample.accent,
+        life: 0.55,
+        maxLife: 0.55,
+      });
+    }
+    return true;
+  }
+
+  private updateSampleNodes(dt: number) {
+    const nodes = this.level.sampleNodes;
+    if (!nodes) return;
+    for (const node of nodes) {
+      if (!node.present || node.collected) continue;
+      if (Math.random() < dt * 2.2) {
+        const def = getSampleById(node.sampleId);
+        this.particles.push({
+          x: node.x + (Math.random() - 0.5) * 18,
+          y: node.y + (Math.random() - 0.5) * 14,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -20 - Math.random() * 22,
+          size: 2,
+          color: def ? def.accent : '#67e8f9',
+          life: 0.5,
+          maxLife: 0.5,
+        });
+      }
+    }
+  }
+
   private handleLevelClear() {
     this.isPaused = true;
     audio.playLevelClear();
@@ -8118,11 +9452,12 @@ export class GameEngine {
       this.callbacks.onActionStat?.('levelsClearedWithoutDamage');
     }
 
-    if (this.level.id === 45) {
-      // Level 45 finishes The Swamp Lands and displays the "TO BE CONTINUED..." finale sign!
+    if (this.level.id === 60) {
+      // Conquered all 15 stages of The Roostria Planet — trigger Farmer Jed rematch / THE END finale!
       audio.playVictory();
       this.callbacks.onVictory(this.coinsEarnedThisLevel);
     } else {
+      // Level 45 clears smoothly into World 10: The Roostria Planet!
       // Level 30 clears smoothly without an end cutscene and unlocks World 7: the Desert lands!
       // Level 15 triggers Teen Chicken evolution inside World 4 (unless already replaying as an adult!)
       const nextLevel = this.level.id + 1;

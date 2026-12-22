@@ -21,7 +21,7 @@ interface TouchControlsProps {
   canAttack: boolean;
   stage?: GrowthStage;
   hasAxe?: boolean;
-  selectedItem?: 'sword' | 'axe' | 'brush';
+  selectedItem?: 'sword' | 'axe' | 'brush' | 'sampler';
   hasShield?: boolean;
   biome?: string;
   onRaft?: boolean;

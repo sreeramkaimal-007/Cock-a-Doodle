@@ -18,6 +18,12 @@ export type DeathCause =
   | 'boulder'
   | 'ocean_rock'
   | 'pit'
+  | 'zlorp'
+  | 'toxic_waste'
+  | 'geyser'
+  | 'the_reptilian'
+  | 'reptilian_venom'
+  | 'space_lizard'
   | 'generic';
 
 export type PlayerHurtEffect =
@@ -444,6 +450,120 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
         loadingTitle: 'CRUNCH IN THE CYPRESS MARSH!',
         headline: 'SNAPPED BY AN ALLIGATOR!',
         subtitle: 'Broad armored jaws popped straight out of the murky emerald water!',
+      },
+    ],
+  },
+  zlorp: {
+    badge: 'ALIEN ZLORP AMBUSH',
+    tip: 'Zlorps open their mouths when you get close — dodge evolved spitters or slash them cleanly!',
+    accentColor: '#38bdf8',
+    borderColor: '#0284c7',
+    iconType: 'poison',
+    variants: [
+      {
+        loadingTitle: 'SLURPED BY A ZLORP!',
+        headline: 'TENTACLE-TANGLED!',
+        subtitle: 'A squishy alien Zlorp snapped its jaws and tentacles right around you!',
+      },
+      {
+        loadingTitle: 'OUT-SLIMED ON ROOSTRIA!',
+        headline: 'ZLORPED!',
+        subtitle: 'Those wiggling alien tentacles move faster than they look!',
+      },
+    ],
+  },
+  toxic_waste: {
+    badge: 'ALIEN TOXIC WASTE',
+    tip: 'Toxic slime balls & geyser fumes burn just like poison — dodge green blobs or block with your shield!',
+    accentColor: '#a3e635',
+    borderColor: '#65a30d',
+    iconType: 'poison',
+    variants: [
+      {
+        loadingTitle: 'MELTED BY TOXIC WASTE!',
+        headline: 'TOXIC OVERLOAD!',
+        subtitle: 'Radioactive alien slime drained your very last heart!',
+      },
+      {
+        loadingTitle: 'BIOHAZARD KNOCKOUT!',
+        headline: 'SOAKED IN TOXIC WASTE!',
+        subtitle: 'Bubbling green Roostrian ooze overwhelmed your feathers!',
+      },
+    ],
+  },
+  the_reptilian: {
+    badge: 'THE REPTILIAN · BOSS',
+    tip: 'Only your BEAK hurts The Reptilian (3 damage per peck)! Clear his summoned Zlorps & space lizards before his charge finishes!',
+    accentColor: '#38bdf8',
+    borderColor: '#10b981',
+    iconType: 'claw',
+    variants: [
+      {
+        loadingTitle: 'SLASHED BY THE REPTILIAN!',
+        headline: 'TORN BY ALIEN CLAWS!',
+        subtitle: 'The giant green-and-blue Reptilian struck you down inside his realm!',
+      },
+      {
+        loadingTitle: 'OUTMATCHED IN THE REALM!',
+        headline: 'THE REPTILIAN WINS!',
+        subtitle: 'Peck with your beak (3 DMG) and clear his minions before he unleashes his blast!',
+      },
+    ],
+  },
+  reptilian_venom: {
+    badge: 'REPTILIAN VENOM',
+    tip: 'Dodge The Reptilian’s glowing venom globs or block with your shield before VENOM drains your hearts!',
+    accentColor: '#34d399',
+    borderColor: '#7c3aed',
+    iconType: 'poison',
+    variants: [
+      {
+        loadingTitle: 'DRAINED BY ALIEN VENOM!',
+        headline: 'VENOM OVERLOAD!',
+        subtitle: 'The Reptilian’s searing green-blue venom took your very last heart!',
+      },
+      {
+        loadingTitle: 'VENOMOUS KNOCKOUT!',
+        headline: 'POISONED BY THE REPTILIAN!',
+        subtitle: 'That corrosive space-reptile venom burned right through your feathers!',
+      },
+    ],
+  },
+  space_lizard: {
+    badge: 'TINY SPACE LIZARD',
+    tip: 'Defeat the summoned space lizards quickly with your beak or a stomp before The Reptilian finishes charging!',
+    accentColor: '#22d3ee',
+    borderColor: '#059669',
+    iconType: 'claw',
+    variants: [
+      {
+        loadingTitle: 'CHOMPED BY A SPACE LIZARD!',
+        headline: 'NIPPED BY MINIONS!',
+        subtitle: 'One of The Reptilian’s tiny green-and-blue lizards snapped you up!',
+      },
+      {
+        loadingTitle: 'SWARMED IN THE REALM!',
+        headline: 'TINY TEETH, BIG BITE!',
+        subtitle: 'Stomp or peck those biting space lizards before the boss blast hits!',
+      },
+    ],
+  },
+  geyser: {
+    badge: 'TOXIC FUME GEYSER',
+    tip: 'Watch for bubbling lime glow inside the crater — sprint past before the toxic fumes erupt!',
+    accentColor: '#bef264',
+    borderColor: '#84cc16',
+    iconType: 'poison',
+    variants: [
+      {
+        loadingTitle: 'BLASTED BY TOXIC FUMES!',
+        headline: 'GEYSER-ROASTED!',
+        subtitle: 'A boiling Roostrian geyser launched you straight into a cloud of toxic gas!',
+      },
+      {
+        loadingTitle: 'PUFF! UP IN TOXIC SMOKE!',
+        headline: 'GASSING OUT!',
+        subtitle: 'You stepped right over an erupting crater of glowing toxic fumes!',
       },
     ],
   },

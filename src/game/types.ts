@@ -25,6 +25,7 @@ export type GameScreen =
   | 'QUESTS_BADGES'
   | 'SHOP'
   | 'BESTIARY'
+  | 'SAMPLE_INDEX'
   | 'TO_BE_CONTINUED';
 
 export type ArmorType = 'none' | 'iron' | 'gold' | 'diamond' | 'netherite' | 'coral';
@@ -73,6 +74,7 @@ export interface PlayerState {
   poisonTickTimer?: number;
   poisonTickInterval?: number;
   poisonDrainRemaining?: number;
+  poisonKind?: 'venom' | 'toxic_waste' | 'reptilian_venom';
   activeEmote?: EmoteId | null;
   emoteTimer?: number;
   emoteDuration?: number;
@@ -91,7 +93,10 @@ export interface PlayerState {
   hasBrush?: boolean;
   isBrushing?: boolean;
   brushTimer?: number;
-  selectedItem?: 'sword' | 'axe' | 'brush';
+  hasSampler?: boolean;
+  isSampling?: boolean;
+  samplerTimer?: number;
+  selectedItem?: 'sword' | 'axe' | 'brush' | 'sampler';
   hurtEffect?: PlayerHurtEffect | null;
   hurtEffectTimer?: number;
   hurtEffectDuration?: number;
@@ -824,7 +829,7 @@ export interface LevelConfig {
   worldHeight: number;
   spawnPoint: { x: number; y: number };
   exitPoint: { x: number; y: number };
-  theme: 'coop' | 'trail' | 'juvenile' | 'jungle' | 'storm' | 'snowy' | 'fields' | 'desert' | 'coast' | 'swamp';
+  theme: 'coop' | 'trail' | 'juvenile' | 'jungle' | 'storm' | 'snowy' | 'fields' | 'desert' | 'coast' | 'swamp' | 'roostria' | 'wasteland';
   platforms: Platform[];
   coins: Coin[];
   chests: TreasureChest[];
@@ -864,8 +869,234 @@ export interface LevelConfig {
   swampPlants?: SwampPlant[];
   swampFrogs?: SwampFrog[];
   swampBugs?: SwampBug[];
+  // World 10: The Roostria Planet & Alien Wasteland
+  rocketPieces?: RocketPiece[];
+  roostriaRocket?: RoostriaRocket;
+  wastelandTrees?: WastelandTree[];
+  reptilianBoss?: ReptilianBoss;
+  spaceLizards?: SpaceLizardMinion[];
+  bossRealmStartX?: number;
+  wastelandStructures?: WastelandStructure[];
+  hasLandedRocket?: boolean;
+  zlorps?: ZlorpEnemy[];
+  geysers?: GeyserHazard[];
+  sampleNodes?: SpaceSampleNode[];
+  sampleSpawnSpots?: { id: string; x: number; y: number }[];
   // Archaeology Brush pickup (shown on Level 1 to dig buried treasure mounds)
   brushPickup?: BrushPickup;
+}
+
+export type RocketPieceType = 'engine_nozzle' | 'fuel_tank' | 'fin_wing' | 'nose_cone' | 'control_gear';
+
+export interface RocketPiece {
+  id: string;
+  x: number;
+  y: number;
+  type: RocketPieceType;
+  label: string;
+  collected: boolean;
+  bobOffset: number;
+}
+
+export interface RoostriaRocket {
+  x: number;
+  y: number; // ground surface y directly under rocket base
+  state:
+    | 'broken'
+    | 'fixing'
+    | 'fixed_tilted'
+    | 'upright_ready'
+    | 'inside_cockpit'
+    | 'countdown'
+    | 'blastoff';
+  fixProgress: number;     // 0..1 while installing the 5 pieces
+  pushProgress: number;    // 0..1 while pushing from tilted to upright
+  tiltAngle: number;       // radians: ~1.18 (lying sideways) -> 0 (pointing straight to sky)
+  countdownTimer: number;  // 5 -> 0
+  lastBeepNum: number;     // tracks integer countdown beeps (5,4,3,2,1)
+  launchTimer: number;     // seconds elapsed since blastoff
+  launchAltitude: number;  // vertical climb distance in pixels
+  buttonPressed: boolean;
+  buttonFlash: number;
+  doorOpen: number;        // 0..1 boarding hatch open animation
+  playerBracing: boolean;  // true while player actively pushes
+}
+
+export interface WastelandTree {
+  x: number;
+  y: number;
+  variant: 'spiral_bulb' | 'umbrella_tendril' | 'crystal_bark';
+  scale: number;
+  phase: number;
+}
+
+export interface WastelandStructure {
+  x: number;
+  y: number;
+  variant: 'relay_tower' | 'biodome' | 'alien_arch' | 'sat_dish' | 'conduit_pylon';
+  scale: number;
+  phase: number;
+}
+
+export type ZlorpColor = 'blue' | 'green';
+
+export interface ZlorpSlimeBall {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  color: ZlorpColor;
+  life: number;
+}
+
+export interface ZlorpEnemy {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  width: number;
+  height: number;
+  patrolLeft: number;
+  patrolRight: number;
+  facing: 'left' | 'right';
+  color: ZlorpColor;
+  isSpitter: boolean;
+  health: number;
+  maxHealth: number;
+  speed: number;
+  state: 'patrol' | 'alert' | 'windup' | 'hurt' | 'defeated';
+  mouthOpen: number;       // 0..1 opens wide when player is close or spitting
+  animTimer: number;
+  spitCooldown: number;
+  spitWindupTimer: number;
+  hurtTimer: number;
+  slimeBalls: ZlorpSlimeBall[];
+  fromBossSummon?: boolean;
+}
+
+export interface SpaceLizardMinion {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  width: number;
+  height: number;
+  facing: 'left' | 'right';
+  health: number;
+  maxHealth: number;
+  speed: number;
+  state: 'chase' | 'bite_windup' | 'biting' | 'hurt' | 'defeated';
+  stateTimer: number;
+  biteCooldown: number;
+  hurtTimer: number;
+  animTimer: number;
+  jawOpen: number;
+  fromBossSummon?: boolean;
+  arenaLeft?: number;
+  arenaRight?: number;
+  arenaFloorY?: number;
+}
+
+export interface ReptilianVenomGlob {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  life: number;
+}
+
+export interface ReptilianBoss {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  width: number;
+  height: number;
+  arenaLeft: number;
+  arenaRight: number;
+  arenaFloorY: number;
+  health: number;
+  maxHealth: number;
+  phase: 1 | 2;
+  facing: 'left' | 'right';
+  activated: boolean;
+  state:
+    | 'dormant'
+    | 'roar_intro'
+    | 'idle'
+    | 'stalk'
+    | 'prepare_claw'
+    | 'clawing'
+    | 'prepare_venom'
+    | 'spitting_venom'
+    | 'prepare_summon'
+    | 'waiting_summons'
+    | 'summon_doom_blast'
+    | 'stunned'
+    | 'hurt'
+    | 'defeated';
+  stateTimer: number;
+  attackCooldown: number;
+  attackPatternIndex: number;
+  summonTimer: number;
+  maxSummonTime: number;
+  summonKind: 'zlorps' | 'lizards' | 'both';
+  summonWaveCount: number;
+  invulnerableTimer: number;
+  hurtTimer: number;
+  animTimer: number;
+  jawOpen: number;
+  clawSwing: number;
+  slashArcs: { x: number; y: number; facing: 'left' | 'right'; life: number; maxLife: number }[];
+  venomGlobs: ReptilianVenomGlob[];
+  doomShockwaveTimer: number;
+  defeatTimer: number;
+}
+
+export interface GeyserFumeParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface GeyserHazard {
+  id: string;
+  x: number;
+  y: number; // ground surface y
+  width: number;
+  height: number; // crater cone height
+  plumeHeight: number; // toxic fume column height when erupting
+  state: 'dormant' | 'bubbling' | 'erupting' | 'cooldown';
+  timer: number;
+  dormantDuration: number;
+  warningDuration: number;
+  eruptDuration: number;
+  cooldownDuration: number;
+  fumeParticles: GeyserFumeParticle[];
+  styleVariant?: number;
+}
+
+export interface SpaceSampleNode {
+  id: string;
+  sampleId: string;
+  x: number;
+  y: number;
+  present: boolean;
+  collected: boolean;
+  bobOffset: number;
+  scanProgress: number;
 }
 
 export interface QuestItem {
@@ -966,6 +1197,10 @@ export interface SaveData {
   unlockedEmotes?: EmoteId[];
   hasBrush?: boolean;
   hasAxe?: boolean;
+  hasSampler?: boolean;
+  discoveredSamples?: string[];
+  sampleInventory?: Record<string, number>;
+  samplesSoldCount?: number;
   unlockedArmors?: ArmorType[];
   unlockedCombArmors?: CombArmorType[];
   unlockedSwords?: SwordType[];

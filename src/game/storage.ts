@@ -38,6 +38,10 @@ const DEFAULT_SAVE: SaveData = {
   unlockedEmotes: ['squawk'],
   hasBrush: false,
   hasAxe: false,
+  hasSampler: false,
+  discoveredSamples: [],
+  sampleInventory: {},
+  samplesSoldCount: 0,
   unlockedArmors: [],
   unlockedCombArmors: ['copper_crest'],
   unlockedSwords: [],
@@ -57,8 +61,11 @@ export function loadSaveData(): SaveData {
 
     const validDiff = ['easy', 'normal', 'hard'].includes(parsed.difficulty) ? parsed.difficulty : 'normal';
 
-    const rawUnlocked = typeof parsed.unlockedLevel === 'number' ? Math.max(1, Math.min(45, parsed.unlockedLevel)) : 1;
-    const effectiveUnlocked = parsed.hasCompletedGame ? Math.max(31, rawUnlocked) : rawUnlocked;
+    const rawUnlocked = typeof parsed.unlockedLevel === 'number' ? Math.max(1, Math.min(60, parsed.unlockedLevel)) : 1;
+    let effectiveUnlocked = parsed.hasCompletedGame ? Math.max(31, rawUnlocked) : rawUnlocked;
+    if (parsed.hasFinishedEntireGame || parsed.hasDefeatedFarmerBoss) {
+      effectiveUnlocked = Math.max(46, effectiveUnlocked);
+    }
 
     const parsedSword: SwordType = parsed.sword === 'netherite' || parsed.sword === 'iron' ? 'iron' : 'none';
     const parsedUnlockedSwords: SwordType[] =
@@ -139,6 +146,23 @@ export function loadSaveData(): SaveData {
         : ['squawk'],
       hasBrush: Boolean(parsed.hasBrush),
       hasAxe: Boolean(parsed.hasAxe),
+      hasSampler: Boolean(parsed.hasSampler || effectiveUnlocked >= 47),
+      discoveredSamples: Array.isArray(parsed.discoveredSamples)
+        ? Array.from(new Set<string>(parsed.discoveredSamples.filter((id: unknown): id is string => typeof id === 'string' && id.length <= 24))).slice(0, 70)
+        : [],
+      sampleInventory:
+        parsed.sampleInventory && typeof parsed.sampleInventory === 'object' && !Array.isArray(parsed.sampleInventory)
+          ? Object.fromEntries(
+              Object.entries(parsed.sampleInventory)
+                .filter(([k, v]) => typeof k === 'string' && k.length <= 24 && typeof v === 'number' && Number.isFinite(v) && v > 0)
+                .slice(0, 70)
+                .map(([k, v]) => [k, Math.min(999, Math.floor(v as number))])
+            )
+          : {},
+      samplesSoldCount:
+        typeof parsed.samplesSoldCount === 'number' && Number.isFinite(parsed.samplesSoldCount)
+          ? Math.max(0, Math.floor(parsed.samplesSoldCount))
+          : 0,
       unlockedArmors: [] as ArmorType[],
       unlockedCombArmors: parsedUnlockedCombArmors,
       unlockedSwords: parsedUnlockedSwords,

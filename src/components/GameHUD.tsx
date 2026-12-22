@@ -32,6 +32,7 @@ interface GameHUDProps {
   stage: GrowthStage;
   poisonTimer?: number;
   poisonMaxDuration?: number;
+  poisonKind?: 'venom' | 'toxic_waste' | 'reptilian_venom';
   soundEnabled: boolean;
   musicEnabled: boolean;
   showTouchControls: boolean;
@@ -198,6 +199,7 @@ export const GameHUD: React.FC<GameHUDProps> = React.memo(({
   stage,
   poisonTimer = 0,
   poisonMaxDuration = 0,
+  poisonKind = 'venom',
   soundEnabled,
   musicEnabled,
   showTouchControls,
@@ -219,6 +221,8 @@ export const GameHUD: React.FC<GameHUDProps> = React.memo(({
   onToggleHideUI,
 }) => {
   const isPoisoned = poisonTimer > 0;
+  const isToxicWaste = isPoisoned && poisonKind === 'toxic_waste';
+  const isReptilianVenom = isPoisoned && poisonKind === 'reptilian_venom';
   const poisonBaseDuration = Math.max(poisonMaxDuration, poisonTimer, 0.1);
   const poisonPercent = isPoisoned ? Math.max(0, Math.min(100, (poisonTimer / poisonBaseDuration) * 100)) : 0;
 
@@ -260,26 +264,54 @@ export const GameHUD: React.FC<GameHUDProps> = React.memo(({
               })}
             </div>
 
-            {/* Active Snake Venom Poison Status & Countdown Timer */}
+            {/* Active Snake Venom / Toxic Waste Poison Status & Countdown Timer */}
             {isPoisoned && (
               <div
                 role="status"
                 aria-live="polite"
-                className="px-panel !bg-emerald-950 !border-emerald-400 flex flex-col gap-1 px-2.5 sm:px-3 py-1 whitespace-nowrap"
-                title="Poisoned by Jungle Viper venom: slowly draining half of your health!"
+                className={`px-panel flex flex-col gap-1 px-2.5 sm:px-3 py-1 whitespace-nowrap ${
+                  isToxicWaste
+                    ? '!bg-lime-950 !border-lime-300'
+                    : isReptilianVenom
+                      ? '!bg-purple-950 !border-emerald-400'
+                      : '!bg-emerald-950 !border-emerald-400'
+                }`}
+                title={
+                  isToxicWaste
+                    ? 'Contaminated by toxic waste: slowly draining half of your health!'
+                    : isReptilianVenom
+                      ? 'Struck by The Reptilian’s venom: slowly draining half of your health!'
+                      : 'Poisoned by Jungle Viper venom: slowly draining half of your health!'
+                }
               >
                 <div className="flex items-center gap-1.5">
                   <PixelPoisonIcon className="w-4 h-4 shrink-0" />
-                  <span className="font-pixel-arcade text-[8px] sm:text-[9px] text-emerald-300 font-bold tracking-tight pixel-text-outline">
-                    POISONED
+                  <span
+                    className={`font-pixel-arcade text-[8px] sm:text-[9px] font-bold tracking-tight pixel-text-outline ${
+                      isToxicWaste ? 'text-lime-300' : isReptilianVenom ? 'text-purple-200' : 'text-emerald-300'
+                    }`}
+                  >
+                    {isToxicWaste ? 'TOXIC WASTE' : isReptilianVenom ? 'VENOM' : 'POISONED'}
                   </span>
-                  <span className="font-pixel-arcade text-[9.5px] sm:text-[10.5px] text-lime-200 font-bold tabular-nums pixel-text-outline">
+                  <span
+                    className={`font-pixel-arcade text-[9.5px] sm:text-[10.5px] font-bold tabular-nums pixel-text-outline ${
+                      isToxicWaste ? 'text-yellow-200' : isReptilianVenom ? 'text-emerald-200' : 'text-lime-200'
+                    }`}
+                  >
                     {poisonTimer.toFixed(1)}s
                   </span>
                 </div>
-                <div className="w-full h-1.5 bg-slate-950 border border-emerald-900 overflow-hidden">
+                <div
+                  className={`w-full h-1.5 bg-slate-950 border overflow-hidden ${
+                    isToxicWaste ? 'border-lime-700' : isReptilianVenom ? 'border-purple-600' : 'border-emerald-900'
+                  }`}
+                >
                   <div
-                    className="w-full h-full origin-left bg-gradient-to-r from-emerald-500 via-green-400 to-lime-300 transition-transform duration-100 ease-linear"
+                    className={`w-full h-full origin-left transition-transform duration-100 ease-linear ${
+                      isToxicWaste
+                        ? 'bg-gradient-to-r from-lime-500 via-yellow-300 to-lime-200'
+                        : 'bg-gradient-to-r from-emerald-500 via-green-400 to-lime-300'
+                    }`}
                     style={{ transform: `scaleX(${poisonPercent / 100})` }}
                   />
                 </div>

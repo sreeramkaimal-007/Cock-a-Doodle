@@ -4,7 +4,7 @@ import {
   Play, RotateCcw, Menu as MenuIcon, Volume2, Music,
   Lock, Check, Trophy, Shield, Sword, X, ChevronRight, ChevronUp, ChevronDown,
   Flame, Zap, HelpCircle, Settings,
-  Star, Heart, Sparkles, Map, Scroll, Award, Store, Palette, BookOpen, Smile, Pencil
+  Star, Heart, Sparkles, Map, Scroll, Award, Store, Palette, BookOpen, Smile, Pencil, FlaskConical
 } from 'lucide-react';
 import { GameScreen, SaveData, GrowthStage, ChickenGender, ArmorType, CombArmorType, SwordType } from '../game/types';
 import { LEVELS } from '../game/levels';
@@ -12,6 +12,13 @@ import { Renderer } from '../game/renderer';
 import { getQuestsWithStatus, getBadgesWithStatus, countUnclaimedQuests } from '../game/quests';
 import { getDailyChallengesWithStatus } from '../game/dailyChallenges';
 import { getBestiaryProgress } from '../game/bestiary';
+import {
+  RARITY_META,
+  getSampleProgress,
+  getSampleInventoryEntries,
+  getTotalOwnedSampleCount,
+  getTotalOwnedSampleValue,
+} from '../game/samples';
 import { audio } from '../game/audio';
 import { CHICKEN_SKINS, getSkinDefinition } from '../game/skins';
 import { EMOTES, MAX_EMOTE_MILESTONE_PURCHASES, getNextEmoteMilestone, getShopPurchaseCount, getUnlockedEmotes, isEmoteUnlocked, getNewlyUnlockedEmotes } from '../game/emotes';
@@ -23,6 +30,7 @@ import {
 } from './PixelIcons';
 import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { BestiaryView } from './BestiaryView';
+import { SampleIndexView } from './SampleIndexView';
 import { PixelEmoteIcon } from './PixelEmoteIcons';
 import { DailyQuestPanel } from './DailyQuestPanel';
 import { MenuFullBackground } from './MenuSideArt';
@@ -80,6 +88,8 @@ interface ModalProps {
   onReplayMenuIntro?: () => void;
   pendingNextLevelAfterShop?: number | null;
   onContinueNextLevelFromShop?: () => void;
+  onSellSamples?: (sampleId: string | 'all') => number;
+  onUnlockSampler?: () => void;
 }
 
 const DeathCauseEmblem: React.FC<{ iconType: DeathIconType; accentColor: string }> = ({ iconType, accentColor }) => {
@@ -1181,6 +1191,8 @@ export const GameModals: React.FC<ModalProps> = ({
   onReplayMenuIntro,
   pendingNextLevelAfterShop = null,
   onContinueNextLevelFromShop,
+  onSellSamples,
+  onUnlockSampler,
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
@@ -1204,7 +1216,7 @@ export const GameModals: React.FC<ModalProps> = ({
   }, [isShopTimerNeeded]);
   
   // Shop tabs & Appearance preview state
-  const [shopTab, setShopTab] = useState<'upgrades' | 'appearance' | 'emotes'>('upgrades');
+  const [shopTab, setShopTab] = useState<'upgrades' | 'appearance' | 'emotes' | 'samples'>('upgrades');
   const [appearanceStage, setAppearanceStage] = useState<GrowthStage>('adult');
   const [previewSkinId, setPreviewSkinId] = useState<string>(saveData.selectedSkin || 'classic');
   const [skinRarityFilter, setSkinRarityFilter] = useState<'ALL' | 'Common' | 'Rare' | 'Epic' | 'Legendary' | 'Mythic' | 'Secret'>('ALL');
@@ -2078,6 +2090,36 @@ export const GameModals: React.FC<ModalProps> = ({
               })()}
             </div>
 
+            {/* 4B. SAMPLE INDEX BUTTON (70 Rare Roostria Space Samples) */}
+            {(() => {
+              const sampleProgress = getSampleProgress(saveData);
+              const ownedSamples = getTotalOwnedSampleCount(saveData);
+              return (
+                <button
+                  type="button"
+                  onClick={() => onOpenScreen('SAMPLE_INDEX')}
+                  className="w-full min-h-[44px] py-2.5 px-4 bg-slate-900/95 hover:bg-slate-800 border-2 border-cyan-600/80 hover:border-cyan-300 shadow-[0_3px_0_#020617] active:translate-y-0.5 active:shadow-[0_1px_0_#020617] transition-all flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <FlaskConical className="w-4 h-4 text-cyan-300 stroke-[2.2] shrink-0" />
+                    <span className="font-pixel-arcade text-[10px] sm:text-[11px] text-cyan-200 font-bold truncate">
+                      SAMPLE INDEX
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {ownedSamples > 0 && (
+                      <span className="text-[8px] font-pixel-arcade text-lime-300 tabular-nums">
+                        {ownedSamples} BAG
+                      </span>
+                    )}
+                    <span className="text-[9px] font-pixel-arcade text-amber-300 font-bold tabular-nums">
+                      {sampleProgress.discovered}/{sampleProgress.total}
+                    </span>
+                  </div>
+                </button>
+              );
+            })()}
+
             {/* 5. CAMPAIGN LEVEL SELECT BUTTON */}
             <button
               onClick={() => onOpenScreen('LEVEL_SELECT')}
@@ -2089,8 +2131,8 @@ export const GameModals: React.FC<ModalProps> = ({
                   LEVEL SELECTION
                 </span>
               </div>
-              <span className="text-[9px] font-pixel-arcade text-slate-400 tabular-nums">
-                45 STAGES
+              <span className="text-[8px] sm:text-[9px] font-pixel-arcade text-emerald-300 tabular-nums">
+                60 · THE REPTILIAN
               </span>
             </button>
 
@@ -2161,6 +2203,7 @@ export const GameModals: React.FC<ModalProps> = ({
       { id: 7, name: 'World 7: the Desert lands', levels: [31, 32, 33, 34, 35], badge: 'Shieldless & Falcons', biome: 'desert' },
       { id: 8, name: 'World 8: Peckerin Coast', levels: [36, 37, 38, 39, 40], badge: 'Raft & Sharks', biome: 'coast' },
       { id: 9, name: 'World 9: The Swamp Lands', levels: [41, 42, 43, 44, 45], badge: 'Crocs, Gators & Fish', biome: 'swamp' },
+      { id: 10, name: 'World 10: The Roostria Planet', levels: [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60], badge: 'Rocket, Zlorps & The Reptilian', biome: 'roostria' },
     ];
 
     return wrapWithPopup(
@@ -2172,7 +2215,7 @@ export const GameModals: React.FC<ModalProps> = ({
                 CAMPAIGN LEVEL SELECTION
               </h2>
               <p className="text-xs text-slate-400 font-body">
-                Survive all 45 levels across 9 worlds — from coop hatchling to The Swamp Lands
+                Survive all 60 levels across 10 worlds — from coop hatchling to The Roostria Planet
               </p>
             </div>
             <button
@@ -2208,6 +2251,7 @@ export const GameModals: React.FC<ModalProps> = ({
                     const isUnlocked = lvlId <= saveData.unlockedLevel;
                     const isBossAlreadyDefeated = lvlId === 30 && Boolean(saveData.hasCompletedGame);
                     const isDisabled = !isUnlocked || isBossAlreadyDefeated;
+                    const isReptilianStage = lvlId === 60;
                     const isCurrent = lvlId === activeLevelId && !isBossAlreadyDefeated;
 
                     return (
@@ -2215,15 +2259,23 @@ export const GameModals: React.FC<ModalProps> = ({
                         key={lvlId}
                         disabled={isDisabled}
                         onClick={() => !isDisabled && onSelectLevel(lvlId)}
-                        title={isBossAlreadyDefeated ? 'Boss already defeated — press New Run to fight again' : undefined}
+                        title={
+                          isBossAlreadyDefeated
+                            ? 'Boss already defeated — press New Run to fight again'
+                            : isReptilianStage
+                              ? 'Boss Realm: Confront The Reptilian (40 Hearts, Beak Only 3 DMG)!'
+                              : undefined
+                        }
                         className={`p-3 rounded-xl border-[2px] text-left transition-all relative ${
                           !isDisabled
-                            ? 'bg-slate-800 hover:bg-slate-700 border-black shadow-[0_3px_0_#000000] active:translate-y-[2px] active:shadow-[0_1px_0_#000000] cursor-pointer'
+                            ? isReptilianStage
+                              ? 'bg-emerald-950/90 hover:bg-emerald-900/90 border-cyan-400 shadow-[0_3px_0_#000000] active:translate-y-[2px] active:shadow-[0_1px_0_#000000] cursor-pointer'
+                              : 'bg-slate-800 hover:bg-slate-700 border-black shadow-[0_3px_0_#000000] active:translate-y-[2px] active:shadow-[0_1px_0_#000000] cursor-pointer'
                             : 'bg-slate-950/80 border-slate-900 opacity-50 cursor-not-allowed'
                         } ${isCurrent ? 'ring-2 ring-yellow-400 !border-yellow-400' : ''}`}
                       >
                         <div className="flex items-center justify-between mb-1">
-                          <span className={`font-pixel-arcade text-xs font-bold ${!isDisabled ? 'text-yellow-400 drop-shadow-[0_1px_0_#000]' : 'text-slate-500'}`}>
+                          <span className={`font-pixel-arcade text-xs font-bold ${!isDisabled ? (isReptilianStage ? 'text-emerald-300' : 'text-yellow-400') + ' drop-shadow-[0_1px_0_#000]' : 'text-slate-500'}`}>
                             LVL {lvlId}
                           </span>
                           {!isUnlocked ? (
@@ -2232,8 +2284,14 @@ export const GameModals: React.FC<ModalProps> = ({
                             <Check className="w-3.5 h-3.5 text-emerald-400" />
                           )}
                         </div>
-                        <p className="text-[10px] font-pixel-arcade text-slate-300 truncate">
-                          {!isUnlocked ? 'Locked' : isBossAlreadyDefeated ? 'Defeated · New Run' : 'Stage Ready'}
+                        <p className={`text-[10px] font-pixel-arcade truncate ${isReptilianStage && !isDisabled ? 'text-cyan-300' : 'text-slate-300'}`}>
+                          {!isUnlocked
+                            ? isReptilianStage ? 'The Reptilian' : 'Locked'
+                            : isBossAlreadyDefeated
+                              ? 'Defeated · New Run'
+                              : isReptilianStage
+                                ? 'The Reptilian'
+                                : 'Stage Ready'}
                         </p>
                       </button>
                     );
@@ -2351,6 +2409,13 @@ export const GameModals: React.FC<ModalProps> = ({
                 <p className="text-[11px] text-slate-200"><strong className="text-amber-300">Catfish &amp; 4 Bayou Fish:</strong> Spot whiskered <strong>Catfish</strong>, armored <strong>Alligator Gar</strong>, shimmering <strong>Golden Koi</strong>, emerald <strong>Bayou Bass</strong>, and flat-snouted <strong>Spoonbill Paddlefish</strong> darting beneath blooming lily pads.</p>
                 <p className="text-[11px] text-slate-200"><strong className="text-lime-200">Lush Chests &amp; Swamp Flora:</strong> Open mossy <strong>Lush Chests</strong> perched on swamp rocks, and sail past moss-draped <strong>Bald Cypress</strong>, <strong>Weeping Willows</strong>, <strong>Bayou Mangroves</strong>, velvet <strong>Cattails</strong>, blooming <strong>Lily Pads</strong>, and snapping <strong>Venus Flytraps</strong>!</p>
               </div>
+              <div className="bg-indigo-950/55 p-3.5 border border-cyan-400/60 space-y-1.5 sm:col-span-2">
+                <span className="font-pixel-arcade text-[9px] text-cyan-300 block">WORLD 10: THE ROOSTRIA PLANET (46–60)</span>
+                <p className="text-[11px] text-slate-200"><strong className="text-emerald-300">Grassy Landing &amp; Broken Rocket (46):</strong> Arrive on a peaceful grassy land filled only with trees and flowers. Find all <strong className="text-yellow-300">5 missing rocket pieces &amp; gear</strong>, return to fix the rocket, hold <strong className="text-yellow-300">→ / X</strong> to push it upright toward the sky, board inside (<strong className="text-yellow-300">▲ / X</strong>), and press the <strong className="text-rose-400">RED button</strong> to count down and blast off!</p>
+                <p className="text-[11px] text-slate-200"><strong className="text-purple-300">Alien Wasteland (47–60):</strong> Dodge Blue &amp; Green <strong>Zlorps</strong> (evolved spitters fire toxic slime balls!) and erupting <strong>Toxic Fume Geysers</strong> that cause <strong>TOXIC WASTE</strong> drain.</p>
+                <p className="text-[11px] text-slate-200"><strong className="text-emerald-300">Final Boss — The Reptilian (Stage 60 Realm):</strong> Enter the Boss Realm at the end of Stage 60 to face <strong>The Reptilian</strong> (40 Hearts)! Only your <strong>BEAK</strong> hurts him (<strong>3 DMG</strong> per peck). Dodge his sharp claws &amp; <strong>VENOM</strong> spit, and defeat his summoned <strong>Zlorps &amp; Tiny Space Lizards</strong> before his charge blasts you!</p>
+                <p className="text-[11px] text-slate-200"><strong className="text-cyan-200">Sampler Tool &amp; 70 Space Samples:</strong> Press <strong>F</strong> (or attack nearby / key <strong>Q</strong> to hold the Sampler) to scan sparkling rare samples that appear randomly across Stages 47–60. View them in the <strong>Sample Index</strong> and sell duplicates repeatedly at <strong>Silkie Sam&apos;s Shop</strong> for pellet coins!</p>
+              </div>
             </div>
 
             {/* Creatures, Hazards & Field Journal */}
@@ -2361,6 +2426,7 @@ export const GameModals: React.FC<ModalProps> = ({
                 <p className="text-[11px] text-slate-300"><strong className="text-slate-100">Wolves &amp; Foxes (4 Hearts each):</strong> Timber Wolves &amp; swift Foxes take 4 hearts to beat—stomp or slash after their turns.</p>
                 <p className="text-[11px] text-slate-300"><strong className="text-amber-200">Falcons (5) · Bears (6) · Sharks (7) · Crocs (8) · Gators (9):</strong> Strike crocs and gators while they rest on mudbanks or counter-slash their bayou lunges!</p>
                 <p className="text-[11px] text-slate-300"><strong className="text-yellow-300">Farmer Jed &amp; The Cockatrice:</strong> Peck Farmer Jed’s boots on Stage 1 (rematch as Adult). Against the Cockatrice Boss, strike <strong className="text-yellow-200">1 decisive hit</strong> right when he <strong className="text-rose-300">bites or slashes</strong>!</p>
+                <p className="text-[11px] text-slate-300"><strong className="text-emerald-300">The Reptilian (40 Hearts) &amp; Space Lizards (3):</strong> Inside Stage 60’s Boss Realm, peck The Reptilian with your <strong className="text-cyan-300">BEAK ONLY (3 DMG)</strong>! Clear summoned Zlorps &amp; biting Tiny Space Lizards fast before his charge blasts you!</p>
               </div>
               <div className="bg-slate-950/80 p-3.5 border border-amber-900/60 space-y-1.5">
                 <span className="font-pixel-arcade text-[9px] text-amber-400 block">HAZARDS, PLANTS &amp; BESTIARY LOG</span>
@@ -2707,7 +2773,7 @@ export const GameModals: React.FC<ModalProps> = ({
           <h2 className="font-pixel-arcade text-xl sm:text-2xl text-yellow-400 mb-1 pixel-title-shadow">
             GAME PAUSED
           </h2>
-          <p className="text-[10px] text-yellow-300 mb-5 font-pixel-arcade pixel-text-outline">STAGE {activeLevelId} / 45</p>
+          <p className="text-[10px] text-yellow-300 mb-5 font-pixel-arcade pixel-text-outline">STAGE {activeLevelId} / 60</p>
 
           <div className="w-full space-y-2.5">
             <button
@@ -2868,6 +2934,11 @@ export const GameModals: React.FC<ModalProps> = ({
         accent: 'border-lime-400 text-lime-300',
         tip: 'Crocodiles (8 Hearts) & Alligators (9 Hearts) climb onto mudbanks to nap—slash them while resting or dodge their water lunges!',
       },
+      10: {
+        gradient: 'from-emerald-950 via-indigo-950 to-slate-950',
+        accent: 'border-cyan-400 text-cyan-300',
+        tip: 'Beware The Reptilian (40 Hearts) in Stage 60’s Boss Realm! Peck with your BEAK (3 DMG) and defeat summoned Zlorps & Tiny Space Lizards fast!',
+      },
     };
     const wt = worldThemes[targetLevel.world] || worldThemes[1];
     const filledSegments = Math.round((worldLoadPercent / 100) * 12);
@@ -2892,7 +2963,7 @@ export const GameModals: React.FC<ModalProps> = ({
             {targetLevel.worldName}
           </h2>
           <p className="font-pixel text-xs text-sky-200 mb-5">
-            STAGE {targetLevel.id} / 45 · {targetLevel.title}
+            STAGE {targetLevel.id} / 60 · {targetLevel.title}
           </p>
 
           {/* Percentage Readout */}
@@ -3125,15 +3196,19 @@ export const GameModals: React.FC<ModalProps> = ({
   if (currentScreen === 'LEVEL_CLEAR') {
     const currentLevel = LEVELS.find(l => l.id === activeLevelId);
     const nextLevel = LEVELS.find(l => l.id === activeLevelId + 1);
-    const isMaxLevel = activeLevelId >= 45;
+    const isMaxLevel = activeLevelId >= 60;
     const maxHearts = 3 + (saveData.upgrades?.extraHearts || 0);
 
     let stageName = 'Baby Chick';
     let nextMilestone = 'Level 10 (Juvenile Chicken)';
     let progressPercent = (activeLevelId / 10) * 100;
-    if (activeLevelId >= 41) {
+    if (activeLevelId >= 46) {
+      stageName = 'Roostria Star Voyager';
+      nextMilestone = activeLevelId >= 60 ? 'Apex of Roostria Complete!' : `Level ${activeLevelId + 1} (Roostria Wasteland)`;
+      progressPercent = ((activeLevelId - 45) / 15) * 100;
+    } else if (activeLevelId >= 41) {
       stageName = 'Swamp Lands Explorer';
-      nextMilestone = 'Level 45 (The Swamp Lands Finale)';
+      nextMilestone = 'Level 46 (The Roostria Planet)';
       progressPercent = ((activeLevelId - 40) / 5) * 100;
     } else if (activeLevelId >= 36) {
       stageName = 'Peckerin Coast Sea Captain';
@@ -3174,7 +3249,7 @@ export const GameModals: React.FC<ModalProps> = ({
             LEVEL {activeLevelId} CLEARED!
           </h2>
           <p className="text-[10px] sm:text-xs text-yellow-400/80 font-pixel-arcade mb-4 text-center">
-            WORLD {currentLevel?.world || 1} • STAGE {activeLevelId} / 45
+            WORLD {currentLevel?.world || 1} • STAGE {activeLevelId} / 60
           </p>
 
           {/* 3 Golden Pixel Stars */}
@@ -3246,7 +3321,7 @@ export const GameModals: React.FC<ModalProps> = ({
                   {nextLevel.worldName}
                 </span>
               </div>
-              <h4 className="font-pixel-arcade text-[11px] text-yellow-400 mb-1 drop-shadow-[0_2px_0_#3b1302]">STAGE {nextLevel.id} / 45</h4>
+              <h4 className="font-pixel-arcade text-[11px] text-yellow-400 mb-1 drop-shadow-[0_2px_0_#3b1302]">STAGE {nextLevel.id} / 60</h4>
               <p className="text-[10px] text-yellow-300/90 font-pixel leading-relaxed">
                 {nextLevel.hint || nextLevel.subtitle || 'Prepare your jumps! Safe resting spots are fewer ahead.'}
               </p>
@@ -3405,10 +3480,10 @@ export const GameModals: React.FC<ModalProps> = ({
               <span className="absolute bottom-2 left-2 w-2.5 h-2.5 bg-amber-300 border border-slate-950" />
               <span className="absolute bottom-2 right-2 w-2.5 h-2.5 bg-amber-300 border border-slate-950" />
               <div className="font-pixel-arcade text-[9px] text-amber-200 tracking-[0.22em] mb-1.5">
-                ★ STAGE 45 · THE SWAMP LANDS COMPLETE ★
+                ★ STAGE 60 · THE ROOSTRIA PLANET COMPLETE ★
               </div>
               <h1 className="font-pixel-arcade text-xl sm:text-2xl text-yellow-300 tracking-wider drop-shadow-[0_3px_0_#0f172a] animate-pulse">
-                TO BE CONTINUED...
+                THE END
               </h1>
             </div>
             {/* Wooden signpost vertical beam */}
@@ -3416,11 +3491,11 @@ export const GameModals: React.FC<ModalProps> = ({
           </div>
 
           <p className="font-pixel text-xs sm:text-sm text-emerald-400 mb-3 tracking-wide">
-            YOU CONQUERED ALL 45 LEVELS &amp; 9 WORLDS!
+            YOU CONQUERED ALL 60 LEVELS &amp; 10 WORLDS!
           </p>
 
           <p className="font-body text-slate-200 text-sm mb-6 leading-relaxed max-w-md">
-            From a tiny coop hatchling to defeating the Boss, braving the Desert, sailing Peckerin Coast, and conquering The Swamp Lands past resting crocodiles, alligators, catfish, and snapping flytraps—your next great horizon awaits!
+            From a tiny coop hatchling to conquering The Swamp Lands, fixing the rocket, surviving Zlorps and toxic geysers, collecting rare space samples, and defeating The Reptilian—your legend is complete!
           </p>
 
           {/* Stats Box */}
@@ -3431,12 +3506,12 @@ export const GameModals: React.FC<ModalProps> = ({
             </div>
             <div className="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
               <span className="text-[11px] text-slate-400 font-body block">Journey Progress</span>
-              <span className="font-pixel text-base text-emerald-400 font-bold">45 / 45 Finished</span>
+              <span className="font-pixel text-base text-emerald-400 font-bold">60 / 60 Finished</span>
             </div>
             <div className="bg-slate-900/60 p-3 rounded-xl border border-slate-800 col-span-2 flex items-center justify-between">
               <div>
                 <span className="text-[11px] text-slate-400 font-body block">Hero Rank</span>
-                <span className="font-pixel text-sm text-amber-300 font-bold">Grand Master of The Swamp Lands</span>
+                <span className="font-pixel text-sm text-cyan-300 font-bold">Star Voyager of The Roostria Planet</span>
               </div>
               <Trophy className="w-6 h-6 text-amber-400" />
             </div>
@@ -3445,22 +3520,22 @@ export const GameModals: React.FC<ModalProps> = ({
           {/* Final Navigation Actions */}
           <div className="w-full flex flex-col gap-2.5">
             <button
-              onClick={() => onStartGame(1, false)}
+              onClick={() => onStartGame(46, false)}
               className="px-btn px-btn-gold w-full py-3 text-xs cursor-pointer"
             >
-              PLAY AGAIN FROM LEVEL 1 (AS ADULT)
+              REPLAY THE ROOSTRIA PLANET (STAGE 46)
             </button>
             <button
-              onClick={() => onStartGame(45, false)}
+              onClick={() => onStartGame(1, false)}
               className="px-btn px-btn-cobalt w-full py-2.5 text-xs cursor-pointer"
             >
-              <span className="pixel-text-outline">REPLAY LEVEL 45 (THE SWAMP LANDS)</span>
+              <span className="pixel-text-outline">PLAY AGAIN FROM LEVEL 1 (AS ADULT)</span>
             </button>
             <button
               onClick={() => onOpenScreen('LEVEL_SELECT')}
               className="px-btn px-btn-slate w-full py-2.5 text-xs cursor-pointer"
             >
-              <span className="pixel-text-outline">EXPLORE ALL 9 WORLDS</span>
+              <span className="pixel-text-outline">EXPLORE ALL 10 WORLDS</span>
             </button>
             <button
               onClick={() => {
@@ -3791,16 +3866,17 @@ export const GameModals: React.FC<ModalProps> = ({
             const unlockedEmoteCount = getUnlockedEmotes(saveData).length;
             const totalShopBuys = getShopPurchaseCount(saveData);
             const nextMilestone = getNextEmoteMilestone(saveData);
+            const ownedSamplesCount = getTotalOwnedSampleCount(saveData);
             return (
               <>
-                <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mb-3 select-none shrink-0">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 mb-3 select-none shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       setShopTab('upgrades');
                       speakDialogue("Need charms or upgrades? Browse our sturdy masterwork gear!", 'talk');
                     }}
-                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[9px] sm:text-[10px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
+                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[8.5px] sm:text-[9.5px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       shopTab === 'upgrades'
                         ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 text-slate-950 border-amber-600 shadow-[0_3px_0_#78350f,0_0_15px_rgba(245,158,11,0.35)]'
                         : 'bg-slate-900/90 text-yellow-400/80 border-yellow-500/40 hover:bg-slate-800 hover:text-yellow-300'
@@ -3816,7 +3892,7 @@ export const GameModals: React.FC<ModalProps> = ({
                       setShopTab('appearance');
                       speakDialogue("Trying on new plumage? Our feathers are dyed with enchanted elderberries!", 'talk');
                     }}
-                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[9px] sm:text-[10px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
+                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[8.5px] sm:text-[9.5px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       shopTab === 'appearance'
                         ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 text-slate-950 border-amber-600 shadow-[0_3px_0_#78350f,0_0_15px_rgba(245,158,11,0.35)]'
                         : 'bg-slate-900/90 text-yellow-400/80 border-yellow-500/40 hover:bg-slate-800 hover:text-yellow-300'
@@ -3832,7 +3908,7 @@ export const GameModals: React.FC<ModalProps> = ({
                       setShopTab('emotes');
                       speakDialogue("Shop with me to unlock expressive pixel Emotes! Press T or keys 1-6 in-game!", 'talk');
                     }}
-                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[9px] sm:text-[10px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
+                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[8.5px] sm:text-[9.5px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       shopTab === 'emotes'
                         ? 'bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 text-slate-950 border-amber-600 shadow-[0_3px_0_#78350f,0_0_15px_rgba(245,158,11,0.35)]'
                         : 'bg-slate-900/90 text-yellow-400/80 border-yellow-500/40 hover:bg-slate-800 hover:text-yellow-300'
@@ -3841,10 +3917,26 @@ export const GameModals: React.FC<ModalProps> = ({
                     <Smile className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
                     <span>EMOTES ({unlockedEmoteCount}/{EMOTES.length})</span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShopTab('samples');
+                      speakDialogue("Brought rare Roostrian space samples? I buy every single one for shiny pellet coins—come back anytime!", 'talk');
+                    }}
+                    className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[8.5px] sm:text-[9.5px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
+                      shopTab === 'samples'
+                        ? 'bg-gradient-to-r from-cyan-300 via-teal-300 to-lime-300 text-slate-950 border-cyan-700 shadow-[0_3px_0_#083344,0_0_15px_rgba(34,211,238,0.35)]'
+                        : 'bg-slate-900/90 text-cyan-300/90 border-cyan-500/45 hover:bg-slate-800 hover:text-cyan-200'
+                    }`}
+                  >
+                    <FlaskConical className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                    <span>SAMPLES ({ownedSamplesCount})</span>
+                  </button>
                 </div>
 
                 {/* Compact Next Emote Milestone Banner inside Upgrades/Appearance */}
-                {shopTab !== 'emotes' && (
+                {shopTab !== 'emotes' && shopTab !== 'samples' && (
                   <button
                     type="button"
                     onClick={() => setShopTab('emotes')}
@@ -4341,6 +4433,119 @@ export const GameModals: React.FC<ModalProps> = ({
             );
           })()}
 
+          {/* ═══════════════════════════════════════════════════════════════
+              TAB 4: ROOSTRIA SPACE SAMPLES (REPEATABLE SELLING FOR COINS)
+              ═══════════════════════════════════════════════════════════════ */}
+          {shopTab === 'samples' && (() => {
+            const invEntries = getSampleInventoryEntries(saveData);
+            const totalValue = getTotalOwnedSampleValue(saveData);
+            const sampleProg = getSampleProgress(saveData);
+            const hasSampler = Boolean(saveData.hasSampler || (saveData.unlockedLevel || 1) >= 47);
+
+            return (
+              <div className="flex flex-col gap-2.5 mb-3 shrink-0">
+                <div className="p-3 bg-slate-950/90 border-2 border-cyan-500/60 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-pixel-arcade text-[10px] text-cyan-300 font-bold">
+                      SILKIE SAM&apos;S SPACE SAMPLE BUYBACK
+                    </div>
+                    <p className="text-[10px] text-slate-300 font-body mt-0.5">
+                      Sell rare Roostrian samples repeatedly for pellet coins! Discovered samples stay logged permanently in your Sample Index ({sampleProg.discovered}/{sampleProg.total}).
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onOpenScreen('SAMPLE_INDEX')}
+                      className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-cyan-400/70 font-pixel-arcade text-[8px] cursor-pointer"
+                    >
+                      INDEX ({sampleProg.discovered}/70)
+                    </button>
+                    {!hasSampler && onUnlockSampler && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUnlockSampler();
+                          speakDialogue("Take this Space Sampler on the house! Press F near sparkling wasteland nodes!", 'talk');
+                        }}
+                        className="px-2.5 py-1.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 border-2 border-emerald-700 font-pixel-arcade text-[8px] font-bold cursor-pointer"
+                      >
+                        CLAIM SAMPLER (FREE)
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {invEntries.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const earned = onSellSamples?.('all') || 0;
+                      if (earned > 0) {
+                        speakDialogue(`Splendid haul! Here's ${earned} shiny pellet coins — go gather more anytime!`, 'purchase');
+                      }
+                    }}
+                    className="w-full py-2.5 px-4 bg-gradient-to-r from-amber-400 via-yellow-300 to-lime-300 hover:brightness-105 text-slate-950 font-pixel-arcade font-bold text-[10px] border-2 border-amber-700 shadow-[0_3px_0_#78350f] active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <Store className="w-4 h-4" />
+                    <span>SELL ALL SAMPLES (+{totalValue} PELLET COINS)</span>
+                  </button>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[38vh] overflow-y-auto pr-1 scrollbar-thin">
+                  {invEntries.length === 0 ? (
+                    <div className="sm:col-span-2 p-6 text-center bg-slate-950/75 border-2 border-dashed border-slate-800">
+                      <FlaskConical className="w-8 h-8 text-cyan-500/60 mx-auto mb-2" />
+                      <div className="font-pixel-arcade text-[10px] text-slate-200 mb-1">
+                        NO SAMPLES IN YOUR BAG YET
+                      </div>
+                      <p className="text-[11px] text-slate-400 font-body max-w-md mx-auto">
+                        Explore Stages 47–60 on World 10: The Roostria Planet! Sparkling samples appear randomly — press <strong>F</strong> (or swing with the Sampler) to collect them, then return here to sell as many times as you like.
+                      </p>
+                    </div>
+                  ) : (
+                    invEntries.map(({ sample, count, totalValue: entryTotal }) => {
+                      const meta = RARITY_META[sample.rarity];
+                      return (
+                        <div
+                          key={sample.id}
+                          className={`p-3 bg-slate-950/90 border-2 ${meta.borderClass} flex items-center justify-between gap-2.5`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="w-3 h-3 border border-black shrink-0"
+                                style={{ backgroundColor: sample.color }}
+                              />
+                              <span className={`font-pixel-arcade text-[9px] truncate ${meta.textClass}`}>
+                                {sample.name}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-slate-300 font-body mt-0.5 tabular-nums">
+                              Owned: <strong>{count}</strong> · {sample.value}c each ({entryTotal}c total)
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const earned = onSellSamples?.(sample.id) || 0;
+                              if (earned > 0) {
+                                speakDialogue(`Sold all ${sample.name} for ${earned} pellet coins!`, 'purchase');
+                              }
+                            }}
+                            className="px-2.5 py-1.5 bg-amber-400 hover:bg-yellow-300 text-slate-950 border-2 border-amber-700 font-pixel-arcade text-[8px] font-bold cursor-pointer shrink-0 whitespace-nowrap"
+                          >
+                            SELL +{entryTotal}c
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Bottom Navigation */}
           {pendingNextLevelAfterShop && onContinueNextLevelFromShop ? (
             <div className="w-full flex flex-col gap-2 shrink-0">
@@ -4685,7 +4890,20 @@ export const GameModals: React.FC<ModalProps> = ({
     return <BestiaryView saveData={saveData} onReturnToMenu={onReturnToMenu} />;
   }
 
-  // --- Post-Farmer-Jed-Boss "TO BE CONTINUED..." Wooden Sign Screen ---
+  if (currentScreen === 'SAMPLE_INDEX') {
+    return (
+      <SampleIndexView
+        saveData={saveData}
+        onReturnToMenu={onReturnToMenu}
+        onOpenShop={() => {
+          setShopTab('samples');
+          onOpenScreen('SHOP');
+        }}
+      />
+    );
+  }
+
+  // --- Post-Farmer-Jed-Boss "THE END" Wooden Sign Screen ---
   if (currentScreen === 'TO_BE_CONTINUED') {
     return wrapWithPopup(
       <div className="absolute inset-0 z-40 flex flex-col items-center justify-center p-4 sm:p-6 bg-slate-950 overflow-hidden">
@@ -4743,8 +4961,8 @@ export const GameModals: React.FC<ModalProps> = ({
                 className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-[3px] bg-black/25 pointer-events-none"
               />
 
-              <h1 className="relative z-10 font-pixel-arcade text-xl sm:text-3xl md:text-4xl text-yellow-300 tracking-wider leading-snug pixel-title-shadow">
-                TO BE CONTINUED...
+              <h1 className="relative z-10 font-pixel-arcade text-2xl sm:text-4xl md:text-5xl text-yellow-300 tracking-wider leading-snug pixel-title-shadow">
+                THE END
               </h1>
             </div>
 
@@ -4755,12 +4973,12 @@ export const GameModals: React.FC<ModalProps> = ({
             </div>
           </div>
 
-          {/* Action Buttons: Return to Menu & Start a New Run */}
+          {/* Action Buttons: Return to Menu & Start from Level 1 */}
           <div className="mt-4 sm:mt-5 w-full max-w-sm flex flex-col gap-2.5">
             <button
               type="button"
               onClick={onReturnToMenu}
-              className="px-btn px-btn-gold w-full min-h-[54px] py-3.5 px-6 text-xs sm:text-sm font-pixel-arcade font-bold tracking-wider cursor-pointer flex items-center justify-center gap-2"
+              className="px-btn px-btn-gold w-full min-h-[50px] py-3 px-6 text-xs sm:text-sm font-pixel-arcade font-bold tracking-wider cursor-pointer flex items-center justify-center gap-2"
             >
               <span>PRESS TO CONTINUE</span>
             </button>
@@ -4772,7 +4990,7 @@ export const GameModals: React.FC<ModalProps> = ({
               }}
               className="px-btn px-btn-cobalt w-full min-h-[48px] py-3 px-6 text-[11px] sm:text-xs font-pixel-arcade font-bold tracking-wider cursor-pointer flex items-center justify-center gap-2"
             >
-              <span className="pixel-text-outline">START NEW RUN</span>
+              <span className="pixel-text-outline">START FROM LEVEL 1</span>
             </button>
           </div>
         </motion.div>
