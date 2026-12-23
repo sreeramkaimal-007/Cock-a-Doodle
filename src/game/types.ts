@@ -977,6 +977,20 @@ export interface ZlorpEnemy {
   fromBossSummon?: boolean;
 }
 
+export interface SpaceLizardBomb {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  life: number;
+  fuseTimer: number;
+  maxFuse: number;
+  color: 'violet' | 'lime';
+  floorY: number;
+}
+
 export interface SpaceLizardMinion {
   id: string;
   x: number;
@@ -996,6 +1010,10 @@ export interface SpaceLizardMinion {
   animTimer: number;
   jawOpen: number;
   fromBossSummon?: boolean;
+  isBomber?: boolean;
+  bombCooldown?: number;
+  holdingBomb?: boolean;
+  bombs?: SpaceLizardBomb[];
   arenaLeft?: number;
   arenaRight?: number;
   arenaFloorY?: number;

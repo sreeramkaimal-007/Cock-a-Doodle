@@ -9435,21 +9435,21 @@ export class GameRenderer {
     const bh = Math.ceil(68 * s);
     const thickness = Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const period = Math.PI / 10; // Wing flap half-period (0.314s -> 25 FPS!)
-      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 8) % 8;
-      const qTime = (frameIdx / 8) * period;
+      const period = Math.PI / 10; // Exact wing flap half-period (0.314s -> 12 smooth frames, zero seam pop)
+      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
       ctx.save();
       ctx.translate(0, Math.sin(time * 4.5) * 3.5 * s);
       this.drawCyclicOutlinedStamp(
         ctx,
         `bfly_${((variantIndex % 4) + 4) % 4}_${Math.round(s * 6)}`,
         frameIdx,
-        8,
+        12,
         bw,
         bh,
         Math.ceil(bw / 2),
         Math.ceil(bh / 2),
-        (octx) => this._drawButterflySprite(octx, qTime, scale, variantIndex),
+        (octx) => this._drawButterflySprite(octx, qTime, scale, variantIndex, true),
         thickness
       );
       ctx.restore();
@@ -9461,7 +9461,7 @@ export class GameRenderer {
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
-      (octx) => this._drawButterflySprite(octx, time, scale, variantIndex),
+      (octx) => this._drawButterflySprite(octx, time, scale, variantIndex, false),
       thickness
     );
   }
@@ -9470,11 +9470,14 @@ export class GameRenderer {
     ctx: CanvasRenderingContext2D,
     time: number,
     scale: number = 1,
-    variantIndex: number = 0
+    variantIndex: number = 0,
+    skipOuterBob: boolean = false
   ) {
     ctx.save();
-    const flutterY = Math.sin(time * 4.5) * 4 * scale;
-    ctx.translate(0, flutterY);
+    if (!skipOuterBob) {
+      const flutterY = Math.sin(time * 4.5) * 4 * scale;
+      ctx.translate(0, flutterY);
+    }
     ctx.scale(scale, scale);
 
     const morph = ((variantIndex % 4) + 4) % 4;
@@ -9590,21 +9593,21 @@ export class GameRenderer {
     const bh = Math.ceil(64 * s);
     const thickness = Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const period = 0.24;
-      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 6) % 6;
-      const qTime = (frameIdx / 6) * period;
+      const period = (Math.PI * 2) / 36; // Exact match to Math.sin(time * 36) wing cycle!
+      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
       ctx.save();
       ctx.translate(Math.sin(time * 3.2) * 3 * s, Math.cos(time * 4.2) * 3 * s);
       this.drawCyclicOutlinedStamp(
         ctx,
         `dfly_${((variantIndex % 3) + 3) % 3}_${Math.round(s * 6)}`,
         frameIdx,
-        6,
+        12,
         bw,
         bh,
         Math.ceil(bw / 2),
         Math.ceil(bh / 2),
-        (octx) => this._drawDragonflySprite(octx, qTime, scale, variantIndex),
+        (octx) => this._drawDragonflySprite(octx, qTime, scale, variantIndex, true),
         thickness
       );
       ctx.restore();
@@ -9616,7 +9619,7 @@ export class GameRenderer {
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
-      (octx) => this._drawDragonflySprite(octx, time, scale, variantIndex),
+      (octx) => this._drawDragonflySprite(octx, time, scale, variantIndex, false),
       thickness
     );
   }
@@ -9625,12 +9628,15 @@ export class GameRenderer {
     ctx: CanvasRenderingContext2D,
     time: number,
     scale: number = 1,
-    variantIndex: number = 0
+    variantIndex: number = 0,
+    skipOuterBob: boolean = false
   ) {
     ctx.save();
-    const hoverX = Math.sin(time * 3.2) * 3 * scale;
-    const hoverY = Math.cos(time * 4.2) * 3 * scale;
-    ctx.translate(hoverX, hoverY);
+    if (!skipOuterBob) {
+      const hoverX = Math.sin(time * 3.2) * 3 * scale;
+      const hoverY = Math.cos(time * 4.2) * 3 * scale;
+      ctx.translate(hoverX, hoverY);
+    }
     ctx.scale(scale, scale);
 
     const morph = ((variantIndex % 3) + 3) % 3;
@@ -9757,14 +9763,14 @@ export class GameRenderer {
     const bh = Math.ceil(46 * s);
     const thickness = Math.max(1.2, Math.min(2.0, 1.38 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const period = 0.32;
-      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 6) % 6;
-      const qTime = (frameIdx / 6) * period;
+      const period = (Math.PI * 2) / 28; // Exact match to Math.sin(time * 28) wing beat!
+      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
       this.drawCyclicOutlinedStamp(
         ctx,
         `ffly_${safeV}_${Math.round(s * 6)}`,
         frameIdx,
-        6,
+        12,
         bw,
         bh,
         Math.ceil(bw / 2),
@@ -9878,21 +9884,21 @@ export class GameRenderer {
     const bh = Math.ceil(64 * s);
     const thickness = Math.max(1.25, Math.min(2.1, 1.45 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const period = 0.24;
-      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 6) % 6;
-      const qTime = (frameIdx / 6) * period;
+      const period = (Math.PI * 2) / 48; // Exact match to Math.sin(time * 48) wing buzz!
+      const frameIdx = Math.floor(((((time % period) + period) % period) / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
       ctx.save();
       ctx.translate(0, Math.sin(time * 7.5) * 3.5 * s);
       this.drawCyclicOutlinedStamp(
         ctx,
         `bee_${((variantIndex % 3) + 3) % 3}_${Math.round(s * 6)}`,
         frameIdx,
-        6,
+        12,
         bw,
         bh,
         Math.ceil(bw / 2),
         Math.ceil(bh / 2),
-        (octx) => this._drawHoneybeeSprite(octx, qTime, scale, variantIndex),
+        (octx) => this._drawHoneybeeSprite(octx, qTime, scale, variantIndex, true),
         thickness
       );
       ctx.restore();
@@ -9904,7 +9910,7 @@ export class GameRenderer {
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh / 2),
-      (octx) => this._drawHoneybeeSprite(octx, time, scale, variantIndex),
+      (octx) => this._drawHoneybeeSprite(octx, time, scale, variantIndex, false),
       thickness
     );
   }
@@ -9913,11 +9919,14 @@ export class GameRenderer {
     ctx: CanvasRenderingContext2D,
     time: number,
     scale: number = 1,
-    variantIndex: number = 0
+    variantIndex: number = 0,
+    skipOuterBob: boolean = false
   ) {
     ctx.save();
-    const buzzY = Math.sin(time * 7.5) * 3.5 * scale;
-    ctx.translate(0, buzzY);
+    if (!skipOuterBob) {
+      const buzzY = Math.sin(time * 7.5) * 3.5 * scale;
+      ctx.translate(0, buzzY);
+    }
     ctx.scale(scale, scale);
 
     const morph = ((variantIndex % 3) + 3) % 3;
@@ -10526,18 +10535,20 @@ export class GameRenderer {
     isSpeaking: boolean = false,
     hasPitchfork: boolean = true
   ) {
+    // Rasterize directly at native scale so Farmer Jed stays razor-sharp in the Bestiary and in-game!
+    const s = Math.max(0.4, Math.abs(scale));
+    const bw = Math.max(136, Math.ceil((width + 88) * s));
+    const bh = Math.max(116, Math.ceil((height + 60) * s));
+    const thickness = Math.max(1.25, Math.min(2.35, 1.55 * Math.sqrt(s)));
     ctx.save();
-    if (scale !== 1) ctx.scale(scale, scale);
-    const bw = Math.max(136, Math.ceil(width + 88));
-    const bh = Math.max(116, Math.ceil(height + 60));
     this.drawCartoonOutlined(
       ctx,
       bw,
       bh,
       Math.ceil(bw / 2),
       Math.ceil(bh * 0.56),
-      (octx) => this._drawFarmerSprite(octx, width, height, facingLeft, animTimer, 1, state, isSpeaking, hasPitchfork),
-      1.6
+      (octx) => this._drawFarmerSprite(octx, width, height, facingLeft, animTimer, s, state, isSpeaking, hasPitchfork),
+      thickness
     );
     ctx.restore();
   }
@@ -18142,7 +18153,7 @@ export class GameRenderer {
     const anchorY = Math.ceil(bh * (hasLoot ? 0.42 : 0.5));
     const thickness = Math.max(1.45, Math.min(2.4, 1.65 * Math.sqrt(s)));
     if (this.lastRenderTime > 0) {
-      const fCount = isPerched ? 6 : 12;
+      const fCount = 12;
       const period = isPerched ? (Math.PI * 2) / 2.2 : (Math.PI * 2) / 10.5;
       const norm = ((animTime % period) + period) % period;
       const frameIdx = Math.floor((norm / period) * fCount) % fCount;
@@ -19679,15 +19690,15 @@ export class GameRenderer {
     const isSwimming = pose === 'swimming';
     const isCroaking = pose === 'croaking' || croakAmount > 0.15;
     if (this.lastRenderTime > 0 && !isCroaking) {
-      const period = isSwimming ? 0.56 : isHopping ? 0.48 : 1.6;
-      const frameIdx = Math.floor(((((animTime % period) + period) % period) / period) * 6) % 6;
-      const qTime = (frameIdx / 6) * period;
+      const period = isSwimming ? 0.56 : isHopping ? 0.48 : (Math.PI * 2) / 4.2;
+      const frameIdx = Math.floor(((((animTime % period) + period) % period) / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
       const pTag = isSwimming ? 's' : isHopping ? 'h' : pose === 'tongue' ? 't' : 'i';
       this.drawCyclicOutlinedStamp(
         ctx,
         `frog_${safeV}_${flipLeft ? 1 : 0}_${pTag}_${Math.round(s * 6)}`,
         frameIdx,
-        6,
+        12,
         bw,
         bh,
         Math.ceil(bw * 0.5),
@@ -20074,14 +20085,14 @@ export class GameRenderer {
       const freq = pose === 'tail_sweep' ? 18 : pose === 'lunging' ? 14 : pose === 'walking' ? 9 : pose === 'resting' ? 1.4 : 6.2;
       const period = (Math.PI * 2) / freq;
       const norm = ((animTime % period) + period) % period;
-      const frameIdx = Math.floor((norm / period) * 10) % 10;
-      const qTime = (frameIdx / 10) * period;
+      const frameIdx = Math.floor((norm / period) * 12) % 12;
+      const qTime = (frameIdx / 12) * period;
       const baseKey = `swamprep_${kind}_${flipLeft ? 1 : 0}_${safeVariant}_${pose}_${Math.round(s * 6)}`;
       this.drawCyclicOutlinedStamp(
         ctx,
         baseKey,
         frameIdx,
-        10,
+        12,
         bw,
         bh,
         Math.ceil(bw * 0.52),
@@ -27300,79 +27311,450 @@ export class GameRenderer {
       isHurt?: boolean;
       facing?: 'left' | 'right';
       scale?: number;
+      isBomber?: boolean;
+      holdingBomb?: boolean;
     }
   ) {
     const t = opts.time;
     const jaw = opts.jawOpen ?? 0.2;
     const facing = opts.facing ?? 'left';
     const scale = opts.scale ?? 1;
-    const hop = Math.abs(Math.sin(t * 10)) * 3;
-    const tailWag = Math.sin(t * 12) * 3;
+    const isBomber = !!opts.isBomber;
+    const holdingBomb = !!opts.holdingBomb;
+    const hop = Math.abs(Math.sin(t * (isBomber ? 9 : 11))) * 2.4;
+    const tailWag = Math.sin(t * 10) * 3.4;
+    const stride = Math.sin(t * 12) * 3.8;
+    const breathe = Math.sin(t * 4.5) * 0.7;
 
     ctx.save();
     ctx.scale(facing === 'left' ? -scale : scale, scale);
 
-    const gBody = opts.isHurt ? '#a7f3d0' : '#10b981';
-    const bTrim = opts.isHurt ? '#e0f2fe' : '#2563eb';
-    const outline = '#022c22';
+    // Rich Cockatrice/Reptilian-tier layered palettes!
+    const outline = isBomber ? '#1e0b2e' : '#022c22';
+    const scaleDeep = opts.isHurt ? '#a7f3d0' : isBomber ? '#115e59' : '#065f46';
+    const scaleMid = opts.isHurt ? '#d1fae5' : isBomber ? '#0f766e' : '#059669';
+    const scaleHi = opts.isHurt ? '#ffffff' : isBomber ? '#2dd4bf' : '#34d399';
+    const bellyDark = isBomber ? '#581c87' : '#1d4ed8';
+    const bellyLight = isBomber ? '#a855f7' : '#38bdf8';
+    const crestColor = isBomber ? '#f43f5e' : '#2563eb';
+    const crestGlow = isBomber ? '#fde047' : '#22d3ee';
+    const clawColor = '#f8fafc';
+    const bandolierLeather = '#451a03';
+    const brassTrim = '#f59e0b';
 
-    // Tiny striped tail
-    ctx.fillStyle = '#047857';
+    const drawMiniHindLeg = (offsetX: number, swing: number, isFront: boolean) => {
+      ctx.save();
+      ctx.translate(offsetX, -10 - hop * 0.25);
+      ctx.rotate(swing * 0.085);
+      // Muscular thigh
+      ctx.fillStyle = isFront ? scaleMid : scaleDeep;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 4.8, 5.8, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Thigh scale sheen
+      if (isFront) {
+        ctx.fillStyle = scaleHi;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.ellipse(-0.5, -2.8, 2.2, 1.4, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      // Knee armor guard (cobalt for normal, amber/violet for bomber)
+      ctx.fillStyle = isBomber ? brassTrim : bellyDark;
+      ctx.beginPath();
+      ctx.roundRect(0.2, 0.4, 3.8, 3.2, 1.2);
+      ctx.fill();
+      ctx.stroke();
+      // Articulated shin + wide foot
+      ctx.fillStyle = isFront ? scaleMid : scaleDeep;
+      ctx.beginPath();
+      ctx.roundRect(-2.4, 3.2, 4.6, 5.6, 1.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(1.5, 9.2, 5.2, 2.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // 3 sharp curved talons
+      ctx.fillStyle = clawColor;
+      for (let c = 0; c < 3; c++) {
+        ctx.beginPath();
+        ctx.moveTo(4.6, 8.2 + c * 0.8);
+        ctx.lineTo(8.2 - c * 0.6, 9.8 + c * 0.5);
+        ctx.lineTo(4.6, 10.2 + c * 0.4);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    // 1. Sculpted sweeping tail with dorsal fin crest & glowing blade tip
+    ctx.save();
     ctx.strokeStyle = outline;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.6;
+    ctx.fillStyle = scaleDeep;
     ctx.beginPath();
-    ctx.moveTo(-6, -12 - hop);
-    ctx.lineTo(-22, -16 - hop + tailWag);
-    ctx.lineTo(-8, -6 - hop);
+    ctx.moveTo(-4, -14 - hop);
+    ctx.quadraticCurveTo(-15, -18 - hop + tailWag * 0.45, -27, -21 - hop + tailWag);
+    ctx.quadraticCurveTo(-17, -11 - hop + tailWag * 0.55, -5, -7 - hop);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Two tiny legs
-    const legSwing = Math.sin(t * 14) * 3;
-    ctx.fillStyle = '#047857';
-    ctx.fillRect(-6 - legSwing, -10, 6, 10);
-    ctx.fillStyle = gBody;
-    ctx.fillRect(1 + legSwing, -10, 6, 10);
-    ctx.strokeRect(1 + legSwing, -10, 6, 10);
-
-    // Upright mini lizard body
-    ctx.fillStyle = gBody;
+    // Lighter tail highlight strip
+    ctx.fillStyle = scaleMid;
     ctx.beginPath();
-    ctx.roundRect(-8, -24 - hop, 16, 16, 5);
+    ctx.moveTo(-5, -13 - hop);
+    ctx.quadraticCurveTo(-14, -16 - hop + tailWag * 0.4, -23, -19 - hop + tailWag * 0.9);
+    ctx.lineTo(-14, -12 - hop + tailWag * 0.4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing dorsal tail fins
+    for (let i = 0; i < 3; i++) {
+      const fx = -9 - i * 5.2;
+      const fy = -14.8 - i * 1.4 - hop + tailWag * (i * 0.25);
+      ctx.fillStyle = i === 2 ? crestGlow : crestColor;
+      ctx.beginPath();
+      ctx.moveTo(fx - 2.2, fy + 1.5);
+      ctx.lineTo(fx, fy - 4.4 + i * 0.3);
+      ctx.lineTo(fx + 2.2, fy + 1.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Back articulated hind leg
+    drawMiniHindLeg(-4.2, -stride, false);
+
+    // 3. Bomber's strapped spiked violet-and-crimson bomb satchel behind the back!
+    if (isBomber) {
+      ctx.save();
+      ctx.translate(-9.5, -19 - hop + breathe * 0.4);
+      ctx.rotate(-0.18);
+      ctx.fillStyle = bandolierLeather;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(-6.5, -6.5, 11, 13.5, 3);
+      ctx.fill();
+      ctx.stroke();
+      // Peeking glowing mini plasma bombs inside satchel
+      const peekPulse = 0.7 + Math.sin(t * 9) * 0.3;
+      ctx.fillStyle = '#3b0764';
+      ctx.beginPath();
+      ctx.arc(-2.2, -7.2, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = `rgba(232, 121, 249, ${peekPulse.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(-2.2, -7.2, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      // Crimson hazard triangle & brass buckle
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.moveTo(-4, 2);
+      ctx.lineTo(-1, -2.5);
+      ctx.lineTo(2, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = brassTrim;
+      ctx.fillRect(-5.5, 3.2, 9, 1.8);
+      ctx.restore();
+    }
+
+    // 4. Back arm holding slightly raised claw
+    ctx.save();
+    ctx.translate(4, -20 - hop + breathe);
+    ctx.rotate(holdingBomb ? -1.15 : 0.25 + Math.sin(t * 7) * 0.12);
+    ctx.fillStyle = scaleDeep;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(0, -2.2, 8.5, 4.4, 2);
     ctx.fill();
     ctx.stroke();
-    // Blue belly & spine ridge
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(0, -21 - hop, 6, 10);
-    ctx.fillStyle = bTrim;
-    ctx.fillRect(-11, -22 - hop, 4, 4);
-    ctx.fillRect(-11, -16 - hop, 4, 4);
-
-    // Tiny sharp claws
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(6, -18 - hop, 7, 3);
-
-    // Head with snapping jaw
-    ctx.fillStyle = gBody;
+    ctx.fillStyle = clawColor;
     ctx.beginPath();
-    ctx.roundRect(-6, -33 - hop, 20, 12, 4);
+    ctx.moveTo(7.5, -1.8); ctx.lineTo(11.5, -0.4); ctx.lineTo(7.8, 0.8); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 5. Rounded layered reptilian torso with overlapping scale highlight & armored belly scutes
+    const bodyGrad = ctx.createLinearGradient(-10, -28 - hop, 10, -10 - hop);
+    bodyGrad.addColorStop(0, scaleHi);
+    bodyGrad.addColorStop(0.45, scaleMid);
+    bodyGrad.addColorStop(1, scaleDeep);
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.75;
+    ctx.beginPath();
+    ctx.moveTo(-8, -10 - hop);
+    ctx.quadraticCurveTo(-11.5, -20 - hop, -5.5, -26.5 - hop + breathe);
+    ctx.quadraticCurveTo(3.5, -29 - hop + breathe, 8.5, -22 - hop + breathe);
+    ctx.quadraticCurveTo(10.5, -14 - hop, 6.5, -8.5 - hop);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Blue crest
-    ctx.fillStyle = bTrim;
-    ctx.fillRect(-8, -36 - hop, 10, 4);
-    // Open lower jaw + mini fangs
-    ctx.fillStyle = '#047857';
-    ctx.fillRect(2, -22 - hop + jaw * 5, 13, 4);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(6, -24 - hop, 2, 3);
-    ctx.fillRect(10, -24 - hop, 2, 3);
-    // Bright glowing eye
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(4, -30 - hop, 5, 4);
+
+    // Dorsal armor spines along spine ridge
+    for (let s = 0; s < 3; s++) {
+      const sy = -24.5 + s * 5.2 - hop + breathe * 0.5;
+      ctx.fillStyle = s === 0 ? crestGlow : crestColor;
+      ctx.beginPath();
+      ctx.moveTo(-8.2, sy);
+      ctx.lineTo(-13.8 + s * 0.8, sy - 2.2);
+      ctx.lineTo(-7.2, sy + 3.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Layered belly scute plates (sky blue for normal, neon violet for bomber)
+    const bellyGrad = ctx.createLinearGradient(0, -24 - hop, 8, -11 - hop);
+    bellyGrad.addColorStop(0, bellyLight);
+    bellyGrad.addColorStop(1, bellyDark);
+    ctx.fillStyle = bellyGrad;
+    ctx.beginPath();
+    ctx.roundRect(0.2, -23.5 - hop + breathe * 0.4, 7.6, 12.2, 3.2);
+    ctx.fill();
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 0.85;
+    for (let r = 0; r < 3; r++) {
+      const ry = -19.8 + r * 3.1 - hop + breathe * 0.4;
+      ctx.beginPath();
+      ctx.moveTo(0.8, ry);
+      ctx.lineTo(7.3, ry);
+      ctx.stroke();
+    }
+
+    // Subtle overlapping side scale chevrons
+    ctx.strokeStyle = scaleDeep;
+    ctx.lineWidth = 0.9;
+    for (let r = 0; r < 2; r++) {
+      const sx = -4.5 + r * 2.8;
+      const sy = -18 + r * 2.5 - hop;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.2, 0.3, Math.PI * 0.85);
+      ctx.stroke();
+    }
+
+    // Bomber's diagonal amber/gold hazard bandolier across chest with mini glowing spheres!
+    if (isBomber) {
+      ctx.strokeStyle = bandolierLeather;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-6.8, -24.2 - hop + breathe);
+      ctx.lineTo(7.2, -13.2 - hop + breathe * 0.4);
+      ctx.stroke();
+      ctx.strokeStyle = brassTrim;
+      ctx.lineWidth = 1.0;
+      ctx.setLineDash([2.2, 2.2]);
+      ctx.beginPath();
+      ctx.moveTo(-6.8, -24.2 - hop + breathe);
+      ctx.lineTo(7.2, -13.2 - hop + breathe * 0.4);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // 2 mini plasma beads strapped to bandolier
+      for (const [bx, by, col] of [
+        [-2.8, -21.0, '#e879f9'],
+        [2.6, -16.8, '#a3e635'],
+      ] as [number, number, string][]) {
+        ctx.fillStyle = col;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(bx, by - hop + breathe * 0.6, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // 6. Sculpted fierce head with horned crest, snapping jaw, nostril & glowing vertical slit eye!
+    ctx.save();
+    ctx.translate(2, -26.5 - hop + breathe);
+
+    // Lower snapping jaw with glowing throat interior
+    ctx.save();
+    ctx.translate(1, 1.5);
+    ctx.rotate(jaw * 0.52);
+    ctx.fillStyle = isBomber ? '#4c1d95' : '#064e3b';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-3, -1);
+    ctx.lineTo(13.5, 0.5);
+    ctx.quadraticCurveTo(14.5, 4.2, 10.5, 5.2);
+    ctx.lineTo(-2.5, 4.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Glowing inner maw & lower fangs
+    ctx.fillStyle = isBomber ? '#f43f5e' : '#38bdf8';
+    ctx.fillRect(2, -0.4, 8.5, 1.8);
+    ctx.fillStyle = clawColor;
+    for (let f = 0; f < 3; f++) {
+      ctx.beginPath();
+      ctx.moveTo(3.5 + f * 3.1, 0.2);
+      ctx.lineTo(4.7 + f * 3.1, -2.5);
+      ctx.lineTo(5.9 + f * 3.1, 0.2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Upper skull cranium & fierce snout
+    const headGrad = ctx.createLinearGradient(-8, -10, 14, 2);
+    headGrad.addColorStop(0, scaleHi);
+    headGrad.addColorStop(0.55, scaleMid);
+    headGrad.addColorStop(1, scaleDeep);
+    ctx.fillStyle = headGrad;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.65;
+    ctx.beginPath();
+    ctx.moveTo(-8, 1.5);
+    ctx.quadraticCurveTo(-9, -9.2, 0.5, -9.6);
+    ctx.lineTo(13.5, -5.2);
+    ctx.quadraticCurveTo(16.2, -2.2, 14.2, 1.8);
+    ctx.lineTo(-6, 2.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Swept dual head horns / crest fins
+    ctx.fillStyle = crestColor;
+    ctx.beginPath();
+    ctx.moveTo(-4, -8.5);
+    ctx.lineTo(-10.5, -14.2);
+    ctx.lineTo(-2.5, -6.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = crestGlow;
+    ctx.beginPath();
+    ctx.moveTo(0.5, -9);
+    ctx.lineTo(-3.8, -13.6);
+    ctx.lineTo(3.8, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Flaring nostril & forehead highlight
+    ctx.fillStyle = scaleDeep;
+    ctx.beginPath();
+    ctx.ellipse(11.4, -3.5, 1.3, 0.8, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Upper razor fangs
+    ctx.fillStyle = clawColor;
+    for (let f = 0; f < 3; f++) {
+      ctx.beginPath();
+      ctx.moveTo(4.2 + f * 3.3, 1.5);
+      ctx.lineTo(5.3 + f * 3.3, 4.9);
+      ctx.lineTo(6.6 + f * 3.3, 1.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Layered fierce glowing slit eye (amber-gold for normal, blazing magenta-orange for bomber!)
     ctx.fillStyle = '#020617';
-    ctx.fillRect(6, -30 - hop, 2, 4);
+    ctx.beginPath();
+    ctx.ellipse(4.4, -4.1, 3.4, 2.5, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isBomber ? '#fb923c' : '#facc15';
+    ctx.beginPath();
+    ctx.ellipse(4.6, -4.1, 2.5, 1.75, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#020617';
+    ctx.beginPath();
+    ctx.ellipse(5.1, -4.1, 0.65, 1.65, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Brow ridge for menacing scowl
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(1.2, -6.5);
+    ctx.lineTo(7.8, -5.2);
+    ctx.stroke();
+    // Eye sparkle
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(3.6, -5.2, 1.2, 1.0);
+
+    ctx.restore(); // restore head
+
+    // 7. Front articulated hind leg
+    drawMiniHindLeg(3.6, stride, true);
+
+    // 8. Front muscular arm with armored bracer & glowing talons (raises bomb overhead when holdingBomb!)
+    ctx.save();
+    ctx.translate(1.5, -18.5 - hop + breathe);
+    ctx.rotate(holdingBomb ? -1.35 : 0.18 - Math.sin(t * 9) * 0.12);
+    ctx.fillStyle = scaleMid;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-2, -2.5, 11, 5.2, 2.2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isBomber ? brassTrim : bellyDark;
+    ctx.fillRect(3, -2.5, 4.2, 5.2);
+    ctx.fillStyle = clawColor;
+    for (let c = 0; c < 3; c++) {
+      ctx.beginPath();
+      ctx.moveTo(8.5, -1.6 + c * 1.5);
+      ctx.lineTo(12.6, -2.2 + c * 1.8);
+      ctx.lineTo(8.8, -0.2 + c * 1.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 9. Animated sputtering plasma bomb held overhead during Bomber windup!
+    if (isBomber && holdingBomb) {
+      const pulse = 1 + Math.sin(t * 22) * 0.12;
+      ctx.save();
+      ctx.translate(5, -40 - hop + breathe);
+      ctx.scale(pulse, pulse);
+      // Outer danger glow
+      ctx.fillStyle = 'rgba(232, 121, 249, 0.34)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Armored sphere casing
+      ctx.fillStyle = '#1e1b4b';
+      ctx.strokeStyle = '#020617';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Pulsing energy band & core
+      ctx.fillStyle = '#e879f9';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-1.2, -1.2, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      // Sparking fuse cap
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -6.5);
+      ctx.quadraticCurveTo(3, -10, 5.5, -8.5);
+      ctx.stroke();
+      ctx.fillStyle = Math.floor(t * 24) % 2 === 0 ? '#fde047' : '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(5.5, -8.5, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     ctx.restore();
   }
@@ -27380,6 +27762,71 @@ export class GameRenderer {
   public renderSpaceLizards(lizards: SpaceLizardMinion[], camera: Camera, time: number) {
     const ctx = this.ctx;
     for (const liz of lizards) {
+      // Render active arcing plasma bombs even if the bomber was defeated!
+      if (liz.bombs && liz.bombs.length > 0) {
+        for (const b of liz.bombs) {
+          const bx = b.x - camera.x;
+          const by = b.y - camera.y;
+          const gFloorY = b.floorY - camera.y;
+          if (bx < -80 || bx > this.canvas.width + 80) continue;
+
+          const fuseFrac = Math.max(0, Math.min(1, 1 - b.fuseTimer / Math.max(0.01, b.maxFuse)));
+          const warnPulse = 0.55 + Math.sin(time * (14 + fuseFrac * 18)) * 0.45;
+          const isViolet = b.color === 'violet';
+          const coreCol = isViolet ? '#e879f9' : '#4ade80';
+          const haloCol = isViolet ? 'rgba(192, 132, 252, ' : 'rgba(74, 222, 128, ';
+
+          // Ground target shadow / blast warning ring
+          ctx.save();
+          const shadowScale = Math.max(0.35, 1 - Math.max(0, gFloorY - by) / 260);
+          ctx.fillStyle = `rgba(2, 6, 23, ${(0.45 * shadowScale).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(bx, gFloorY + 1, 12 * shadowScale, 3.8 * shadowScale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = `${haloCol}${(0.45 * warnPulse).toFixed(2)})`;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.ellipse(bx, gFloorY + 1, 16 + fuseFrac * 22, 5 + fuseFrac * 6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Arcing bomb body
+          ctx.translate(bx, by);
+          ctx.rotate(time * 9 * (b.vx >= 0 ? 1 : -1));
+          ctx.fillStyle = `${haloCol}${(0.34 * warnPulse).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(0, 0, b.radius + 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = coreCol;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Glowing hazard core
+          ctx.fillStyle = coreCol;
+          ctx.beginPath();
+          ctx.arc(0, 0, b.radius * 0.48, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-2.2, -2.2, 2.0, 0, Math.PI * 2);
+          ctx.fill();
+          // Sparking fuse tip
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(0, -b.radius);
+          ctx.quadraticCurveTo(4, -b.radius - 6, 6, -b.radius - 3);
+          ctx.stroke();
+          ctx.fillStyle = Math.floor(time * 28) % 2 === 0 ? '#fde047' : '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(6, -b.radius - 3, 3.0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
       if (liz.state === 'defeated') continue;
       const sx = liz.x + liz.width / 2 - camera.x;
       const sy = liz.y + liz.height - camera.y;
@@ -27388,7 +27835,7 @@ export class GameRenderer {
       ctx.save();
       ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
       ctx.beginPath();
-      ctx.ellipse(sx, sy + 1, 14, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy + 1, 15, 4.2, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.translate(sx, sy);
       GameRenderer.drawSpaceLizardSprite(ctx, {
@@ -27397,6 +27844,8 @@ export class GameRenderer {
         isHurt: liz.hurtTimer > 0,
         facing: liz.facing,
         scale: 1,
+        isBomber: liz.isBomber,
+        holdingBomb: liz.holdingBomb,
       });
       ctx.restore();
 
@@ -27404,11 +27853,11 @@ export class GameRenderer {
       if (liz.health < liz.maxHealth) {
         ctx.save();
         for (let i = 0; i < liz.maxHealth; i++) {
-          ctx.fillStyle = i < liz.health ? '#34d399' : '#0f172a';
-          ctx.fillRect(sx - 12 + i * 9, sy - 44, 7, 4);
+          ctx.fillStyle = i < liz.health ? (liz.isBomber ? '#e879f9' : '#34d399') : '#0f172a';
+          ctx.fillRect(sx - 16 + i * 9, sy - 46, 7, 4);
           ctx.strokeStyle = '#020617';
           ctx.lineWidth = 1;
-          ctx.strokeRect(sx - 12 + i * 9, sy - 44, 7, 4);
+          ctx.strokeRect(sx - 16 + i * 9, sy - 46, 7, 4);
         }
         ctx.restore();
       }

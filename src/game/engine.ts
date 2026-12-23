@@ -8822,11 +8822,51 @@ export class GameEngine {
     }
   }
 
-  // --- World 10 (Stage 60 Boss Realm): Tiny Space Lizards & The Reptilian (40 Hearts, Beak-Only 3 DMG!) ---
+  // --- World 10 (Stage 60 Boss Realm): Tiny Space Lizards (Normal & Bomb-Throwing!) & The Reptilian (40 Hearts, Beak-Only 3 DMG!) ---
+  private explodeSpaceLizardBomb(
+    bomb: { x: number; y: number; radius: number; color: 'violet' | 'lime' },
+    floorY: number
+  ) {
+    audio.playLizardBombExplode();
+    this.triggerScreenShake(4.2, 0.14);
+    const primary = bomb.color === 'violet' ? '#c084fc' : '#4ade80';
+    const secondary = bomb.color === 'violet' ? '#f43f5e' : '#22d3ee';
+    for (let i = 0; i < 16; i++) {
+      const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.25;
+      const spd = 70 + Math.random() * 145;
+      this.particles.push({
+        x: bomb.x,
+        y: Math.min(bomb.y, floorY - 4),
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 65,
+        size: 3.5 + Math.random() * 3,
+        color: i % 3 === 0 ? '#fde047' : i % 2 === 0 ? primary : secondary,
+        life: 0.45 + Math.random() * 0.16,
+        maxLife: 0.61,
+      });
+    }
+    // Expanding shockwave check against player (can jump clear or shield block!)
+    const p = this.player;
+    if (!p.isDying) {
+      const pCx = p.x + p.width / 2;
+      const pCy = p.y + p.height / 2;
+      const dist = Math.hypot(pCx - bomb.x, pCy - bomb.y);
+      const blastRadius = 46;
+      if (dist <= blastRadius && p.invulnerableTimer <= 0) {
+        const dir = pCx >= bomb.x ? 1 : -1;
+        this.takeDamage(1, dir, 'space_lizard', 'burned');
+        if (!p.isDying) {
+          this.inflictPoison('reptilian_venom');
+        }
+      }
+    }
+  }
+
   private damageSpaceLizard(liz: SpaceLizardMinion, amount: number) {
     if (liz.state === 'defeated' || liz.hurtTimer > 0) return;
     liz.health = Math.max(0, liz.health - amount);
     liz.hurtTimer = 0.25;
+    liz.holdingBomb = false;
     liz.vx = (this.player.facing === 'right' ? 1 : -1) * 125;
     audio.playZlorpSquelch();
     const cx = liz.x + liz.width / 2;
@@ -8838,7 +8878,7 @@ export class GameEngine {
         vx: (Math.random() - 0.5) * 160,
         vy: -Math.random() * 110 - 20,
         size: 3 + Math.random() * 2,
-        color: i % 2 === 0 ? '#10b981' : '#38bdf8',
+        color: liz.isBomber ? (i % 2 === 0 ? '#c084fc' : '#f43f5e') : (i % 2 === 0 ? '#10b981' : '#38bdf8'),
         life: 0.42,
         maxLife: 0.42,
       });
@@ -8846,10 +8886,10 @@ export class GameEngine {
     if (liz.health <= 0) {
       liz.state = 'defeated';
       this.callbacks.onEnemyDefeated?.('space_lizard');
-      this.addFloatingText('LIZARD DEFEATED!', cx, liz.y - 12, '#34d399');
+      this.addFloatingText(liz.isBomber ? 'BOMBER DEFEATED!' : 'LIZARD DEFEATED!', cx, liz.y - 12, liz.isBomber ? '#e879f9' : '#34d399');
       this.triggerScreenShake(3, 0.12);
     } else {
-      this.addFloatingText(`-${amount} ❤`, cx, liz.y - 10, '#6ee7b7');
+      this.addFloatingText(`-${amount} ❤`, cx, liz.y - 10, liz.isBomber ? '#f0abfc' : '#6ee7b7');
       this.triggerScreenShake(2, 0.08);
     }
   }
@@ -8859,22 +8899,72 @@ export class GameEngine {
     if (!lizards || lizards.length === 0) return;
     const p = this.player;
     const pCx = p.x + p.width / 2;
+    const pCy = p.y + p.height / 2;
     const diff = this.saveData.difficulty || 'normal';
     const speedMult = diff === 'easy' ? 0.75 : (diff === 'hard' ? 1.25 : 1.0);
     const detectionRadius = 180;
 
     for (const liz of lizards) {
+      const floorY = liz.arenaFloorY ?? 440;
+      const minX = (liz.arenaLeft ?? 0) + 12;
+      const maxX = (liz.arenaRight ?? this.level.worldWidth) - liz.width - 12;
+
+      // Always update active in-flight plasma bombs even if the bomber was defeated!
+      if (liz.bombs && liz.bombs.length > 0) {
+        for (let bi = liz.bombs.length - 1; bi >= 0; bi--) {
+          const b = liz.bombs[bi];
+          b.life -= dt;
+          b.fuseTimer -= dt;
+          b.vy = Math.min(580, b.vy + 760 * dt);
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+
+          // Keep bombs inside arena horizontal walls with a soft bounce
+          if (b.x < minX) {
+            b.x = minX;
+            b.vx = Math.abs(b.vx) * 0.55;
+          } else if (b.x > maxX + liz.width) {
+            b.x = maxX + liz.width;
+            b.vx = -Math.abs(b.vx) * 0.55;
+          }
+
+          // Trailing fuse spark particle
+          if (Math.random() < 0.45) {
+            this.particles.push({
+              x: b.x + (Math.random() - 0.5) * 4,
+              y: b.y - b.radius,
+              vx: (Math.random() - 0.5) * 35,
+              vy: -30 - Math.random() * 25,
+              size: 2.2,
+              color: b.color === 'violet' ? '#fde047' : '#a3e635',
+              life: 0.2,
+              maxLife: 0.2,
+            });
+          }
+
+          const hitPlayer =
+            !p.isDying &&
+            Math.hypot(pCx - b.x, pCy - b.y) < b.radius + Math.max(p.width, p.height) * 0.42;
+          const hitFloor = b.y + b.radius >= b.floorY;
+
+          if (hitPlayer || hitFloor || b.fuseTimer <= 0 || b.life <= 0) {
+            this.explodeSpaceLizardBomb(b, b.floorY);
+            liz.bombs.splice(bi, 1);
+          }
+        }
+      }
+
       if (liz.state === 'defeated') continue;
       liz.animTimer += dt;
       if (liz.hurtTimer > 0) liz.hurtTimer = Math.max(0, liz.hurtTimer - dt);
       if (liz.biteCooldown > 0) liz.biteCooldown = Math.max(0, liz.biteCooldown - dt);
+      if (liz.bombCooldown !== undefined && liz.bombCooldown > 0) {
+        liz.bombCooldown = Math.max(0, liz.bombCooldown - dt);
+      }
 
       const lCx = liz.x + liz.width / 2;
       const dx = pCx - lCx;
       const distX = Math.abs(dx);
-      const minX = (liz.arenaLeft ?? 0) + 12;
-      const maxX = (liz.arenaRight ?? this.level.worldWidth) - liz.width - 12;
-      const floorY = liz.arenaFloorY ?? 440;
 
       // Apply gravity so spawned lizards drop cleanly onto the realm floor
       liz.vy = Math.min(620, liz.vy + 980 * dt);
@@ -8884,10 +8974,39 @@ export class GameEngine {
         liz.vy = 0;
       }
 
-      // Standard enemy AI personality: hurt knockback settle -> detect/alert/chase (1.5x) -> patrol + close-range bite lunge!
+      // Standard enemy AI personality: hurt knockback settle -> detect/alert/chase (1.5x) -> patrol + bite lunge (or arcing bomb toss for Bombers!)
       if (liz.hurtTimer > 0) {
         liz.vx *= 0.88;
         liz.x = Math.max(minX, Math.min(maxX, liz.x + liz.vx * dt));
+      } else if (liz.isBomber && liz.holdingBomb) {
+        // Brief visible windup holding the glowing bomb overhead before lobbing
+        liz.facing = dx >= 0 ? 'right' : 'left';
+        liz.jawOpen = Math.min(0.85, liz.jawOpen + dt * 5);
+        liz.stateTimer -= dt;
+        if (liz.stateTimer <= 0) {
+          liz.holdingBomb = false;
+          if (!liz.bombs) liz.bombs = [];
+          const flightTime = 0.72 + Math.min(0.32, distX / 900);
+          const targetX = pCx + (p.vx || 0) * 0.2;
+          const clampedDx = Math.max(-360, Math.min(360, targetX - lCx));
+          const vx = clampedDx / flightTime;
+          const vy = -Math.min(430, Math.max(255, 0.5 * 760 * flightTime - (pCy - (liz.y - 12)) / flightTime));
+          liz.bombs.push({
+            id: `liz_bomb_${liz.id}_${Date.now()}_${Math.random()}`,
+            x: lCx + (liz.facing === 'right' ? 8 : -8),
+            y: liz.y - 10,
+            vx,
+            vy,
+            radius: 9,
+            life: 2.6,
+            fuseTimer: 1.65,
+            maxFuse: 1.65,
+            color: (liz.bombs.length + Math.floor(liz.animTimer)) % 2 === 0 ? 'violet' : 'lime',
+            floorY,
+          });
+          liz.bombCooldown = (diff === 'hard' ? 2.15 : diff === 'easy' ? 3.4 : 2.7);
+          audio.playLizardBombThrow();
+        }
       } else if (liz.state === 'bite_windup') {
         liz.jawOpen = Math.min(1, liz.jawOpen + dt * 7);
         liz.stateTimer -= dt;
@@ -8905,6 +9024,18 @@ export class GameEngine {
           liz.biteCooldown = 1.1;
           liz.jawOpen = 0.15;
         }
+      } else if (
+        liz.isBomber &&
+        distX >= 95 &&
+        distX < 460 &&
+        (liz.bombCooldown ?? 0) <= 0 &&
+        liz.vy === 0
+      ) {
+        // Start telegraphing bomb throw!
+        liz.facing = dx >= 0 ? 'right' : 'left';
+        liz.holdingBomb = true;
+        liz.stateTimer = 0.55;
+        liz.vx = 0;
       } else if (distX < detectionRadius && Math.abs(p.y - liz.y) < 80) {
         if (liz.state !== 'chase') {
           audio.playLizardBite();
@@ -8990,12 +9121,15 @@ export class GameEngine {
       audio.playBossDefeat();
       audio.playReptilianRoar();
       this.triggerScreenShake(12, 0.7);
-      // Clear any leftover summoned minions on boss defeat
+      // Clear any leftover summoned minions & bombs on boss defeat
       if (this.level.zlorps) {
         this.level.zlorps.forEach(z => { if (z.fromBossSummon) z.state = 'defeated'; });
       }
       if (this.level.spaceLizards) {
-        this.level.spaceLizards.forEach(l => { if (l.fromBossSummon) l.state = 'defeated'; });
+        this.level.spaceLizards.forEach(l => {
+          l.bombs = [];
+          if (l.fromBossSummon) l.state = 'defeated';
+        });
       }
       this.callbacks.onEnemyDefeated?.('the_reptilian');
       this.addFloatingText('★ THE REPTILIAN DEFEATED! ★', cx, rb.y - 36, '#34d399');
@@ -9077,6 +9211,8 @@ export class GameEngine {
       for (let i = 0; i < count; i++) {
         const span = count === 3 ? 340 : 520;
         const sx = arenaMid - ((count - 1) * span) / 2 + i * span;
+        // Include Bomb-Throwing Space Lizards in every lizard wave!
+        const isBomber = i === count - 1;
         this.level.spaceLizards.push({
           id: `rb_liz_${rb.summonWaveCount}_${i}_${Date.now()}`,
           x: Math.max(rb.arenaLeft + 48, Math.min(rb.arenaRight - 88, sx)),
@@ -9088,7 +9224,7 @@ export class GameEngine {
           facing: sx < this.player.x ? 'right' : 'left',
           health: 4,
           maxHealth: 4,
-          speed: rb.phase === 2 ? 96 : 82,
+          speed: isBomber ? (rb.phase === 2 ? 84 : 74) : (rb.phase === 2 ? 96 : 82),
           state: 'patrol',
           stateTimer: 0,
           biteCooldown: 0.75,
@@ -9096,21 +9232,30 @@ export class GameEngine {
           animTimer: i * 0.5,
           jawOpen: 0.2,
           fromBossSummon: true,
+          isBomber,
+          bombCooldown: isBomber ? (rb.phase === 2 ? 1.5 : 2.1) : 99,
+          holdingBomb: false,
+          bombs: [],
           arenaLeft: rb.arenaLeft,
           arenaRight: rb.arenaRight,
           arenaFloorY: rb.arenaFloorY,
         });
-        spawnBurst(sx + 17, rb.arenaFloorY - 40, '#10b981', '#22d3ee');
+        spawnBurst(
+          sx + 17,
+          rb.arenaFloorY - 40,
+          isBomber ? '#c084fc' : '#10b981',
+          isBomber ? '#f43f5e' : '#22d3ee'
+        );
       }
       this.reportEncounter('space_lizard');
     }
 
     const label =
       kind === 'both'
-        ? 'DEFEAT ZLORPS & SPACE LIZARDS!'
+        ? 'DEFEAT ZLORPS & BOMBER LIZARDS!'
         : kind === 'zlorps'
           ? 'DEFEAT THE SUMMONED ZLORPS!'
-          : 'DEFEAT THE SPACE LIZARDS!';
+          : 'DEFEAT LIZARDS & BOMBERS!';
     this.addFloatingText(label, rb.x + rb.width / 2, rb.y - 26, '#fde047');
   }
 

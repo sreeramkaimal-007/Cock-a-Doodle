@@ -137,10 +137,10 @@ const BestiarySpriteCanvas: React.FC<{
         renderer.drawBearSprite(ctx, 48, 36, flipped, time * 0.95, scale, colorVariantIndex);
         ctx.restore();
       } else if (entryId === 'farmer') {
-        const scale = variant === 'hero' ? 1.85 : 0.56;
+        const scale = variant === 'hero' ? 1.98 : 0.58;
         const activePose = variant === 'hero' ? farmerPose : 'patrol';
         ctx.save();
-        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 10 : 3));
+        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 12 : 3));
         renderer.drawFarmerSprite(
           ctx,
           44,
@@ -471,20 +471,23 @@ const BestiarySpriteCanvas: React.FC<{
           time,
           jawOpen,
           clawSwing,
-          facing: flipped ? 'right' : 'left',
+          facing: flipped ? 'left' : 'right',
           scale,
         });
         ctx.restore();
       } else if (entryId === 'space_lizard') {
         const scale = variant === 'hero' ? 3.2 : 1.05;
         const jawCycle = Math.max(0, Math.sin(time * 3.2));
+        const isBomberPreview = colorVariantIndex === 1;
         ctx.save();
-        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 56 : 18));
+        ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 58 : 19));
         GameRenderer.drawSpaceLizardSprite(ctx, {
           time,
           jawOpen: jawCycle * 0.9,
-          facing: flipped ? 'right' : 'left',
+          facing: flipped ? 'left' : 'right',
           scale,
+          isBomber: isBomberPreview,
+          holdingBomb: isBomberPreview && Math.sin(time * 3.5) > -0.25,
         });
         ctx.restore();
       } else if (
