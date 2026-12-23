@@ -55,7 +55,10 @@ interface ModalProps {
   onSelectGender: (gender: ChickenGender) => void;
   onResume: () => void;
   onRestartLevel: () => void;
+  onRetryLevel?: () => void;
+  onReplayLevel?: () => void;
   onRespawn?: () => void;
+  restartLoadingKind?: 'reincarnation' | 'retry' | 'replay' | 'respawn';
   onNextLevel: () => void;
   onSelectLevel: (levelId: number) => void;
   onReturnToMenu: () => void;
@@ -1158,7 +1161,10 @@ export const GameModals: React.FC<ModalProps> = ({
   onSelectGender,
   onResume,
   onRestartLevel,
+  onRetryLevel,
+  onReplayLevel,
   onRespawn,
+  restartLoadingKind = 'reincarnation',
   onNextLevel,
   onSelectLevel,
   onReturnToMenu,
@@ -1291,7 +1297,7 @@ export const GameModals: React.FC<ModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [currentScreen, worldLoadPercent, onFinishWorldLoading]);
 
-  // 1% -> 100% Heavenly Restart ("recarnation in progress...") & Death Loading Screen Progress
+  // 1% -> 100% Heavenly Reincarnation, Updated Restarting, & Death Loading Screen Progress
   const [transitionLoadPercent, setTransitionLoadPercent] = useState<number>(1);
   useEffect(() => {
     if (currentScreen !== 'RESTART_LOADING' && currentScreen !== 'DEATH_LOADING') {
@@ -1299,25 +1305,31 @@ export const GameModals: React.FC<ModalProps> = ({
       return;
     }
     setTransitionLoadPercent(1);
-    const stepMs = currentScreen === 'RESTART_LOADING' ? 18 : 14;
+    const stepMs =
+      currentScreen === 'RESTART_LOADING'
+        ? restartLoadingKind === 'reincarnation'
+          ? 18
+          : 13
+        : 14;
     const interval = window.setInterval(() => {
       setTransitionLoadPercent(prev => {
         if (prev >= 100) {
           clearInterval(interval);
           return 100;
         }
-        return prev + 2;
+        return Math.min(100, prev + 2);
       });
     }, stepMs);
     return () => clearInterval(interval);
-  }, [currentScreen]);
+  }, [currentScreen, restartLoadingKind]);
 
   useEffect(() => {
     if (transitionLoadPercent < 100) return undefined;
     if (currentScreen === 'RESTART_LOADING') {
+      const settleMs = restartLoadingKind === 'reincarnation' ? 360 : 240;
       const doneTimer = window.setTimeout(() => {
         onFinishRestartLoading?.();
-      }, 360);
+      }, settleMs);
       return () => clearTimeout(doneTimer);
     }
     if (currentScreen === 'DEATH_LOADING') {
@@ -1327,7 +1339,7 @@ export const GameModals: React.FC<ModalProps> = ({
       return () => clearTimeout(doneTimer);
     }
     return undefined;
-  }, [currentScreen, transitionLoadPercent, onFinishRestartLoading, onFinishDeathLoading]);
+  }, [currentScreen, restartLoadingKind, transitionLoadPercent, onFinishRestartLoading, onFinishDeathLoading]);
 
   // Tablet & Mobile Scroll Container Refs
   const shopScrollRef = useRef<HTMLDivElement>(null);
@@ -3019,8 +3031,349 @@ export const GameModals: React.FC<ModalProps> = ({
     );
   }
 
-  // --- Heavenly Clouds Restart Loading Screen ("recarnation in progress...") ---
+  // --- Reincarnation (New Run / Restart Stage) vs Updated Restarting Loading Screen ---
   if (currentScreen === 'RESTART_LOADING') {
+    if (restartLoadingKind !== 'reincarnation') {
+      const targetLevel = LEVELS.find(l => l.id === activeLevelId) || LEVELS[0];
+      const isBossStage = activeLevelId === 30 || activeLevelId === 60;
+      const isReady = transitionLoadPercent >= 100;
+
+      const worldStyles: Record<number, {
+        bg: string;
+        panel: string;
+        accentHex: string;
+        barGlow: string;
+        horizonTop: string;
+        horizonBottom: string;
+        groundLip: string;
+        groundSoil: string;
+        groundStripe: string;
+        tip: string;
+      }> = {
+        1: {
+          bg: 'from-slate-950 via-emerald-950/90 to-slate-950',
+          panel: 'bg-slate-950/94',
+          accentHex: '#34d399',
+          barGlow: 'rgba(52,211,153,0.45)',
+          horizonTop: '#064e3b',
+          horizonBottom: '#022c22',
+          groundLip: '#22c55e',
+          groundSoil: '#713f12',
+          groundStripe: '#854d0e',
+          tip: 'Collect golden corn pellets and keep an eye out for Silkie Sam’s upgrades.',
+        },
+        2: {
+          bg: 'from-slate-950 via-sky-950/90 to-slate-950',
+          panel: 'bg-slate-950/94',
+          accentHex: '#38bdf8',
+          barGlow: 'rgba(56,189,248,0.45)',
+          horizonTop: '#0c4a6e',
+          horizonBottom: '#082f49',
+          groundLip: '#4ade80',
+          groundSoil: '#78350f',
+          groundStripe: '#92400e',
+          tip: 'Time your hops across pasture hills and watch roaming sheep patrols.',
+        },
+        3: {
+          bg: 'from-slate-950 via-indigo-950/90 to-slate-950',
+          panel: 'bg-slate-950/94',
+          accentHex: '#fbbf24',
+          barGlow: 'rgba(251,191,36,0.45)',
+          horizonTop: '#1e1b4b',
+          horizonBottom: '#0f172a',
+          groundLip: '#65a30d',
+          groundSoil: '#451a03',
+          groundStripe: '#713f12',
+          tip: 'Timber Wolves take 4 Hearts — strike right after they turn around.',
+        },
+        4: {
+          bg: 'from-slate-950 via-orange-950/90 to-slate-950',
+          panel: 'bg-slate-950/94',
+          accentHex: '#fb923c',
+          barGlow: 'rgba(251,146,60,0.45)',
+          horizonTop: '#7c2d12',
+          horizonBottom: '#1c1917',
+          groundLip: '#ea580c',
+          groundSoil: '#292524',
+          groundStripe: '#44403c',
+          tip: 'Watch magma vents on bridges and dodge Venomous Vipers.',
+        },
+        5: {
+          bg: 'from-slate-950 via-cyan-950/90 to-slate-950',
+          panel: 'bg-slate-950/94',
+          accentHex: '#22d3ee',
+          barGlow: 'rgba(34,211,238,0.45)',
+          horizonTop: '#164e63',
+          horizonBottom: '#0f172a',
+          groundLip: '#bae6fd',
+          groundSoil: '#334155',
+          groundStripe: '#475569',
+          tip: 'Keep moving when Stormclouds mark a red lightning ring beneath you.',
+        },
+        6: {
+          bg: 'from-slate-950 via-rose-950/92 to-slate-950',
+          panel: 'bg-slate-950/95',
+          accentHex: '#fb7185',
+          barGlow: 'rgba(251,113,133,0.5)',
+          horizonTop: '#881337',
+          horizonBottom: '#1e1b2e',
+          groundLip: '#e11d48',
+          groundSoil: '#27272a',
+          groundStripe: '#3f3f46',
+          tip: 'Watch the Cockatrice wind up his SLASH or BITE — strike in that opening!',
+        },
+        7: {
+          bg: 'from-slate-950 via-amber-950/90 to-slate-950',
+          panel: 'bg-slate-950/94',
+          accentHex: '#f59e0b',
+          barGlow: 'rgba(245,158,11,0.45)',
+          horizonTop: '#78350f',
+          horizonBottom: '#292524',
+          groundLip: '#fbbf24',
+          groundSoil: '#92400e',
+          groundStripe: '#b45309',
+          tip: 'Hold Down Arrow (S / ▼) to duck beneath diving Desert Falcons.',
+        },
+        8: {
+          bg: 'from-slate-950 via-sky-950/92 to-slate-950',
+          panel: 'bg-slate-950/94',
+          accentHex: '#38bdf8',
+          barGlow: 'rgba(56,189,248,0.45)',
+          horizonTop: '#0369a1',
+          horizonBottom: '#082f49',
+          groundLip: '#7dd3fc',
+          groundSoil: '#0c4a6e',
+          groundStripe: '#075985',
+          tip: 'Steer your raft carefully and slash lunging Coastal Sharks.',
+        },
+        9: {
+          bg: 'from-slate-950 via-emerald-950/92 to-slate-950',
+          panel: 'bg-slate-950/94',
+          accentHex: '#a3e635',
+          barGlow: 'rgba(163,230,53,0.45)',
+          horizonTop: '#14532d',
+          horizonBottom: '#052e16',
+          groundLip: '#84cc16',
+          groundSoil: '#3f3f46',
+          groundStripe: '#52525b',
+          tip: 'Strike resting Crocodiles & Alligators on mudbanks before they lunge.',
+        },
+        10: {
+          bg: 'from-slate-950 via-teal-950/92 to-indigo-950',
+          panel: 'bg-slate-950/95',
+          accentHex: '#2dd4bf',
+          barGlow: 'rgba(45,212,191,0.5)',
+          horizonTop: '#134e4a',
+          horizonBottom: '#0f172a',
+          groundLip: '#10b981',
+          groundSoil: '#1e293b',
+          groundStripe: '#334155',
+          tip:
+            activeLevelId === 60
+              ? 'Dodge The Reptilian’s glowing atomic breath, clear Zlorps & Bomber Lizards fast, and peck his head when tired!'
+              : 'Clear Zlorps (5 HP), Spitters (9 HP), and Bomber Lizards before toxic geysers trap you.',
+        },
+      };
+      const ws = worldStyles[targetLevel.world] || worldStyles[1];
+
+      const headline =
+        restartLoadingKind === 'replay'
+          ? 'REPLAYING STAGE'
+          : restartLoadingKind === 'respawn'
+          ? isBossStage
+            ? 'RETURNING TO ARENA'
+            : 'RESPAWNING'
+          : 'RETRYING STAGE';
+
+      const statusText = isReady
+        ? 'READY TO GO'
+        : transitionLoadPercent < 30
+        ? 'RESETTING ARENA...'
+        : transitionLoadPercent < 62
+        ? 'RESTORING HEARTS...'
+        : transitionLoadPercent < 88
+        ? 'RELOADING STAGE...'
+        : 'LOCKING CHECKPOINT...';
+
+      const totalSegments = 16;
+      const filledSegments = Math.round((transitionLoadPercent / 100) * totalSegments);
+      const activeBarColor = isReady ? '#4ade80' : ws.accentHex;
+
+      return wrapWithPopup(
+        <div
+          onClick={() => {
+            if (isReady) onFinishRestartLoading?.();
+          }}
+          className={`absolute inset-0 overflow-hidden bg-gradient-to-b ${ws.bg} flex flex-col items-center justify-center p-4 z-40 select-none ${
+            isReady ? 'cursor-pointer' : 'cursor-wait'
+          }`}
+        >
+          {/* Subtle 8-bit tactical grid backdrop */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                'linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px)',
+              backgroundSize: '32px 32px',
+            }}
+          />
+
+          {/* Ambient corner glow */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-45"
+            style={{
+              background: `radial-gradient(circle at 50% 42%, ${ws.barGlow} 0%, rgba(2,6,23,0) 64%)`,
+            }}
+          />
+
+          {/* Main Updated Restart Card */}
+          <div
+            className={`relative z-10 w-full max-w-md ${ws.panel} border-4 p-5 sm:p-7 flex flex-col items-center text-center`}
+            style={{
+              borderColor: ws.accentHex,
+              boxShadow: `0 0 0 3px #020617, 0 12px 0 rgba(0,0,0,0.72), 0 0 42px ${ws.barGlow}`,
+            }}
+          >
+            {/* Unboxed Stage Context Metadata */}
+            <div className="flex items-center gap-2 font-pixel text-[9px] text-slate-300 tracking-wider mb-2.5">
+              <span style={{ color: ws.accentHex }}>
+                {isBossStage ? 'BOSS REALM' : `WORLD ${targetLevel.world}`}
+              </span>
+              <span aria-hidden="true" className="text-slate-600">·</span>
+              <span className="tabular-nums">STAGE {targetLevel.id} / 60</span>
+            </div>
+
+            {/* Action Headline */}
+            <h2
+              className="font-pixel-arcade text-base sm:text-lg tracking-wider mb-1.5 leading-snug"
+              style={{
+                color: '#fef9c3',
+                textShadow: `0 3px 0 #020617, 0 0 14px ${ws.barGlow}`,
+              }}
+            >
+              {headline}
+            </h2>
+            <p className="font-pixel text-[10px] text-slate-300 mb-4 max-w-xs leading-snug">
+              {targetLevel.title}
+            </p>
+
+            {/* Animated Pixel Runner Lane */}
+            <div
+              className="relative w-full h-24 border-2 border-slate-950 overflow-hidden mb-4"
+              style={{
+                background: `linear-gradient(to bottom, ${ws.horizonTop} 0%, ${ws.horizonBottom} 100%)`,
+                boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.14), inset 0 -3px 0 rgba(0,0,0,0.55)',
+              }}
+            >
+              {/* Distant pixel stars / atmospheric specks */}
+              <div className="absolute top-3 left-[12%] w-1 h-1 bg-white/75" />
+              <div className="absolute top-6 left-[34%] w-1.5 h-1.5 bg-white/55" />
+              <div className="absolute top-2.5 left-[62%] w-1 h-1 bg-white/80" />
+              <div className="absolute top-7 left-[82%] w-1.5 h-1.5 bg-white/60" />
+
+              {/* Checkpoint / Arena flag marker on right */}
+              <div className="absolute right-6 bottom-6 flex flex-col items-center">
+                <div
+                  className="w-5 h-3.5 border border-slate-950 ml-3 retry-spark-glow"
+                  style={{ backgroundColor: activeBarColor }}
+                />
+                <div className="w-1 h-8 bg-slate-200 border-x border-slate-950" />
+              </div>
+
+              {/* Trailing feathers behind hopping chick */}
+              <div className="pointer-events-none absolute left-[24%] bottom-9 w-2.5 h-1 bg-yellow-100 retry-feather-drift" />
+              <div
+                className="pointer-events-none absolute left-[22%] bottom-12 w-2 h-1 bg-white retry-feather-drift"
+                style={{ animationDelay: '0.32s' }}
+              />
+
+              {/* Hopping Pixel Chick */}
+              <div className="absolute left-[26%] bottom-[26px] flex flex-col items-center">
+                <div className="retry-chick-hop">
+                  <PixelChick className="w-10 h-10 drop-shadow-[0_2px_0_rgba(0,0,0,0.65)]" />
+                </div>
+              </div>
+              {/* Ground shadow under chick */}
+              <div className="absolute left-[28%] bottom-[21px] w-7 h-1.5 bg-black retry-shadow-scale" />
+
+              {/* Scrolling 8-bit ground strip (compositor-only translateX) */}
+              <div
+                className="absolute bottom-0 left-0 h-6 flex retry-track-scroll"
+                style={{ width: 'calc(100% + 96px)' }}
+              >
+                {Array.from({ length: 16 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="w-12 h-full shrink-0 flex flex-col"
+                    style={{ backgroundColor: idx % 2 === 0 ? ws.groundSoil : ws.groundStripe }}
+                  >
+                    <div
+                      className="h-2 w-full border-b border-slate-950/60"
+                      style={{ backgroundColor: ws.groundLip }}
+                    />
+                    <div className="flex-1 flex items-center justify-around opacity-40">
+                      <span className="w-2 h-1 bg-slate-950" />
+                      <span className="w-1.5 h-1 bg-black/60" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Percentage + Status Line */}
+            <div className="w-full flex items-baseline justify-between mb-2">
+              <span className="font-pixel text-[9px] text-slate-300 tracking-wider">
+                {statusText}
+              </span>
+              <span
+                className="font-pixel-arcade text-xl sm:text-2xl tabular-nums"
+                style={{
+                  color: activeBarColor,
+                  textShadow: '0 2px 0 #020617',
+                }}
+              >
+                {transitionLoadPercent}%
+              </span>
+            </div>
+
+            {/* 16-Segment Retro Progress Bar */}
+            <div
+              className="w-full h-6 bg-slate-900 border-2 p-1 grid grid-cols-16 gap-0.5 mb-4"
+              style={{
+                borderColor: ws.accentHex,
+                boxShadow: 'inset 0 2px 0 rgba(0,0,0,0.65)',
+              }}
+            >
+              {Array.from({ length: totalSegments }).map((_, idx) => {
+                const isLit = idx < filledSegments;
+                return (
+                  <div
+                    key={idx}
+                    className="h-full transition-opacity duration-75"
+                    style={{
+                      backgroundColor: isLit ? activeBarColor : '#1e293b',
+                      opacity: isLit ? 1 : 0.55,
+                      boxShadow: isLit ? `inset 0 2px 0 rgba(255,255,255,0.42)` : 'none',
+                    }}
+                  />
+                );
+              })}
+            </div>
+
+            {/* Quick Tip Footer */}
+            <div className="w-full border-t-2 border-slate-800 pt-3 text-left">
+              <p className="text-[10.5px] text-slate-300 font-body leading-snug">
+                <span className="font-pixel-arcade text-[8px] mr-1.5" style={{ color: ws.accentHex }}>
+                  TIP:
+                </span>
+                {ws.tip}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     const filledSegments = Math.round((transitionLoadPercent / 100) * 12);
     return wrapWithPopup(
       <div
@@ -3350,7 +3703,7 @@ export const GameModals: React.FC<ModalProps> = ({
 
             <div className="grid grid-cols-3 gap-2">
               <button
-                onClick={onRestartLevel}
+                onClick={onReplayLevel ?? onRestartLevel}
                 className="py-2.5 px-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-yellow-400 text-[10px] font-pixel-arcade border-2 border-yellow-500/70 drop-shadow-[0_2px_0_#3b1302] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-yellow-400" /> REPLAY
@@ -3435,7 +3788,7 @@ export const GameModals: React.FC<ModalProps> = ({
                       activeDeath.cause === 'zlorp'))) &&
                 onRespawn
                   ? onRespawn
-                  : onRestartLevel
+                  : (onRetryLevel ?? onRestartLevel)
               }
               className="px-btn px-btn-gold w-full py-3.5 px-4 text-xs cursor-pointer flex items-center justify-center gap-2"
             >

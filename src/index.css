@@ -397,10 +397,95 @@ canvas {
   animation: poisonInnerGlowPulse 1.3s ease-in-out infinite;
 }
 
+@keyframes retryTrackScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-48px);
+  }
+}
+
+@keyframes retryChickHop {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  45% {
+    transform: translateY(-9px);
+  }
+  65% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes retryShadowScale {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(0.62);
+    opacity: 0.22;
+  }
+}
+
+@keyframes retryFeatherDrift {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(-44px, -22px, 0) rotate(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes retrySparkGlow {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+.retry-track-scroll {
+  animation: retryTrackScroll 0.45s linear infinite;
+}
+
+.retry-chick-hop {
+  animation: retryChickHop 0.45s steps(6) infinite;
+}
+
+.retry-shadow-scale {
+  animation: retryShadowScale 0.45s steps(6) infinite;
+}
+
+.retry-feather-drift {
+  animation: retryFeatherDrift 0.9s steps(8) infinite;
+}
+
+.retry-spark-glow {
+  animation: retrySparkGlow 0.9s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .poison-screen-vignette,
-  .poison-screen-border {
+  .poison-screen-border,
+  .retry-track-scroll,
+  .retry-chick-hop,
+  .retry-shadow-scale,
+  .retry-feather-drift,
+  .retry-spark-glow {
     animation: none;
+  }
+  .poison-screen-vignette,
+  .poison-screen-border {
     opacity: 0.78;
   }
 }

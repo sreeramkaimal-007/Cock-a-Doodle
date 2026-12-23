@@ -2268,9 +2268,11 @@ class AudioManager {
       case 'ambient_coast':
         return 2850;
       case 'ambient_wasteland':
-        return 1750;
+        return 2650;
       case 'boss':
         return 4200;
+      case 'reptilian_boss':
+        return 4500;
       case 'menu_epic':
         return 3650;
       case 'victory':
@@ -2402,6 +2404,13 @@ class AudioManager {
         baseGain: 0.064,
         lfoHz: 0.21,
         lfoDepth: 0.022,
+      },
+      ambient_wasteland: {
+        freqs: [110.0, 164.81, 246.94],
+        types: ['triangle', 'sine', 'sine'],
+        baseGain: 0.068,
+        lfoHz: 0.14,
+        lfoDepth: 0.021,
       },
     };
 
@@ -2692,6 +2701,28 @@ class AudioManager {
         D3, D3, A2, D3, Csharp3, Csharp3, A2, Csharp3
       ];
       bpm = 176;
+    } else if (resolvedTheme === 'reptilian_boss') {
+      // Menacing cosmic-alien boss theme for The Reptilian (E Phrygian / minor synth ostinato, pulsing bass & sharp brassy lead)
+      const F2 = 87.31, Gsharp3 = 207.65, Dsharp4 = 311.13, Dsharp5 = 622.25;
+      melody = [
+        E4, 0, G4, E4, F4, E4, Dsharp4, E4,
+        B4, 0, C5, B4, A4, G4, F4, E4,
+        E4, G4, B4, D5, Dsharp5, B4, A4, G4,
+        C5, B4, A4, G4, F4, Dsharp4, E4, 0
+      ];
+      harmony = [
+        B3, 0, E4, 0, C4, 0, B3, 0,
+        G4, 0, A4, 0, F4, 0, Dsharp4, 0,
+        G3, B3, E4, G4, B4, G4, F4, D4,
+        A4, G4, F4, E4, Dsharp4, B3, Gsharp3, B3
+      ];
+      bass = [
+        E2, E2, F2, E2, E2, E2, G2, F2,
+        E2, E2, A2, G2, F2, F2, E2, E2,
+        E2, E2, G2, E2, B2, B2, A2, G2,
+        F2, F2, E2, E2, B2, A2, E2, E2
+      ];
+      bpm = 162;
     } else if (resolvedTheme === 'victory') {
       // Glorious, triumphant fanfare victory theme
       melody = [
@@ -2796,37 +2827,41 @@ class AudioManager {
       bass = [E2, E2, G2, A2, E2, B2, A2, G2];
       bpm = 126;
     } else if (resolvedTheme === 'roostria') {
-      // Bright wonder-filled grassy planet exploration theme (World 10: The Roostria Planet)
+      // Shimmering D-Lydian wonder-filled alien planet discovery theme (World 10: The Roostria Planet)
+      const Gsharp4 = 415.30, Fsharp5 = 739.99;
       melody = [
-        C4, 0, E4, G4, A4, 0, G4, E4,
-        F4, 0, A4, C5, B4, 0, G4, 0,
-        E4, 0, G4, B4, C5, 0, A4, G4,
-        F4, E4, D4, F4, G4, 0, C5, 0
+        D4, Fsharp4, A4, D5, E5, 0, D5, A4,
+        Gsharp4, A4, B4, A4, Fsharp4, 0, E4, 0,
+        D4, Fsharp4, A4, E5, Fsharp5, 0, E5, D5,
+        B4, A4, Gsharp4, A4, D5, 0, A4, 0
       ];
       harmony = [
-        G3, 0, C4, E4, C4, 0, E4, C4,
-        A3, 0, C4, F4, G3, 0, B3, D4
+        A3, D4, Fsharp4, A4, Gsharp4, Fsharp4, E4, D4,
+        E4, Fsharp4, Gsharp4, E4, D4, A3, B3, A3
       ];
-      bass = [C3, 0, G2, 0, F3 * 0.5, 0, G2, 0];
-      bpm = 108;
+      bass = [D3, 0, A2, 0, E3, 0, B2, 0, G3 * 0.5, 0, A2, 0, D3, 0, A2, 0];
+      bpm = 124;
     } else if (resolvedTheme === 'ambient_wasteland' || resolvedTheme === 'wasteland') {
-      // Eerie, echoing alien wasteland sci-fi synth drone & crystalline chimes
-      const Bb2 = 116.54;
-      const Eb3 = 155.56;
+      // Upgraded atmospheric A-Dorian alien-frontier synth adventure (rich, mysterious & melodic, no boss music touched!)
       const Fsharp3 = 185.00;
-      const Ab3 = 207.65;
+      const Csharp4 = 277.18;
       melody = [
-        E4, 0, 0, B3, 0, 0, G4, 0,
-        0, Fsharp4, 0, 0, D4, 0, 0, 0,
-        C4, 0, 0, G3, 0, 0, E4, 0,
-        0, D4, 0, B3, 0, 0, 0, 0
+        A4, 0, E4, G4, A4, B4, C5, B4,
+        A4, 0, Fsharp4, E4, D4, E4, Fsharp4, 0,
+        G4, 0, B4, A4, G4, Fsharp4, E4, D4,
+        E4, 0, A4, G4, Fsharp4, E4, Csharp4, 0
       ];
       harmony = [
-        B3, 0, 0, 0, Ab3, 0, 0, 0,
-        G3, 0, 0, 0, Fsharp3, 0, 0, 0
+        E4, 0, C4, 0, Fsharp4, 0, D4, 0,
+        D4, 0, B3, 0, C4, 0, B3, 0,
+        E4, 0, G4, 0, D4, 0, B3, 0,
+        C4, 0, E4, 0, A3, 0, B3, 0
       ];
-      bass = [E2, 0, 0, 0, Eb3 * 0.5, 0, 0, 0, C3 * 0.5, 0, 0, 0, Bb2, 0, 0, 0];
-      bpm = resolvedTheme === 'ambient_wasteland' ? 72 : 84;
+      bass = [
+        A2, 0, E2, A2, D3, 0, A2, D3,
+        G2, 0, D3, G2, E2, 0, B2, Fsharp3 * 0.5
+      ];
+      bpm = resolvedTheme === 'ambient_wasteland' ? 98 : 120;
     } else if (resolvedTheme === 'menu_epic') {
       // Heroic golden-dawn adventure overture in D Major for the Main Menu
       const Fsharp3 = 185.00;
@@ -2879,7 +2914,7 @@ class AudioManager {
           resolvedTheme === 'ambient_sanctuary'
         ) {
           osc.type = 'sine';
-        } else if (resolvedTheme === 'victory' || resolvedTheme === 'boss') {
+        } else if (resolvedTheme === 'victory' || resolvedTheme === 'boss' || resolvedTheme === 'reptilian_boss') {
           osc.type = 'sawtooth';
         } else {
           osc.type = 'triangle';
@@ -2898,6 +2933,7 @@ class AudioManager {
           resolvedTheme === 'ambient_arctic' ? 0.125 :
           isAmbient ? 0.135 :
           resolvedTheme === 'snowy' ? 0.16 :
+          resolvedTheme === 'reptilian_boss' ? 0.2 :
           resolvedTheme === 'boss' ? 0.21 :
           resolvedTheme === 'victory' ? 0.19 : 0.17;
 
@@ -2920,13 +2956,22 @@ class AudioManager {
         if (
           (resolvedTheme === 'snowy' && step % 2 === 0) ||
           resolvedTheme === 'ambient_arctic' ||
-          resolvedTheme === 'ambient_sanctuary'
+          resolvedTheme === 'ambient_sanctuary' ||
+          ((resolvedTheme === 'roostria' || resolvedTheme === 'wasteland' || resolvedTheme === 'ambient_wasteland') && step % 2 === 0)
         ) {
           const bell = this.ctx.createOscillator();
           const bGain = this.ctx.createGain();
           bell.type = 'sine';
-          bell.frequency.setValueAtTime(melodyNote * 2, tNow);
-          bGain.gain.setValueAtTime(resolvedTheme === 'ambient_arctic' ? 0.048 : 0.042, tNow);
+          const mult = (resolvedTheme === 'wasteland' || resolvedTheme === 'ambient_wasteland') ? 1.5 : 2;
+          bell.frequency.setValueAtTime(melodyNote * mult, tNow);
+          bGain.gain.setValueAtTime(
+            resolvedTheme === 'roostria' || resolvedTheme === 'wasteland' || resolvedTheme === 'ambient_wasteland'
+              ? 0.044
+              : resolvedTheme === 'ambient_arctic'
+                ? 0.048
+                : 0.042,
+            tNow
+          );
           bGain.gain.exponentialRampToValueAtTime(0.001, tNow + stepSec * 1.6);
           bell.connect(bGain);
           bGain.connect(trackGain);
@@ -2948,12 +2993,12 @@ class AudioManager {
       }
 
       // 2. Soft Warm Harmony Pad / Counter-Melody
-      if (harmonyNote > 0 && (step % 2 === 0 || resolvedTheme === 'boss')) {
+      if (harmonyNote > 0 && (step % 2 === 0 || resolvedTheme === 'boss' || resolvedTheme === 'reptilian_boss')) {
         const hOsc = this.ctx.createOscillator();
         const hGain = this.ctx.createGain();
-        hOsc.type = isAmbient ? 'sine' : 'triangle';
+        hOsc.type = resolvedTheme === 'reptilian_boss' ? 'square' : isAmbient ? 'sine' : 'triangle';
         hOsc.frequency.setValueAtTime(harmonyNote, tNow);
-        const hVol = resolvedTheme === 'boss' ? 0.095 : (isAmbient ? 0.058 : 0.075);
+        const hVol = resolvedTheme === 'reptilian_boss' ? 0.068 : resolvedTheme === 'boss' ? 0.095 : (isAmbient ? 0.058 : 0.075);
         const hDecay = isAmbient ? 2.1 : 1.5;
         hGain.gain.setValueAtTime(0.001, tNow);
         hGain.gain.linearRampToValueAtTime(hVol, tNow + (isAmbient ? 0.035 : 0.018));
@@ -2964,16 +3009,17 @@ class AudioManager {
         hOsc.stop(tNow + stepSec * hDecay + 0.05);
       }
 
-      // 3. Warm Grounded Bass Pulse on Even Steps
-      if (step % 2 === 0 && bassNote > 0) {
+      // 3. Warm Grounded Bass Pulse on Even Steps (plus relentless alien bass on Reptilian Boss!)
+      if ((step % 2 === 0 || resolvedTheme === 'reptilian_boss') && bassNote > 0) {
         const bOsc = this.ctx.createOscillator();
         const bGain = this.ctx.createGain();
-        bOsc.type = resolvedTheme === 'boss' ? 'triangle' : 'sine';
+        bOsc.type = resolvedTheme === 'reptilian_boss' ? 'sawtooth' : resolvedTheme === 'boss' ? 'triangle' : 'sine';
         bOsc.frequency.setValueAtTime(bassNote, tNow);
 
         const bassVol =
           resolvedTheme === 'ambient_volcanic' ? 0.18 :
           isAmbient ? 0.125 :
+          resolvedTheme === 'reptilian_boss' ? 0.18 :
           resolvedTheme === 'boss' ? 0.27 : 0.21;
         const bassDecay = isAmbient ? 2.4 : 1.85;
         bGain.gain.setValueAtTime(0.001, tNow);
@@ -2989,20 +3035,23 @@ class AudioManager {
       // 4. Organic Acoustic/Retro Percussion Groove & Biome Ambient Textures
       const hasGroove =
         resolvedTheme === 'boss' ||
+        resolvedTheme === 'reptilian_boss' ||
         resolvedTheme === 'victory' ||
         resolvedTheme === 'menu_epic' ||
         resolvedTheme === 'jungle' ||
         resolvedTheme === 'juvenile' ||
-        resolvedTheme === 'trail';
+        resolvedTheme === 'trail' ||
+        resolvedTheme === 'roostria' ||
+        resolvedTheme === 'wasteland';
 
       if (hasGroove && step % 2 === 0) {
         const isSnare = step % 4 === 2;
         if (isSnare) {
           this.playNoiseBurst(
             0.065,
-            resolvedTheme === 'jungle' ? 1400 : 2200,
+            resolvedTheme === 'reptilian_boss' ? 2800 : resolvedTheme === 'jungle' ? 1400 : 2200,
             'bandpass',
-            resolvedTheme === 'boss' ? 0.16 : 0.09,
+            resolvedTheme === 'boss' || resolvedTheme === 'reptilian_boss' ? 0.16 : 0.09,
             trackGain
           );
         } else {
@@ -3010,18 +3059,18 @@ class AudioManager {
           const kOsc = this.ctx.createOscillator();
           const kGain = this.ctx.createGain();
           kOsc.type = 'sine';
-          kOsc.frequency.setValueAtTime(128, tNow);
+          kOsc.frequency.setValueAtTime(resolvedTheme === 'reptilian_boss' ? 142 : 128, tNow);
           kOsc.frequency.exponentialRampToValueAtTime(42, tNow + 0.065);
-          kGain.gain.setValueAtTime(resolvedTheme === 'boss' ? 0.26 : 0.14, tNow);
+          kGain.gain.setValueAtTime(resolvedTheme === 'boss' || resolvedTheme === 'reptilian_boss' ? 0.27 : 0.14, tNow);
           kGain.gain.exponentialRampToValueAtTime(0.001, tNow + 0.075);
           kOsc.connect(kGain);
           kGain.connect(trackGain);
           kOsc.start(tNow);
           kOsc.stop(tNow + 0.08);
         }
-      } else if ((resolvedTheme === 'boss' || resolvedTheme === 'jungle') && step % 2 === 1) {
+      } else if ((resolvedTheme === 'boss' || resolvedTheme === 'reptilian_boss' || resolvedTheme === 'jungle') && step % 2 === 1) {
         // Crisp off-beat hi-hat / shaker
-        this.playNoiseBurst(0.028, 5200, 'highpass', resolvedTheme === 'boss' ? 0.075 : 0.045, trackGain);
+        this.playNoiseBurst(0.028, resolvedTheme === 'reptilian_boss' ? 6200 : 5200, 'highpass', resolvedTheme === 'boss' || resolvedTheme === 'reptilian_boss' ? 0.078 : 0.045, trackGain);
       } else if (resolvedTheme === 'ambient_jungle' && step % 4 === 3) {
         // Gentle rainforest canopy shaker whisper
         this.playNoiseBurst(0.055, 3600, 'bandpass', 0.026, trackGain);

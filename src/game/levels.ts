@@ -2996,7 +2996,7 @@ export const LEVELS: LevelConfig[] = [
       const minX = useLedge ? ledge.x + 14 : Math.max(400, targetSeg.x + 48);
       const maxX = useLedge ? ledge.x + ledge.w - 52 : Math.max(minX + 110, targetSeg.x + targetSeg.w - 72);
       const baseY = useLedge ? ledge.y - 24 : 440 - 24;
-      const hp = isSpitter ? 5 : 4;
+      const hp = isSpitter ? 9 : 5;
       zlorps.push({
         id: `zl_${spec.id}_${i}`,
         x: Math.round(minX + ((maxX - minX) * ((i % 3) + 1)) / 4),

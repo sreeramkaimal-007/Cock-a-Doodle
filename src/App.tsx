@@ -103,6 +103,7 @@ export default function App() {
   const [isMenuIntroPlaying, setIsMenuIntroPlaying] = useState<boolean>(false);
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const [lastDeathMessage, setLastDeathMessage] = useState<DeathMessage>(() => pickDeathMessage('generic'));
+  const [restartLoadingKind, setRestartLoadingKind] = useState<'reincarnation' | 'retry' | 'replay' | 'respawn'>('reincarnation');
   // Smooth black fade & un-fade transition (Post-Boss -> Sam's Shop, and Level 45 completion -> Farmer Jed's Shed)
   const [blackFadePhase, setBlackFadePhase] = useState<'idle' | 'fading_out' | 'holding' | 'fading_in'>('idle');
   const [pendingPostBossNextLevel, setPendingPostBossNextLevel] = useState<number | null>(null);
@@ -720,6 +721,15 @@ export default function App() {
       } else {
         audio.playMusic('boss', 0.85);
       }
+    } else if (levelId === 60 || level.reptilianBoss) {
+      const rb = engineRef.current?.level.reptilianBoss;
+      if (rb && rb.state === 'defeated') {
+        audio.playMusic('victory', 1.1);
+      } else if (rb && rb.activated) {
+        audio.playMusic('reptilian_boss', 0.85);
+      } else {
+        audio.playMusic(level.theme, 0.95);
+      }
     } else if (levelId === 6) {
       // "Dont change the level music at level 6 just make it the same"
       audio.playMusic('coop', 0.95);
@@ -1030,9 +1040,10 @@ export default function App() {
     audio.playEggCrack();
   }, [updateSaveData]);
 
-  // Handle Starting a New Run: show heavenly "recarnation in progress..." loading screen first
+  // Handle Starting a New Run: show heavenly "reincarnation processing..." loading screen first
   const handleStartNewRun = useCallback(() => {
     pendingRestartActionRef.current = 'new_run';
+    setRestartLoadingKind('reincarnation');
     setScreen('RESTART_LOADING');
   }, []);
 
@@ -1275,19 +1286,35 @@ export default function App() {
     }
   }, [activeLevelId, executeStartNewRun, initLevelEngine]);
 
-  // Restart level handler -> shows heavenly Clouds of Heaven loading screen
+  // Explicit Restart Stage handler (Pause Menu "RESTART STAGE" / Quick Restart R) -> shows heavenly reincarnation loading screen
   const handleRestartLevel = useCallback(() => {
     pendingRestartActionRef.current = 'level';
+    setRestartLoadingKind('reincarnation');
     setScreen('RESTART_LOADING');
   }, []);
 
-  // Respawn handler -> shows heavenly Clouds of Heaven loading screen (Level 30 returns to Sam's weapon spot; Level 60 returns straight to Reptilian's Realm with countdown!)
+  // Game Over Retry handler -> shows the updated restarting loading screen
+  const handleRetryLevel = useCallback(() => {
+    pendingRestartActionRef.current = 'level';
+    setRestartLoadingKind('retry');
+    setScreen('RESTART_LOADING');
+  }, []);
+
+  // Level Clear Replay handler -> shows the updated restarting loading screen
+  const handleReplayLevel = useCallback(() => {
+    pendingRestartActionRef.current = 'level';
+    setRestartLoadingKind('replay');
+    setScreen('RESTART_LOADING');
+  }, []);
+
+  // Respawn handler -> shows the updated restarting loading screen (Level 30 returns to Sam's weapon spot; Level 60 returns straight to Reptilian's Realm with countdown!)
   const handleRespawn = useCallback(() => {
     const inReptilianRealm =
       activeLevelId === 60 &&
       Boolean(engineRef.current?.level.reptilianBoss?.activated) &&
       engineRef.current?.level.reptilianBoss?.state !== 'defeated';
     pendingRestartActionRef.current = activeLevelId === 30 || inReptilianRealm ? 'respawn' : 'level';
+    setRestartLoadingKind('respawn');
     setScreen('RESTART_LOADING');
   }, [activeLevelId]);
 
@@ -2494,7 +2521,10 @@ export default function App() {
         onSelectGender={handleSelectGender}
         onResume={() => setScreen('PLAYING')}
         onRestartLevel={handleRestartLevel}
+        onRetryLevel={handleRetryLevel}
+        onReplayLevel={handleReplayLevel}
         onRespawn={handleRespawn}
+        restartLoadingKind={restartLoadingKind}
         onNextLevel={handleNextLevel}
         onSelectLevel={handleSelectLevel}
         onReturnToMenu={() => {

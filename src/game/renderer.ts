@@ -26065,15 +26065,15 @@ export class GameRenderer {
       );
       ctx.restore();
 
-      // Tiny HP pips when damaged
+      // Crisp centered HP bar (wider for 9-heart Spitter Zlorps!)
       if (z.health < z.maxHealth) {
-        const bw = 34;
-        const bx = sx - bw / 2;
-        const by = z.y - camera.y - 14;
-        ctx.fillStyle = 'rgba(9, 9, 11, 0.8)';
+        const bw = z.isSpitter ? 44 : 36;
+        const bx = Math.round(sx - bw / 2);
+        const by = Math.round(z.y - camera.y - 18);
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.85)';
         ctx.fillRect(bx, by, bw, 5);
         ctx.fillStyle = z.isSpitter ? '#a3e635' : z.color === 'blue' ? '#38bdf8' : '#4ade80';
-        ctx.fillRect(bx + 1, by + 1, Math.round((bw - 2) * Math.max(0, z.health / z.maxHealth)), 3);
+        ctx.fillRect(bx + 1, by + 1, Math.round((bw - 2) * Math.max(0, z.health / Math.max(1, z.maxHealth))), 3);
       }
     }
   }
@@ -27849,15 +27849,17 @@ export class GameRenderer {
       });
       ctx.restore();
 
-      // Tiny HP pips when damaged
+      // Centered HP pips when damaged (3 hearts!)
       if (liz.health < liz.maxHealth) {
+        const totalW = liz.maxHealth * 9 - 2;
+        const startX = Math.round(sx - totalW / 2);
         ctx.save();
         for (let i = 0; i < liz.maxHealth; i++) {
           ctx.fillStyle = i < liz.health ? (liz.isBomber ? '#e879f9' : '#34d399') : '#0f172a';
-          ctx.fillRect(sx - 16 + i * 9, sy - 46, 7, 4);
+          ctx.fillRect(startX + i * 9, sy - 46, 7, 4);
           ctx.strokeStyle = '#020617';
           ctx.lineWidth = 1;
-          ctx.strokeRect(sx - 16 + i * 9, sy - 46, 7, 4);
+          ctx.strokeRect(startX + i * 9, sy - 46, 7, 4);
         }
         ctx.restore();
       }
