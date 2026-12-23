@@ -3426,7 +3426,17 @@ export const GameModals: React.FC<ModalProps> = ({
           <div className="w-full space-y-2.5">
             {/* RESPAWN / RETRY BUTTON WITH PIXELATED '!' SIGN */}
             <button
-              onClick={activeLevelId === 30 && onRespawn ? onRespawn : onRestartLevel}
+              onClick={
+                (activeLevelId === 30 ||
+                  (activeLevelId === 60 &&
+                    (activeDeath.cause === 'the_reptilian' ||
+                      activeDeath.cause === 'reptilian_venom' ||
+                      activeDeath.cause === 'space_lizard' ||
+                      activeDeath.cause === 'zlorp'))) &&
+                onRespawn
+                  ? onRespawn
+                  : onRestartLevel
+              }
               className="px-btn px-btn-gold w-full py-3.5 px-4 text-xs cursor-pointer flex items-center justify-center gap-2"
             >
               <svg viewBox="0 0 5 9" className="w-3.5 h-4.5" style={{ shapeRendering: 'crispEdges' }}>
@@ -3437,7 +3447,16 @@ export const GameModals: React.FC<ModalProps> = ({
                 <rect x="1.5" y="6.5" width="2" height="2" fill="#fef08a" />
                 <rect x="2" y="7" width="1" height="1" fill="#ffffff" />
               </svg>
-              <span>{activeLevelId === 30 ? 'RESPAWN' : 'RETRY LEVEL'}</span>
+              <span>
+                {activeLevelId === 30 ||
+                (activeLevelId === 60 &&
+                  (activeDeath.cause === 'the_reptilian' ||
+                    activeDeath.cause === 'reptilian_venom' ||
+                    activeDeath.cause === 'space_lizard' ||
+                    activeDeath.cause === 'zlorp'))
+                  ? 'RESPAWN'
+                  : 'RETRY LEVEL'}
+              </span>
               <svg viewBox="0 0 5 9" className="w-3.5 h-4.5" style={{ shapeRendering: 'crispEdges' }}>
                 <rect x="1" y="0" width="3" height="5" fill="#3b1302" />
                 <rect x="1.5" y="0.5" width="2" height="4" fill="#fef08a" />

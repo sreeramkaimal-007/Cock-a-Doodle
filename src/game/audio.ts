@@ -4973,6 +4973,98 @@ class AudioManager {
     osc.start(now);
     osc.stop(now + 0.12);
   }
+
+  public playReptilianBite() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    // Heavy crunch snap + hiss
+    this.playNoiseBurst(0.14, 1400, 'bandpass', 0.36, this.sfxGain, 0);
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(62, now + 0.16);
+    g.gain.setValueAtTime(0.3, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  public playReptilianTailWhip() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    this.playNoiseBurst(0.24, 950, 'bandpass', 0.34, this.sfxGain, 0);
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(88, now + 0.22);
+    g.gain.setValueAtTime(0.26, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.26);
+  }
+
+  public playReptilianAtomicCharge(color: 'blue' | 'green' = 'blue') {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const base = color === 'blue' ? 120 : 102;
+    const osc = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 5.2, now + 0.72);
+    osc2.frequency.setValueAtTime(base * 1.5, now);
+    osc2.frequency.exponentialRampToValueAtTime(base * 7.8, now + 0.72);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.2, now + 0.58);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.76);
+    osc.connect(g);
+    osc2.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + 0.78);
+    osc2.stop(now + 0.78);
+  }
+
+  public playReptilianAtomicBreath() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    this.playNoiseBurst(0.55, 1100, 'lowpass', 0.42, this.sfxGain, 0);
+    const osc = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc2.type = 'square';
+    osc.frequency.setValueAtTime(165, now);
+    osc.frequency.exponentialRampToValueAtTime(58, now + 0.58);
+    osc2.frequency.setValueAtTime(248, now);
+    osc2.frequency.exponentialRampToValueAtTime(84, now + 0.58);
+    g.gain.setValueAtTime(0.28, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+    osc.connect(g);
+    osc2.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + 0.64);
+    osc2.stop(now + 0.64);
+  }
 }
 
 export const audio = new AudioManager();

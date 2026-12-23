@@ -616,6 +616,103 @@ export class GameEngine {
     );
   }
 
+  public respawnAtReptilianRealm() {
+    const rb = this.level.reptilianBoss;
+    if (!rb) return;
+    const floorY = rb.arenaFloorY;
+
+    if (this.player.standingHeight) {
+      this.player.height = this.player.standingHeight;
+    }
+    this.player.isCrouching = false;
+    this.player.x = Math.round(rb.arenaLeft + 92);
+    this.player.y = floorY - this.player.height;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.player.facing = 'right';
+    this.player.isGrounded = true;
+    this.player.isJumping = false;
+    this.player.isAttacking = false;
+    this.player.isBlocking = false;
+    this.player.isFallingToDeath = false;
+    this.player.knockbackTimer = 0;
+    this.player.invulnerableTimer = 2.0;
+    this.player.fireResistTimer = 0;
+    this.player.poisonTimer = 0;
+    this.player.poisonMaxDuration = 0;
+    this.player.poisonTickTimer = 0;
+    this.player.poisonDrainRemaining = 0;
+    this.player.onMovingPlatform = null;
+    this.player.health = this.player.maxHealth;
+
+    // Clear leftover summoned minions & effects cleanly
+    if (this.level.zlorps) {
+      this.level.zlorps = this.level.zlorps.filter(z => !z.fromBossSummon);
+    }
+    this.level.spaceLizards = [];
+    this.particles = [];
+    this.floatingTexts = [];
+
+    // Reset The Reptilian directly into arcade countdown inside his realm!
+    rb.x = rb.arenaLeft + 640;
+    rb.y = rb.arenaFloorY - rb.height;
+    rb.vx = 0;
+    rb.vy = 0;
+    rb.health = rb.maxHealth;
+    rb.displayHealth = rb.maxHealth;
+    rb.phase = 1;
+    rb.facing = 'left';
+    rb.activated = true;
+    rb.state = 'countdown';
+    rb.countdownTimer = 3.99;
+    rb.countdownText = '3..';
+    rb.stateTimer = 0;
+    rb.attackCooldown = 0.65;
+    rb.attackPatternIndex = 0;
+    rb.attacksSinceTired = 0;
+    rb.tiredHitLanded = false;
+    rb.lastAttackKind = undefined;
+    rb.summonTimer = 0;
+    rb.summonWaveCount = 0;
+    rb.invulnerableTimer = 0;
+    rb.hurtTimer = 0;
+    rb.jawOpen = 0.1;
+    rb.clawSwing = 0;
+    rb.tailWhipAngle = 0;
+    rb.spikeGlowColor = null;
+    rb.atomicTargetX = undefined;
+    rb.atomicTargetY = undefined;
+    rb.atomicBeamAlpha = 0;
+    rb.slashArcs = [];
+    rb.venomGlobs = [];
+    rb.doomShockwaveTimer = 0;
+
+    // Snap camera directly into the Boss Realm!
+    this.camera.x = Math.max(0, Math.min(this.level.worldWidth - this.camera.viewportWidth, rb.arenaLeft - 12));
+    this.camera.y = 0;
+
+    this.player.isDying = false;
+    this.player.deathAnimTimer = 0;
+    this.player.deathCause = undefined;
+    this.player.hurtEffect = null;
+    this.player.hurtEffectTimer = 0;
+    this.player.hurtEffectDuration = 0;
+    this.player.isFallingToDeath = false;
+
+    this.isPaused = false;
+    audio.playCountdownPip(3);
+    audio.playMusic('boss');
+    this.addFloatingText('★ BACK AT THE REPTILIAN REALM! ★', this.player.x + this.player.width / 2, this.player.y - 28, '#34d399');
+    this.callbacks.onStatsUpdate(
+      this.player.health,
+      this.coinsEarnedThisLevel,
+      this.player.stage,
+      this.armorType,
+      this.swordType,
+      this.hasShield
+    );
+  }
+
   public getStageForLevel(levelId: number, maxUnlockedLevel: number = 1): PlayerState['stage'] {
     // When growing up, going back to Level 1 or early levels keeps the highest evolved stage!
     const effective = Math.max(levelId, maxUnlockedLevel);
@@ -1081,30 +1178,30 @@ export class GameEngine {
       }
     }
 
-    // World 10: Strike alien Zlorps with sword/peck
+    // World 10: Strike alien Zlorps with exact standard enemy AABB hitbox
     if (this.level.zlorps) {
       for (const z of this.level.zlorps) {
         if (z.state === 'defeated' || z.hurtTimer > 0) continue;
         if (
-          hitX < z.x + z.width + 10 &&
-          hitX + hitW > z.x - 10 &&
-          hitY < z.y + z.height + 10 &&
-          hitY + hitH > z.y - 10
+          hitX < z.x + z.width &&
+          hitX + hitW > z.x &&
+          hitY < z.y + z.height &&
+          hitY + hitH > z.y
         ) {
           this.damageZlorp(z, 1);
         }
       }
     }
 
-    // World 10 (Stage 60 Boss Realm): Strike Tiny Space Lizards summoned by The Reptilian
+    // World 10 (Stage 60 Boss Realm): Strike Tiny Space Lizards with exact standard enemy AABB hitbox
     if (this.level.spaceLizards) {
       for (const liz of this.level.spaceLizards) {
         if (liz.state === 'defeated' || liz.hurtTimer > 0) continue;
         if (
-          hitX < liz.x + liz.width + 10 &&
-          hitX + hitW > liz.x - 10 &&
-          hitY < liz.y + liz.height + 10 &&
-          hitY + hitH > liz.y - 10
+          hitX < liz.x + liz.width &&
+          hitX + hitW > liz.x &&
+          hitY < liz.y + liz.height &&
+          hitY + hitH > liz.y
         ) {
           this.damageSpaceLizard(liz, 1);
         }
@@ -1112,14 +1209,15 @@ export class GameEngine {
     }
 
     // World 10 (Stage 60 Boss Realm): Hit The Reptilian — ONLY BARE BEAK hurts him (strictly 3 DMG!)
+    // After 4 attacks he gets TIRED with lowered head: hit his HEAD 1 time with bare beak!
     if (this.level.reptilianBoss) {
       const rb = this.level.reptilianBoss;
-      if (rb.activated && rb.state !== 'defeated' && rb.state !== 'roar_intro') {
+      if (rb.activated && rb.state !== 'defeated' && rb.state !== 'roar_intro' && rb.state !== 'countdown') {
         const hitRb =
-          hitX < rb.x + rb.width + 10 &&
-          hitX + hitW > rb.x - 10 &&
+          hitX < rb.x + rb.width + 14 &&
+          hitX + hitW > rb.x - 14 &&
           hitY < rb.y + rb.height + 10 &&
-          hitY + hitH > rb.y - 10;
+          hitY + hitH > rb.y - 14;
         if (hitRb) {
           const equippedTool = this.player.selectedItem || 'sword';
           const isUsingBeak =
@@ -1133,8 +1231,44 @@ export class GameEngine {
           } else if (!isUsingBeak) {
             audio.playRockSmash();
             this.addFloatingText('USE YOUR BEAK! (3 DMG)', rb.x + rb.width / 2, rb.y - 16, '#38bdf8');
-          } else if (rb.invulnerableTimer <= 0) {
+          } else if (rb.state === 'tired') {
+            // Head hitbox during panting/tired state scaled to Cockatrice-sized 1.62x Reptilian!
+            const headCx = rb.x + rb.width / 2 + (rb.facing === 'right' ? 70 : -70);
+            const headCy = rb.y + 89;
+            const hitHead =
+              hitX < headCx + 56 &&
+              hitX + hitW > headCx - 56 &&
+              hitY < headCy + 54 &&
+              hitY + hitH > headCy - 58;
+            if (hitHead && !rb.tiredHitLanded && rb.invulnerableTimer <= 0) {
+              rb.tiredHitLanded = true;
+              this.damageReptilianBoss(rb, 3);
+              if (rb.health > 0) {
+                rb.state = 'hurt';
+                rb.stateTimer = 0.55;
+                rb.attacksSinceTired = 0;
+                rb.jawOpen = 0.7;
+                rb.spikeGlowColor = null;
+                this.addFloatingText('★ HEAD HIT! -3 DMG! ★', headCx, headCy - 42, '#fde047');
+              }
+            } else if (!hitHead) {
+              audio.playRockSmash();
+              this.addFloatingText('HIT HIS HEAD!', rb.x + rb.width / 2, rb.y - 18, '#fde047');
+            }
+          } else if (rb.state === 'stunned' && rb.invulnerableTimer <= 0) {
             this.damageReptilianBoss(rb, 3);
+            if (rb.health > 0) {
+              rb.attacksSinceTired = 0;
+            }
+          } else if (rb.state !== 'hurt') {
+            audio.playRockSmash();
+            const left = Math.max(0, 4 - (rb.attacksSinceTired ?? 0));
+            this.addFloatingText(
+              left > 0 ? `GUARD UP! (${left} ATK UNTIL TIRED)` : 'HIT HIS HEAD!',
+              rb.x + rb.width / 2,
+              rb.y - 18,
+              '#38bdf8'
+            );
           }
         }
       }
@@ -8495,7 +8629,8 @@ export class GameEngine {
   private damageZlorp(z: import('./types').ZlorpEnemy, amount: number) {
     if (z.state === 'defeated') return;
     z.health -= amount;
-    z.hurtTimer = 0.28;
+    z.hurtTimer = 0.25;
+    z.vx = (this.player.facing === 'right' ? 1 : -1) * 125;
     z.mouthOpen = 1;
     audio.playZlorpSquelch();
     this.addFloatingText(`-${amount} ❤`, z.x + z.width / 2, z.y - 12, z.color === 'blue' ? '#38bdf8' : '#4ade80');
@@ -8579,21 +8714,62 @@ export class GameEngine {
       const dy = pCy - zCy;
       const dist = Math.hypot(dx, dy);
 
-      // Open mouth reactively whenever player comes close!
-      const closeMouthTarget = dist < 175 ? Math.min(1, (175 - dist) / 100) : 0;
-      const mouthTarget = z.state === 'windup' ? 1 : Math.max(closeMouthTarget, z.mouthOpen > 0.7 ? 0.5 : 0);
+      // When player enters The Reptilian's realm, non-summoned Zlorps flee left and stay away from the boss!
+      const rb = this.level.reptilianBoss;
+      const fleeFromBoss = Boolean(rb && rb.activated && !z.fromBossSummon);
+
+      // Open mouth reactively whenever player comes close (kept closed while fleeing from boss)!
+      const closeMouthTarget = !fleeFromBoss && dist < 175 ? Math.min(1, (175 - dist) / 100) : 0;
+      const mouthTarget = !fleeFromBoss && z.state === 'windup' ? 1 : Math.max(closeMouthTarget, z.mouthOpen > 0.7 ? 0.5 : 0);
       z.mouthOpen += (mouthTarget - z.mouthOpen) * Math.min(1, dt * 8);
 
-      // Patrol back and forth
-      if (z.state !== 'windup') {
-        const dir = z.facing === 'right' ? 1 : -1;
-        z.x += dir * z.speed * dt;
-        if (z.x <= z.patrolLeft) { z.x = z.patrolLeft; z.facing = 'right'; }
-        if (z.x >= z.patrolRight) { z.x = z.patrolRight; z.facing = 'left'; }
-        if (dist < 260) {
-          z.facing = dx >= 0 ? 'right' : 'left';
+      const diff = this.saveData.difficulty || 'normal';
+      const speedMult = diff === 'easy' ? 0.75 : (diff === 'hard' ? 1.25 : 1.0);
+      const detectionRadius = 150;
+
+      if (fleeFromBoss && rb) {
+        if (z.state === 'windup') {
+          z.state = 'patrol';
+          z.spitWindupTimer = 0;
         }
+        const safeRightX = Math.max(z.patrolLeft, rb.arenaLeft - 240);
+        z.patrolRight = Math.min(z.patrolRight, safeRightX);
+        z.facing = 'left';
+        const fleeSpeed = Math.max(z.speed, 118);
+        if (z.x > z.patrolLeft) {
+          z.x = Math.max(z.patrolLeft, z.x - fleeSpeed * dt);
+        }
+        if (z.x > safeRightX) {
+          z.x = Math.max(0, z.x - fleeSpeed * 1.25 * dt);
+        }
+        continue;
       }
+
+      // Standard enemy AI personality: hurt knockback settle -> detect/alert/chase (1.5x) -> patrol!
+      if (z.hurtTimer > 0) {
+        z.vx *= 0.88;
+        z.x += z.vx * dt;
+      } else if (z.state !== 'windup') {
+        if (Math.abs(dx) < detectionRadius && Math.abs(p.y - z.y) < 80) {
+          if (z.state !== 'chase') {
+            audio.playZlorpSquelch();
+          }
+          z.state = 'chase';
+          z.facing = pCx > zCx ? 'right' : 'left';
+          z.vx = (z.facing === 'right' ? z.speed * 1.5 : -z.speed * 1.5) * speedMult;
+        } else {
+          z.state = 'patrol';
+          if (z.x <= z.patrolLeft) {
+            z.facing = 'right';
+          } else if (z.x + z.width >= z.patrolRight) {
+            z.facing = 'left';
+          }
+          z.vx = (z.facing === 'right' ? z.speed : -z.speed) * speedMult;
+        }
+        z.x += z.vx * dt;
+      }
+      if (z.x < z.patrolLeft) z.x = z.patrolLeft;
+      if (z.x + z.width > z.patrolRight) z.x = z.patrolRight - z.width;
 
       // Evolved Zlorps spit toxic waste slime balls!
       if (z.isSpitter) {
@@ -8625,29 +8801,22 @@ export class GameEngine {
         }
       }
 
-      // Body collision: stomp from above defeats/hurts Zlorp, side contact hurts player!
-      if (!p.isDying && z.hurtTimer <= 0) {
-        const overlap =
-          p.x + p.width - 4 > z.x &&
-          p.x + 4 < z.x + z.width &&
-          p.y + p.height > z.y &&
-          p.y < z.y + z.height;
-        if (overlap) {
-          const isStomp = p.vy > 40 && p.y + p.height - p.vy * dt <= z.y + 18;
-          if (isStomp) {
-            p.vy = -340;
+      // Exact standard enemy body collision & stomp check!
+      if (
+        !p.isDying &&
+        p.x < z.x + z.width &&
+        p.x + p.width > z.x &&
+        p.y < z.y + z.height &&
+        p.y + p.height > z.y
+      ) {
+        const stompMargin = 14;
+        if (p.vy > 0 && p.y + p.height < z.y + stompMargin) {
+          p.vy = -380;
+          if (z.hurtTimer <= 0) {
             this.damageZlorp(z, 1);
-          } else if (p.invulnerableTimer <= 0) {
-            const knockDir = pCx >= zCx ? 1 : -1;
-            if (p.isBlocking) {
-              audio.playShieldBlock();
-              p.invulnerableTimer = 0.5;
-              p.vx = knockDir * 140;
-              this.addFloatingText('BLOCKED!', pCx, p.y - 16, '#38bdf8');
-            } else {
-              this.takeDamage(1, knockDir, 'zlorp', 'mauled');
-            }
           }
+        } else if (p.invulnerableTimer <= 0) {
+          this.takeDamage(1, z.facing === 'right' ? 1 : -1, 'zlorp', 'mauled');
         }
       }
     }
@@ -8657,7 +8826,8 @@ export class GameEngine {
   private damageSpaceLizard(liz: SpaceLizardMinion, amount: number) {
     if (liz.state === 'defeated' || liz.hurtTimer > 0) return;
     liz.health = Math.max(0, liz.health - amount);
-    liz.hurtTimer = 0.28;
+    liz.hurtTimer = 0.25;
+    liz.vx = (this.player.facing === 'right' ? 1 : -1) * 125;
     audio.playZlorpSquelch();
     const cx = liz.x + liz.width / 2;
     const cy = liz.y + liz.height / 2;
@@ -8679,7 +8849,7 @@ export class GameEngine {
       this.addFloatingText('LIZARD DEFEATED!', cx, liz.y - 12, '#34d399');
       this.triggerScreenShake(3, 0.12);
     } else {
-      this.addFloatingText(`-${amount}`, cx, liz.y - 10, '#6ee7b7');
+      this.addFloatingText(`-${amount} ❤`, cx, liz.y - 10, '#6ee7b7');
       this.triggerScreenShake(2, 0.08);
     }
   }
@@ -8689,6 +8859,9 @@ export class GameEngine {
     if (!lizards || lizards.length === 0) return;
     const p = this.player;
     const pCx = p.x + p.width / 2;
+    const diff = this.saveData.difficulty || 'normal';
+    const speedMult = diff === 'easy' ? 0.75 : (diff === 'hard' ? 1.25 : 1.0);
+    const detectionRadius = 180;
 
     for (const liz of lizards) {
       if (liz.state === 'defeated') continue;
@@ -8711,24 +8884,17 @@ export class GameEngine {
         liz.vy = 0;
       }
 
-      if (liz.state === 'chase') {
-        liz.jawOpen += ((distX < 105 ? 0.65 : 0.12) - liz.jawOpen) * Math.min(1, dt * 8);
-        liz.facing = dx >= 0 ? 'right' : 'left';
-        const moveDir = dx >= 0 ? 1 : -1;
-        liz.x = Math.max(minX, Math.min(maxX, liz.x + moveDir * liz.speed * dt));
-
-        if (distX < 62 && liz.biteCooldown <= 0 && Math.abs(p.y + p.height - (liz.y + liz.height)) < 58) {
-          liz.state = 'bite_windup';
-          liz.stateTimer = 0.34;
-          audio.playLizardBite();
-        }
+      // Standard enemy AI personality: hurt knockback settle -> detect/alert/chase (1.5x) -> patrol + close-range bite lunge!
+      if (liz.hurtTimer > 0) {
+        liz.vx *= 0.88;
+        liz.x = Math.max(minX, Math.min(maxX, liz.x + liz.vx * dt));
       } else if (liz.state === 'bite_windup') {
         liz.jawOpen = Math.min(1, liz.jawOpen + dt * 7);
         liz.stateTimer -= dt;
         if (liz.stateTimer <= 0) {
           liz.state = 'biting';
           liz.stateTimer = 0.24;
-          liz.vx = (liz.facing === 'right' ? 1 : -1) * 235;
+          liz.vx = (liz.facing === 'right' ? 1 : -1) * 235 * speedMult;
         }
       } else if (liz.state === 'biting') {
         liz.stateTimer -= dt;
@@ -8739,33 +8905,47 @@ export class GameEngine {
           liz.biteCooldown = 1.1;
           liz.jawOpen = 0.15;
         }
+      } else if (distX < detectionRadius && Math.abs(p.y - liz.y) < 80) {
+        if (liz.state !== 'chase') {
+          audio.playLizardBite();
+        }
+        liz.state = 'chase';
+        liz.jawOpen += ((distX < 105 ? 0.65 : 0.12) - liz.jawOpen) * Math.min(1, dt * 8);
+        liz.facing = dx >= 0 ? 'right' : 'left';
+        liz.vx = (liz.facing === 'right' ? liz.speed * 1.5 : -liz.speed * 1.5) * speedMult;
+        liz.x = Math.max(minX, Math.min(maxX, liz.x + liz.vx * dt));
+
+        if (distX < 62 && liz.biteCooldown <= 0 && Math.abs(p.y + p.height - (liz.y + liz.height)) < 58) {
+          liz.state = 'bite_windup';
+          liz.stateTimer = 0.34;
+          audio.playLizardBite();
+        }
+      } else {
+        liz.state = 'patrol';
+        liz.jawOpen += (0.12 - liz.jawOpen) * Math.min(1, dt * 8);
+        if (liz.x <= minX) liz.facing = 'right';
+        else if (liz.x >= maxX) liz.facing = 'left';
+        liz.vx = (liz.facing === 'right' ? liz.speed : -liz.speed) * speedMult;
+        liz.x = Math.max(minX, Math.min(maxX, liz.x + liz.vx * dt));
       }
 
-      // Stomp defeats/hurts lizard; body/bite contact deals 0.5 heart bite damage!
-      if (!p.isDying && liz.hurtTimer <= 0) {
-        const overlap =
-          p.x + p.width - 4 > liz.x &&
-          p.x + 4 < liz.x + liz.width &&
-          p.y + p.height > liz.y &&
-          p.y < liz.y + liz.height;
-        if (overlap) {
-          const isStomp = p.vy > 40 && p.y + p.height - p.vy * dt <= liz.y + 18;
-          if (isStomp) {
-            p.vy = -345;
+      // Exact standard enemy body collision & stomp check!
+      if (
+        !p.isDying &&
+        p.x < liz.x + liz.width &&
+        p.x + p.width > liz.x &&
+        p.y < liz.y + liz.height &&
+        p.y + p.height > liz.y
+      ) {
+        const stompMargin = 14;
+        if (p.vy > 0 && p.y + p.height < liz.y + stompMargin) {
+          p.vy = -380;
+          if (liz.hurtTimer <= 0) {
             this.damageSpaceLizard(liz, 1);
-          } else if (p.invulnerableTimer <= 0) {
-            const knockDir = pCx >= lCx ? 1 : -1;
-            if (p.isBlocking) {
-              audio.playShieldBlock();
-              p.invulnerableTimer = 0.45;
-              p.vx = knockDir * 150;
-              this.addFloatingText('BLOCKED!', pCx, p.y - 16, '#38bdf8');
-            } else {
-              audio.playLizardBite();
-              this.takeDamage(0.5, knockDir, 'space_lizard', 'mauled');
-              this.addFloatingText('CHOMP!', pCx, p.y - 24, '#22d3ee');
-            }
           }
+        } else if (p.invulnerableTimer <= 0) {
+          audio.playLizardBite();
+          this.takeDamage(1, liz.facing === 'right' ? 1 : -1, 'space_lizard', 'mauled');
         }
       }
     }
@@ -8773,10 +8953,16 @@ export class GameEngine {
 
   private damageReptilianBoss(rb: ReptilianBoss, dmg: number) {
     if (rb.state === 'defeated' || rb.invulnerableTimer > 0) return;
+    const wasPhase1 = rb.phase === 1;
     rb.health = Math.max(0, rb.health - dmg);
-    rb.invulnerableTimer = 0.42;
+    rb.invulnerableTimer = 0.38;
     rb.hurtTimer = 0.25;
     rb.phase = rb.health <= 20 ? 2 : 1;
+    if (wasPhase1 && rb.phase === 2 && rb.health > 0) {
+      audio.playReptilianRoar();
+      this.triggerScreenShake(9, 0.45);
+      this.addFloatingText('★ PHASE 2 — APEX RAGE! ★', rb.x + rb.width / 2, rb.y - 34, '#f43f5e');
+    }
     audio.playBossHit(Math.max(1, Math.round((rb.maxHealth - rb.health) / 6)));
     this.triggerScreenShake(5.5, 0.16);
 
@@ -8828,7 +9014,7 @@ export class GameEngine {
           ? 'zlorps'
           : 'lizards';
     rb.summonKind = kind;
-    rb.maxSummonTime = rb.phase === 2 ? 14 : 16;
+    rb.maxSummonTime = rb.phase === 2 ? 12 : 14;
     rb.summonTimer = rb.maxSummonTime;
 
     audio.playReptilianSummon();
@@ -8852,30 +9038,30 @@ export class GameEngine {
     const arenaMid = (rb.arenaLeft + rb.arenaRight) / 2;
 
     if (kind === 'zlorps' || kind === 'both') {
-      const count = kind === 'both' ? 1 : 2;
+      const count = 2;
       for (let i = 0; i < count; i++) {
-        const sx = arenaMid - 140 + i * 240;
+        const sx = arenaMid - 320 + i * 640;
         const zColor: 'blue' | 'green' = i % 2 === 0 ? 'green' : 'blue';
         this.level.zlorps.push({
           id: `rb_zl_${rb.summonWaveCount}_${i}_${Date.now()}`,
-          x: Math.max(rb.arenaLeft + 40, Math.min(rb.arenaRight - 80, sx)),
-          y: rb.arenaFloorY - 36,
+          x: Math.max(rb.arenaLeft + 48, Math.min(rb.arenaRight - 88, sx)),
+          y: rb.arenaFloorY - 24,
           vx: 0,
           vy: 0,
-          width: 38,
-          height: 34,
+          width: 36,
+          height: 24,
           patrolLeft: rb.arenaLeft + 24,
           patrolRight: rb.arenaRight - 64,
           facing: sx < this.player.x ? 'right' : 'left',
           color: zColor,
-          isSpitter: false,
-          health: 3,
-          maxHealth: 3,
-          speed: 74,
+          isSpitter: rb.phase === 2 && i === 1,
+          health: 4,
+          maxHealth: 4,
+          speed: rb.phase === 2 ? 75 : 62,
           state: 'patrol',
           mouthOpen: 0,
           animTimer: i * 0.7,
-          spitCooldown: 99,
+          spitCooldown: rb.phase === 2 && i === 1 ? 2.2 : 99,
           spitWindupTimer: 0,
           hurtTimer: 0,
           slimeBalls: [],
@@ -8887,24 +9073,25 @@ export class GameEngine {
     }
 
     if (kind === 'lizards' || kind === 'both') {
-      const count = kind === 'both' ? 2 : 2;
+      const count = kind === 'both' ? 2 : 3;
       for (let i = 0; i < count; i++) {
-        const sx = arenaMid - 190 + i * 320;
+        const span = count === 3 ? 340 : 520;
+        const sx = arenaMid - ((count - 1) * span) / 2 + i * span;
         this.level.spaceLizards.push({
           id: `rb_liz_${rb.summonWaveCount}_${i}_${Date.now()}`,
-          x: Math.max(rb.arenaLeft + 40, Math.min(rb.arenaRight - 80, sx)),
+          x: Math.max(rb.arenaLeft + 48, Math.min(rb.arenaRight - 88, sx)),
           y: rb.arenaFloorY - 68,
           vx: 0,
           vy: -120,
-          width: 34,
-          height: 32,
+          width: 36,
+          height: 24,
           facing: sx < this.player.x ? 'right' : 'left',
-          health: 3,
-          maxHealth: 3,
-          speed: rb.phase === 2 ? 128 : 112,
-          state: 'chase',
+          health: 4,
+          maxHealth: 4,
+          speed: rb.phase === 2 ? 96 : 82,
+          state: 'patrol',
           stateTimer: 0,
-          biteCooldown: 0.9,
+          biteCooldown: 0.75,
           hurtTimer: 0,
           animTimer: i * 0.5,
           jawOpen: 0.2,
@@ -8942,6 +9129,29 @@ export class GameEngine {
     return count;
   }
 
+  private finishReptilianAttack(rb: ReptilianBoss, baseCooldown?: number) {
+    rb.vx = 0;
+    rb.clawSwing = 0;
+    rb.tailWhipAngle = 0;
+    rb.jawOpen = 0.1;
+    rb.spikeGlowColor = null;
+    rb.atomicBeamAlpha = 0;
+    rb.attacksSinceTired = (rb.attacksSinceTired ?? 0) + 1;
+    if (rb.attacksSinceTired >= 4) {
+      // Exhausted after exactly 4 attacks — lower head and wait for ONE bare beak hit to the head!
+      rb.state = 'tired';
+      rb.stateTimer = rb.phase === 2 ? 3.8 : 4.6;
+      rb.tiredHitLanded = false;
+      rb.jawOpen = 0.55;
+      audio.playReptilianRoar();
+      this.addFloatingText('★ TIRED! HIT HIS HEAD (3 DMG)! ★', rb.x + rb.width / 2, rb.y - 26, '#fde047');
+    } else {
+      rb.state = 'idle';
+      const defaultCd = rb.phase === 2 ? 0.56 : 0.82;
+      rb.attackCooldown = baseCooldown ?? defaultCd;
+    }
+  }
+
   private updateReptilianBoss(dt: number) {
     const rb = this.level.reptilianBoss;
     if (!rb) return;
@@ -8956,11 +9166,20 @@ export class GameEngine {
     if (rb.hurtTimer > 0) rb.hurtTimer = Math.max(0, rb.hurtTimer - dt);
     if (rb.doomShockwaveTimer > 0) rb.doomShockwaveTimer = Math.max(0, rb.doomShockwaveTimer - dt);
 
+    // Smooth visual HP bar drain matching Cockatrice
+    if (rb.displayHealth === undefined) {
+      rb.displayHealth = rb.health;
+    } else if (rb.displayHealth > rb.health) {
+      rb.displayHealth = Math.max(rb.health, rb.displayHealth - 18 * dt);
+    } else if (rb.displayHealth < rb.health) {
+      rb.displayHealth = rb.health;
+    }
+
     // Update slash arcs
     for (let i = rb.slashArcs.length - 1; i >= 0; i--) {
       const arc = rb.slashArcs[i];
       arc.life -= dt;
-      arc.x += (arc.facing === 'right' ? 1 : -1) * 190 * dt;
+      arc.x += (arc.facing === 'right' ? 1 : -1) * 210 * dt;
       if (arc.life <= 0) rb.slashArcs.splice(i, 1);
     }
 
@@ -8996,6 +9215,8 @@ export class GameEngine {
 
     if (rb.state === 'defeated') {
       rb.defeatTimer += dt;
+      rb.spikeGlowColor = null;
+      rb.atomicBeamAlpha = 0;
       return;
     }
 
@@ -9004,13 +9225,15 @@ export class GameEngine {
       if (p.x >= rb.arenaLeft + 26) {
         rb.activated = true;
         rb.state = 'roar_intro';
-        rb.stateTimer = 1.65;
+        rb.stateTimer = 1.45;
         rb.facing = 'left';
+        rb.attacksSinceTired = 0;
+        rb.tiredHitLanded = false;
         audio.playReptilianRoar();
         this.reportEncounter('the_reptilian');
         this.triggerScreenShake(9, 0.5);
         this.addFloatingText('★ REALM OF THE REPTILIAN ★', rbCx - 80, rb.y - 36, '#34d399');
-        this.addFloatingText('PECK WITH BEAK ONLY (3 DMG)!', pCx, p.y - 30, '#fde047');
+        this.addFloatingText('DODGE 4 ATTACKS -> HIT HEAD (3 DMG)!', pCx, p.y - 30, '#fde047');
       }
       return;
     }
@@ -9027,16 +9250,62 @@ export class GameEngine {
 
     const dx = pCx - rbCx;
     const distX = Math.abs(dx);
-    const speedScale = rb.phase === 2 ? 1.24 : 1;
+    // Slightly harder & more challenging pace matching Cockatrice King!
+    const speedScale = rb.phase === 2 ? 1.45 : 1.20;
+
+    const pickAtomicSpot = (avoidX?: number): number => {
+      let target = Math.max(rb.arenaLeft + 74, Math.min(rb.arenaRight - 74, pCx));
+      if (avoidX !== undefined && Math.abs(target - avoidX) < 260) {
+        // Guarantee second shot hits a DIFFERENT spot across the 1600px arena!
+        const goLeft = avoidX > (rb.arenaLeft + rb.arenaRight) / 2;
+        target = goLeft
+          ? Math.max(rb.arenaLeft + 88, avoidX - 340)
+          : Math.min(rb.arenaRight - 88, avoidX + 340);
+      }
+      return target;
+    };
 
     switch (rb.state) {
       case 'roar_intro':
         rb.jawOpen = Math.min(1, rb.jawOpen + dt * 4.5);
         rb.stateTimer -= dt;
         if (rb.stateTimer <= 0) {
-          rb.state = 'idle';
-          rb.stateTimer = 0.8;
+          rb.state = 'countdown';
+          rb.countdownTimer = 3.99;
+          rb.countdownText = '3..';
           rb.jawOpen = 0.1;
+          audio.playCountdownPip(3);
+        }
+        break;
+
+      case 'countdown':
+        rb.facing = dx >= 0 ? 'right' : 'left';
+        rb.countdownTimer = (rb.countdownTimer ?? 3.99) - dt;
+        if (rb.countdownTimer > 3.0) {
+          if (rb.countdownText !== '3..') {
+            rb.countdownText = '3..';
+            audio.playCountdownPip(3);
+          }
+        } else if (rb.countdownTimer > 2.0) {
+          if (rb.countdownText !== '2..') {
+            rb.countdownText = '2..';
+            audio.playCountdownPip(2);
+          }
+        } else if (rb.countdownTimer > 1.0) {
+          if (rb.countdownText !== '1..') {
+            rb.countdownText = '1..';
+            audio.playCountdownPip(1);
+          }
+        } else if (rb.countdownTimer > 0) {
+          if (rb.countdownText !== 'FIGHT !') {
+            rb.countdownText = 'FIGHT !';
+            audio.playFightFanfare();
+          }
+        } else {
+          rb.state = 'idle';
+          rb.attackCooldown = 0.6;
+          rb.countdownText = undefined;
+          audio.playReptilianRoar();
         }
         break;
 
@@ -9044,27 +9313,61 @@ export class GameEngine {
         rb.facing = dx >= 0 ? 'right' : 'left';
         rb.jawOpen += (0.1 - rb.jawOpen) * Math.min(1, dt * 6);
         rb.clawSwing *= Math.max(0, 1 - dt * 8);
+        rb.tailWhipAngle = (rb.tailWhipAngle ?? 0) * Math.max(0, 1 - dt * 8);
+        rb.spikeGlowColor = null;
+        rb.atomicBeamAlpha = 0;
         rb.attackCooldown -= dt;
         if (rb.attackCooldown <= 0) {
-          // Cycle: claw slash -> venom spit -> summon Zlorps/lizards -> claw slash -> venom spit...
-          const cycle = rb.attackPatternIndex % 4;
+          // Exciting 6-attack rotation mixing Claw Slash, Bite (Venom), Tail Whip, Venom Spit, Venom Atomic Breath (2 spots), and Summons!
+          const pattern: Array<'claw' | 'bite' | 'tail_whip' | 'venom' | 'atomic' | 'summon'> = [
+            'claw',
+            'bite',
+            'atomic',
+            'tail_whip',
+            'venom',
+            'summon',
+          ];
+          const chosen = pattern[rb.attackPatternIndex % pattern.length];
           rb.attackPatternIndex += 1;
-          if (cycle === 0) {
-            rb.state = 'stalk';
-            rb.stateTimer = 1.1;
-          } else if (cycle === 1) {
-            rb.state = 'prepare_venom';
-            rb.stateTimer = 0.72;
-            rb.facing = dx >= 0 ? 'right' : 'left';
-            audio.playReptilianRoar();
-          } else if (cycle === 2) {
-            rb.state = 'prepare_summon';
-            rb.stateTimer = 0.9;
-            audio.playReptilianSummon();
-            this.addFloatingText('SUMMONING MINIONS!', rbCx, rb.y - 24, '#38bdf8');
-          } else {
+          rb.lastAttackKind = chosen;
+
+          if (chosen === 'claw') {
             rb.state = 'stalk';
             rb.stateTimer = 0.85;
+          } else if (chosen === 'bite') {
+            rb.state = 'prepare_bite';
+            rb.stateTimer = rb.phase === 2 ? 0.46 : 0.6;
+            rb.facing = dx >= 0 ? 'right' : 'left';
+            rb.biteLungeDir = dx >= 0 ? 1 : -1;
+            audio.playReptilianRoar();
+            this.addFloatingText('BITE!', rbCx, rb.y - 22, '#c084fc');
+          } else if (chosen === 'tail_whip') {
+            rb.state = 'prepare_tail_whip';
+            rb.stateTimer = rb.phase === 2 ? 0.48 : 0.62;
+            rb.facing = dx >= 0 ? 'right' : 'left';
+            this.addFloatingText('TAIL WHIP — JUMP!', rbCx, rb.y - 22, '#38bdf8');
+          } else if (chosen === 'venom') {
+            rb.state = 'prepare_venom';
+            rb.stateTimer = rb.phase === 2 ? 0.46 : 0.58;
+            rb.facing = dx >= 0 ? 'right' : 'left';
+            audio.playReptilianRoar();
+          } else if (chosen === 'atomic') {
+            const firstColor: 'blue' | 'green' = rb.attackPatternIndex % 2 === 0 ? 'blue' : 'green';
+            rb.state = 'atomic_charge_1';
+            rb.stateTimer = rb.phase === 2 ? 0.72 : 0.88;
+            rb.atomicShotNumber = 1;
+            rb.spikeGlowColor = firstColor;
+            rb.atomicTargetX = pickAtomicSpot();
+            rb.atomicTargetY = rb.arenaFloorY;
+            rb.facing = (rb.atomicTargetX >= rbCx) ? 'right' : 'left';
+            rb.atomicBeamAlpha = 0;
+            audio.playReptilianAtomicCharge(firstColor);
+            this.addFloatingText('DODGE THE SPOT!', rb.atomicTargetX, rb.arenaFloorY - 95, firstColor === 'blue' ? '#38bdf8' : '#4ade80');
+          } else {
+            rb.state = 'prepare_summon';
+            rb.stateTimer = 0.72;
+            audio.playReptilianSummon();
+            this.addFloatingText('SUMMONING MINIONS!', rbCx, rb.y - 24, '#38bdf8');
           }
         }
         break;
@@ -9072,57 +9375,65 @@ export class GameEngine {
       case 'stalk':
         rb.facing = dx >= 0 ? 'right' : 'left';
         rb.x = Math.max(
-          rb.arenaLeft + 24,
-          Math.min(rb.arenaRight - rb.width - 24, rb.x + (dx >= 0 ? 1 : -1) * 145 * speedScale * dt)
+          rb.arenaLeft + 10,
+          Math.min(rb.arenaRight - rb.width - 10, rb.x + (dx >= 0 ? 1 : -1) * 185 * speedScale * dt)
         );
         rb.stateTimer -= dt;
-        if (distX < 135 || rb.stateTimer <= 0) {
+        if (distX < 185 || rb.stateTimer <= 0) {
           rb.state = 'prepare_claw';
-          rb.stateTimer = rb.phase === 2 ? 0.48 : 0.62;
+          rb.stateTimer = rb.phase === 2 ? 0.36 : 0.48;
           rb.facing = dx >= 0 ? 'right' : 'left';
         }
         break;
 
       case 'prepare_claw':
-        rb.clawSwing = Math.max(-1, rb.clawSwing - dt * 4);
-        rb.jawOpen = Math.min(0.85, rb.jawOpen + dt * 4);
+        rb.clawSwing = Math.max(-1, rb.clawSwing - dt * 5.0);
+        rb.jawOpen = Math.min(0.85, rb.jawOpen + dt * 4.5);
         rb.stateTimer -= dt;
         if (rb.stateTimer <= 0) {
           rb.state = 'clawing';
           rb.stateTimer = 0.36;
           audio.playReptilianSlash();
           const dir = rb.facing === 'right' ? 1 : -1;
-          rb.vx = dir * 320 * speedScale;
+          rb.vx = dir * 385 * speedScale;
           rb.slashArcs.push({
-            x: rbCx + dir * 48,
-            y: rbCy + 4,
+            x: rbCx + dir * 78,
+            y: rbCy + 10,
             facing: rb.facing,
-            life: 0.34,
-            maxLife: 0.34,
+            life: 0.36,
+            maxLife: 0.36,
           });
-          this.triggerScreenShake(5, 0.14);
+          if (rb.phase === 2) {
+            rb.slashArcs.push({
+              x: rbCx + dir * 112,
+              y: rbCy - 6,
+              facing: rb.facing,
+              life: 0.28,
+              maxLife: 0.28,
+            });
+          }
+          this.triggerScreenShake(6, 0.16);
         }
         break;
 
       case 'clawing':
-        rb.clawSwing = Math.min(1.2, rb.clawSwing + dt * 11);
-        rb.x = Math.max(rb.arenaLeft + 24, Math.min(rb.arenaRight - rb.width - 24, rb.x + rb.vx * dt));
+        rb.clawSwing = Math.min(1.2, rb.clawSwing + dt * 11.5);
+        rb.x = Math.max(rb.arenaLeft + 10, Math.min(rb.arenaRight - rb.width - 10, rb.x + rb.vx * dt));
         rb.stateTimer -= dt;
-        // Claw strike hitbox check
         if (!p.isDying && p.invulnerableTimer <= 0) {
           const dir = rb.facing === 'right' ? 1 : -1;
-          const clawX = dir > 0 ? rb.x + rb.width - 18 : rb.x - 56;
-          const clawW = 74;
+          const clawX = dir > 0 ? rbCx + 28 : rbCx - 140;
+          const clawW = 112;
           if (
             p.x + p.width > clawX &&
             p.x < clawX + clawW &&
-            p.y + p.height > rb.y + 16 &&
+            p.y + p.height > rb.y + 26 &&
             p.y < rb.y + rb.height
           ) {
             if (p.isBlocking) {
               audio.playShieldBlock();
-              p.invulnerableTimer = 0.5;
-              p.vx = dir * 180;
+              p.invulnerableTimer = 0.45;
+              p.vx = dir * 215;
               this.addFloatingText('BLOCKED!', pCx, p.y - 16, '#38bdf8');
             } else {
               this.takeDamage(1, dir, 'the_reptilian', 'mauled');
@@ -9131,36 +9442,124 @@ export class GameEngine {
           }
         }
         if (rb.stateTimer <= 0) {
-          rb.state = 'idle';
-          rb.vx = 0;
-          rb.clawSwing = 0;
-          rb.jawOpen = 0.1;
-          rb.attackCooldown = rb.phase === 2 ? 0.95 : 1.35;
+          this.finishReptilianAttack(rb);
         }
         break;
 
+      // NEW ATTACK 1: Venomous Bite Attack (lunge + chomp inflicting VENOM!)
+      case 'prepare_bite':
+        rb.facing = dx >= 0 ? 'right' : 'left';
+        rb.biteLungeDir = dx >= 0 ? 1 : -1;
+        rb.jawOpen = Math.min(1, rb.jawOpen + dt * 5.8);
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          rb.state = 'biting';
+          rb.stateTimer = 0.36;
+          audio.playReptilianBite();
+          rb.vx = (rb.biteLungeDir ?? -1) * 430 * speedScale;
+          this.triggerScreenShake(8, 0.2);
+        }
+        break;
+
+      case 'biting':
+        rb.x = Math.max(rb.arenaLeft + 10, Math.min(rb.arenaRight - rb.width - 10, rb.x + rb.vx * dt));
+        rb.jawOpen = rb.stateTimer > 0.16 ? 1.0 : Math.max(0.05, rb.jawOpen - dt * 10);
+        rb.stateTimer -= dt;
+        if (!p.isDying && p.invulnerableTimer <= 0) {
+          const dir = rb.biteLungeDir ?? (rb.facing === 'right' ? 1 : -1);
+          const jawX = dir > 0 ? rbCx + 24 : rbCx - 132;
+          const jawW = 108;
+          if (
+            p.x + p.width > jawX &&
+            p.x < jawX + jawW &&
+            p.y + p.height > rb.y + 18 &&
+            p.y < rb.y + rb.height - 24
+          ) {
+            if (p.isBlocking) {
+              audio.playShieldBlock();
+              p.invulnerableTimer = 0.45;
+              p.vx = dir * 220;
+              this.addFloatingText('BLOCKED!', pCx, p.y - 16, '#38bdf8');
+            } else {
+              this.takeDamage(1, dir, 'the_reptilian', 'poisoned');
+              this.inflictPoison('reptilian_venom');
+              this.addFloatingText('VENOM BITE!', pCx, p.y - 26, '#c084fc');
+            }
+          }
+        }
+        if (rb.stateTimer <= 0) {
+          this.finishReptilianAttack(rb);
+        }
+        break;
+
+      // NEW ATTACK 2: Sweeping Tail Whip (low horizontal shock sweep — jump over it!)
+      case 'prepare_tail_whip':
+        rb.tailWhipAngle = Math.max(-1.1, (rb.tailWhipAngle ?? 0) - dt * 4.2);
+        rb.jawOpen = Math.min(0.6, rb.jawOpen + dt * 2.8);
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          rb.state = 'tail_whipping';
+          rb.stateTimer = 0.48;
+          audio.playReptilianTailWhip();
+          this.triggerScreenShake(9, 0.24);
+        }
+        break;
+
+      case 'tail_whipping': {
+        const prog = 1 - Math.max(0, rb.stateTimer / 0.48);
+        rb.tailWhipAngle = -1.1 + prog * 3.4;
+        rb.stateTimer -= dt;
+        // Wide low tail sweep hitbox scaled to colossal 1.62x Reptilian (jump cleanly over or use ledges!)
+        if (!p.isDying && p.invulnerableTimer <= 0 && prog > 0.12 && prog < 0.90) {
+          const sweepLeft = rbCx - 240;
+          const sweepRight = rbCx + 240;
+          const sweepTop = rb.arenaFloorY - 60;
+          if (
+            p.x + p.width > sweepLeft &&
+            p.x < sweepRight &&
+            p.y + p.height > sweepTop
+          ) {
+            const kDir = pCx >= rbCx ? 1 : -1;
+            if (p.isBlocking) {
+              audio.playShieldBlock();
+              p.invulnerableTimer = 0.4;
+              p.vx = kDir * 260;
+              this.addFloatingText('BLOCKED!', pCx, p.y - 16, '#38bdf8');
+            } else {
+              this.takeDamage(1, kDir, 'the_reptilian', 'mauled');
+              p.vy = -225;
+              this.addFloatingText('TAIL WHIP!', pCx, p.y - 24, '#38bdf8');
+            }
+          }
+        }
+        if (rb.stateTimer <= 0) {
+          this.finishReptilianAttack(rb);
+        }
+        break;
+      }
+
       case 'prepare_venom':
         rb.facing = dx >= 0 ? 'right' : 'left';
-        rb.jawOpen = Math.min(1, rb.jawOpen + dt * 5);
+        rb.jawOpen = Math.min(1, rb.jawOpen + dt * 5.6);
         rb.stateTimer -= dt;
         if (rb.stateTimer <= 0) {
           rb.state = 'spitting_venom';
-          rb.stateTimer = 0.42;
+          rb.stateTimer = 0.36;
           audio.playReptilianVenomSpit();
           const dir = rb.facing === 'right' ? 1 : -1;
-          const mouthX = rbCx + dir * 34;
-          const mouthY = rb.y + 30;
-          const globCount = rb.phase === 2 ? 3 : 2;
+          const mouthX = rbCx + dir * 62;
+          const mouthY = rb.y + 51;
+          const globCount = rb.phase === 2 ? 4 : 3;
           for (let i = 0; i < globCount; i++) {
-            const spread = (i - (globCount - 1) / 2) * 75;
+            const spread = (i - (globCount - 1) / 2) * 84;
             rb.venomGlobs.push({
               id: `rv_${Date.now()}_${i}`,
               x: mouthX,
               y: mouthY,
-              vx: Math.max(-360, Math.min(360, dir * Math.max(185, Math.min(310, distX * 0.9)) + spread)),
-              vy: -195 - i * 28,
-              radius: 9.5,
-              life: 3.1,
+              vx: Math.max(-440, Math.min(440, dir * Math.max(210, Math.min(365, distX * 0.9)) + spread)),
+              vy: -220 - i * 24,
+              radius: 11,
+              life: 3.4,
             });
           }
         }
@@ -9170,10 +9569,71 @@ export class GameEngine {
         rb.stateTimer -= dt;
         rb.jawOpen = Math.max(0.1, rb.jawOpen - dt * 2.5);
         if (rb.stateTimer <= 0) {
-          rb.state = 'idle';
-          rb.attackCooldown = rb.phase === 2 ? 1.0 : 1.45;
+          this.finishReptilianAttack(rb);
         }
         break;
+
+      // NEW ATTACK 3: Venom Atomic Breath (dorsal spikes light up BLUE or GREEN, locks 1 spot, fires, then repeats on a DIFFERENT spot!)
+      case 'atomic_charge_1':
+      case 'atomic_charge_2':
+        rb.jawOpen = Math.min(1, rb.jawOpen + dt * 4.0);
+        rb.facing = (rb.atomicTargetX ?? pCx) >= rbCx ? 'right' : 'left';
+        rb.atomicBeamAlpha = 0;
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          rb.state = rb.state === 'atomic_charge_1' ? 'atomic_fire_1' : 'atomic_fire_2';
+          rb.stateTimer = rb.phase === 2 ? 0.62 : 0.74;
+          rb.atomicBeamAlpha = 1;
+          audio.playReptilianAtomicBreath();
+          this.triggerScreenShake(12, 0.55);
+        }
+        break;
+
+      case 'atomic_fire_1':
+      case 'atomic_fire_2': {
+        rb.jawOpen = 1;
+        rb.atomicBeamAlpha = Math.max(0.25, Math.min(1, rb.stateTimer * 2.4));
+        const targetX = rb.atomicTargetX ?? rbCx;
+        // Single-spot vertical/angled beam impact zone (~116px wide around locked spot)
+        if (!p.isDying && p.invulnerableTimer <= 0 && rb.stateTimer > 0.08) {
+          const hitBeam =
+            Math.abs(pCx - targetX) < 58 &&
+            p.y + p.height > rb.arenaFloorY - 240;
+          if (hitBeam) {
+            const kDir = pCx >= rbCx ? 1 : -1;
+            if (p.isBlocking) {
+              audio.playShieldBlock();
+              this.takeDamage(0.5, kDir, 'reptilian_venom', 'poisoned');
+              this.addFloatingText('SEARING BLOCK!', pCx, p.y - 18, '#38bdf8');
+            } else {
+              this.takeDamage(1.5, kDir, 'reptilian_venom', 'poisoned');
+              this.inflictPoison('reptilian_venom');
+              this.addFloatingText('ATOMIC VENOM!', pCx, p.y - 26, '#4ade80');
+            }
+          }
+        }
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          if (rb.state === 'atomic_fire_1') {
+            // Immediately re-aim onto a DIFFERENT spot with opposite blue/green spike glow!
+            const secondColor: 'blue' | 'green' = rb.spikeGlowColor === 'blue' ? 'green' : 'blue';
+            const nextX = pickAtomicSpot(rb.atomicTargetX);
+            rb.state = 'atomic_charge_2';
+            rb.stateTimer = rb.phase === 2 ? 0.68 : 0.84;
+            rb.atomicShotNumber = 2;
+            rb.spikeGlowColor = secondColor;
+            rb.atomicTargetX = nextX;
+            rb.atomicTargetY = rb.arenaFloorY;
+            rb.facing = nextX >= rbCx ? 'right' : 'left';
+            rb.atomicBeamAlpha = 0;
+            audio.playReptilianAtomicCharge(secondColor);
+            this.addFloatingText('SECOND SPOT!', nextX, rb.arenaFloorY - 95, secondColor === 'blue' ? '#38bdf8' : '#4ade80');
+          } else {
+            this.finishReptilianAttack(rb);
+          }
+        }
+        break;
+      }
 
       case 'prepare_summon':
         rb.jawOpen = Math.min(1, rb.jawOpen + dt * 3.2);
@@ -9189,14 +9649,12 @@ export class GameEngine {
         const remaining = this.getActiveReptilianMinionCount();
         rb.summonTimer -= dt;
         if (remaining <= 0) {
-          // Player defeated ALL minions in time! Charge shatters -> Boss stunned & wide open!
           rb.state = 'stunned';
           rb.stateTimer = 4.2;
           audio.playBossStunKnockdown();
           this.triggerScreenShake(7, 0.3);
           this.addFloatingText('★ CHARGE BROKEN! PECK HIM! (3 DMG) ★', rbCx, rb.y - 26, '#fde047');
         } else if (rb.summonTimer <= 0) {
-          // Timer expired before minions defeated -> DEVASTATING DOOM BLAST!
           rb.state = 'summon_doom_blast';
           rb.stateTimer = 1.0;
           rb.doomShockwaveTimer = 0.95;
@@ -9213,7 +9671,6 @@ export class GameEngine {
               this.inflictPoison('reptilian_venom');
             }
           }
-          // Despawn old wave minions after blast so next wave is fresh
           if (this.level.zlorps) {
             this.level.zlorps.forEach(z => { if (z.fromBossSummon) z.state = 'defeated'; });
           }
@@ -9227,9 +9684,30 @@ export class GameEngine {
       case 'summon_doom_blast':
         rb.stateTimer -= dt;
         if (rb.stateTimer <= 0) {
+          this.finishReptilianAttack(rb, 1.1);
+        }
+        break;
+
+      // TIRED after 4 attacks — waits for 1 bare beak hit on his HEAD (3 DMG)!
+      case 'tired':
+        rb.jawOpen = 0.48 + Math.sin(rb.animTimer * 6.5) * 0.22;
+        rb.clawSwing = 0;
+        rb.spikeGlowColor = null;
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          rb.attacksSinceTired = 0;
+          rb.tiredHitLanded = false;
           rb.state = 'idle';
-          rb.attackCooldown = 1.4;
-          rb.jawOpen = 0.1;
+          rb.attackCooldown = rb.phase === 2 ? 0.68 : 0.9;
+        }
+        break;
+
+      case 'hurt':
+        rb.jawOpen = 0.65;
+        rb.stateTimer -= dt;
+        if (rb.stateTimer <= 0) {
+          rb.state = 'idle';
+          rb.attackCooldown = rb.phase === 2 ? 0.68 : 0.92;
         }
         break;
 
@@ -9237,26 +9715,32 @@ export class GameEngine {
         rb.jawOpen = 0.25;
         rb.stateTimer -= dt;
         if (rb.stateTimer <= 0) {
+          rb.attacksSinceTired = 0;
           rb.state = 'idle';
-          rb.attackCooldown = 0.9;
+          rb.attackCooldown = 0.8;
         }
         break;
     }
 
-    // Contact / stomp check against The Reptilian (stomping does NOT hurt him — BEAK ONLY!)
-    if (!p.isDying && rb.state !== 'roar_intro') {
+    // Contact / stomp check against The Reptilian (tight core body padding inside 240x190 hitbox!)
+    if (!p.isDying && rb.state !== 'roar_intro' && rb.state !== 'countdown') {
       const overlap =
-        p.x + p.width - 6 > rb.x + 8 &&
-        p.x + 6 < rb.x + rb.width - 8 &&
-        p.y + p.height > rb.y + 10 &&
+        p.x + p.width - 6 > rb.x + 48 &&
+        p.x + 6 < rb.x + rb.width - 48 &&
+        p.y + p.height > rb.y + 22 &&
         p.y < rb.y + rb.height;
       if (overlap) {
-        const isStomp = p.vy > 40 && p.y + p.height - p.vy * dt <= rb.y + 28;
+        const isStomp = p.vy > 40 && p.y + p.height - p.vy * dt <= rb.y + 48;
         if (isStomp) {
-          p.vy = -370;
+          p.vy = -380;
           audio.playRockSmash();
-          this.addFloatingText('PECK WITH BEAK! (3 DMG)', rbCx, rb.y - 16, '#38bdf8');
-        } else if (rb.state !== 'stunned' && p.invulnerableTimer <= 0) {
+          this.addFloatingText(
+            rb.state === 'tired' ? 'PECK HIS HEAD! (3 DMG)' : 'BEAK ONLY! (3 DMG)',
+            rbCx,
+            rb.y - 16,
+            '#fde047'
+          );
+        } else if (rb.state !== 'stunned' && rb.state !== 'tired' && rb.state !== 'hurt' && p.invulnerableTimer <= 0) {
           const knockDir = pCx >= rbCx ? 1 : -1;
           if (p.isBlocking) {
             audio.playShieldBlock();

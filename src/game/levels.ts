@@ -2995,16 +2995,16 @@ export const LEVELS: LevelConfig[] = [
       const ledge = elevated[i % elevated.length];
       const minX = useLedge ? ledge.x + 14 : Math.max(400, targetSeg.x + 48);
       const maxX = useLedge ? ledge.x + ledge.w - 52 : Math.max(minX + 110, targetSeg.x + targetSeg.w - 72);
-      const baseY = useLedge ? ledge.y - 36 : 440 - 36;
-      const hp = isSpitter ? 5 : color === 'green' ? 4 : 3;
+      const baseY = useLedge ? ledge.y - 24 : 440 - 24;
+      const hp = isSpitter ? 5 : 4;
       zlorps.push({
         id: `zl_${spec.id}_${i}`,
         x: Math.round(minX + ((maxX - minX) * ((i % 3) + 1)) / 4),
         y: baseY,
         vx: 0,
         vy: 0,
-        width: isSpitter ? 42 : 38,
-        height: isSpitter ? 38 : 34,
+        width: 36,
+        height: 24,
         patrolLeft: minX,
         patrolRight: Math.max(minX + 40, maxX),
         facing: i % 2 === 0 ? 'left' : 'right',
@@ -3074,12 +3074,12 @@ export const LEVELS: LevelConfig[] = [
 
     const isReptilianStage = spec.id === 60;
     const realmStartX = spec.width - 40;
-    const realmWidth = 880;
+    const realmWidth = 1600;
     const finalWidth = isReptilianStage ? realmStartX + realmWidth : spec.width;
     const finalExitX = isReptilianStage ? finalWidth - 110 : spec.width - 140;
 
     if (isReptilianStage) {
-      // Solid flat boss realm floor (no pits inside The Reptilian's domain!)
+      // Solid flat boss realm floor (exact 1600px width matching Cockatrice's Lair!)
       platforms.push({
         id: 'r60_boss_realm_floor',
         x: realmStartX - 20,
@@ -3088,10 +3088,11 @@ export const LEVELS: LevelConfig[] = [
         height: 100,
         type: 'ruins',
       });
-      // Two low flanking tactical ledges to dodge venom & jump over lizards
+      // Tactical ledges spread across the 1600px realm to dodge sweeping tail whips & reach his lowered head
       platforms.push(
-        { id: 'r60_realm_ledge_l', x: realmStartX + 120, y: 344, width: 140, height: 22, type: 'stone', oneWay: true },
-        { id: 'r60_realm_ledge_r', x: realmStartX + realmWidth - 260, y: 344, width: 140, height: 22, type: 'stone', oneWay: true }
+        { id: 'r60_realm_ledge_l', x: realmStartX + 240, y: 344, width: 150, height: 22, type: 'stone', oneWay: true },
+        { id: 'r60_realm_ledge_m', x: realmStartX + 715, y: 300, width: 170, height: 22, type: 'stone', oneWay: true },
+        { id: 'r60_realm_ledge_r', x: realmStartX + realmWidth - 390, y: 344, width: 150, height: 22, type: 'stone', oneWay: true }
       );
     }
 
@@ -3099,26 +3100,29 @@ export const LEVELS: LevelConfig[] = [
       ? {
           id: 'boss_the_reptilian',
           name: 'The Reptilian',
-          x: realmStartX + 610,
-          y: 440 - 118,
+          x: realmStartX + 640,
+          y: 440 - 190,
           vx: 0,
           vy: 0,
-          width: 94,
-          height: 118,
+          width: 240,
+          height: 190,
           arenaLeft: realmStartX,
           arenaRight: finalWidth - 20,
           arenaFloorY: 440,
           health: 40,
           maxHealth: 40,
+          displayHealth: 40,
           phase: 1 as const,
           facing: 'left' as const,
           activated: false,
           state: 'dormant' as const,
           stateTimer: 0,
-          attackCooldown: 1.6,
+          attackCooldown: 1.0,
           attackPatternIndex: 0,
+          attacksSinceTired: 0,
+          tiredHitLanded: false,
           summonTimer: 0,
-          maxSummonTime: 16,
+          maxSummonTime: 14,
           summonKind: 'zlorps' as const,
           summonWaveCount: 0,
           invulnerableTimer: 0,
@@ -3126,6 +3130,8 @@ export const LEVELS: LevelConfig[] = [
           animTimer: 0,
           jawOpen: 0,
           clawSwing: 0,
+          tailWhipAngle: 0,
+          spikeGlowColor: null,
           slashArcs: [],
           venomGlobs: [],
           doomShockwaveTimer: 0,

@@ -11243,8 +11243,8 @@ export class GameRenderer {
 
       if (isLeft) ctx.scale(-1, 1);
 
-      const frameCount = 6;
-      const frameIdx = Math.floor(time * 9) % frameCount;
+      const frameCount = 12;
+      const frameIdx = Math.floor(time * 10) % frameCount;
       const poseTag =
         isDefeated ? (isFlyingAway ? 'df' : 'dt') :
         isStunned ? 'st' :
@@ -11256,18 +11256,21 @@ export class GameRenderer {
         isTailWhipping ? 'tw' :
         isPrepareTailWhip ? 'tp' :
         'id';
+      const isTalking =
+        boss.state === 'intro_dialogue' ||
+        (boss.state === 'defeated' && boss.defeatSubState === 'ground_talk_1');
+      const talkJawQuant = isTalking ? Math.round(Math.max(0, Math.min(1, boss.jawOpen || 0)) * 3) : 0;
       const crownTier = boss.crownBroken ? 'b' : Math.min(4, boss.crownHits ?? 0);
       const isCrownFlashing = (boss.crownHitFlash ?? 0) > 0;
       const isVuln = !boss.crownBroken && !boss.crownHitThisAttack && (boss.state === 'clawing' || boss.state === 'biting_platform');
       const isShielded = boss.crownHitThisAttack || boss.state === 'prepare_stomp' || boss.state === 'stomping_platform' || isPrepareTailWhip || isTailWhipping || isPreparingFire;
       const crownVis = isVuln ? (Math.floor(time * 14) % 2 === 0 ? 'v0' : 'v1') : (isShielded ? 's' : 'n');
-      const stampKey = `cockatrice_${poseTag}_m${marks}_c${crownTier}_${crownVis}_f${isCrownFlashing ? 1 : 0}_r${isRegrowing ? 1 : 0}`;
+      const stampKey = `cockatrice_${poseTag}_m${marks}_c${crownTier}_${crownVis}_f${isCrownFlashing ? 1 : 0}_r${isRegrowing ? 1 : 0}_j${talkJawQuant}`;
       const animPhase = (frameIdx / frameCount) * Math.PI * 2;
-      const cTime = animPhase / 5;
+      const talkJawNorm = talkJawQuant / 3;
 
       this.drawCyclicOutlinedStamp(ctx, stampKey, frameIdx, frameCount, 276, 248, 138, 130, (ctx) => {
-        const time = cTime;
-        const tailSway = isStunned ? 0 : Math.sin(animPhase) * 0.28;
+        const tailSway = isStunned ? 0 : Math.sin(animPhase) * 0.24;
 
     // 1. Serpentine Dragon Tail (Tapered S-curve emerald scales, golden dorsal barbs & fiery mace plume)
     let tailAngle = -0.35 + tailSway;
@@ -11280,7 +11283,7 @@ export class GameRenderer {
     } else if (isSlumpedLookingDown) {
       tailAngle = 0.22;
     } else if (isFlyingAway) {
-      tailAngle = -0.55 + Math.sin(time * 20) * 0.18;
+      tailAngle = -0.55 + Math.sin(animPhase) * 0.16;
     }
 
     ctx.save();
@@ -11383,8 +11386,8 @@ export class GameRenderer {
     ctx.restore();
 
     // 2. Colossal Muscular Dragon-Rooster Torso with Iridescent Scales & Furnace Breastplate
-    const bodyBob = isSlumpedLookingDown ? 8 : (isStunned ? 0 : Math.sin(time * 6) * 3.5);
-    const emberPulse = 0.65 + Math.sin(time * 8) * 0.35;
+    const bodyBob = isSlumpedLookingDown ? 8 : (isStunned ? 0 : Math.sin(animPhase) * 3.5);
+    const emberPulse = 0.65 + Math.sin(animPhase) * 0.35;
 
     ctx.fillStyle = '#047857';
     ctx.beginPath();
@@ -11540,14 +11543,14 @@ export class GameRenderer {
     drawCockatriceLeg(-14, false);
     drawCockatriceLeg(15, true);
 
-    // 4. Colossal Feathered Wyvern Wings (Swept Bone Spar, Magma Membrane & Jade Flight Plumes)
-    let wingFlap = isStunned ? 0.25 : Math.sin(animPhase * 2) * 0.45;
+    // 4. Colossal Feathered Wyvern Wings (Smooth 12-frame cyclic wing flap — zero jitter!)
+    let wingFlap = isStunned ? 0.25 : Math.sin(animPhase) * 0.42;
     if (isSlumpedLookingDown) {
       wingFlap = 0.82;
     } else if (isEnragedLookingAtPlayer) {
       wingFlap = 0.15;
     } else if (isFlyingAway) {
-      wingFlap = Math.sin(animPhase * 2) * 0.85;
+      wingFlap = Math.sin(animPhase) * 0.78;
     }
 
     ctx.save();
@@ -11885,8 +11888,18 @@ export class GameRenderer {
     ctx.ellipse(headX + 16, headY - 2, 2.2, 1.1, 0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Lower Beak / Jaw (Unhinges dramatically during roar, speech, and bite!)
-    const stampJaw = isPreparingFire ? 1.0 : (boss.state === 'biting_platform' ? 0.85 : (boss.state === 'prepare_bite' ? (0.7 + Math.sin(animPhase * 2) * 0.2) : (isDefeated ? 0.9 : 0)));
+    // Lower Beak / Jaw (Synced live with speech/scream jawOpen during talking AND attack states!)
+    const stampJaw = isTalking
+      ? talkJawNorm
+      : isPreparingFire
+        ? 1.0
+        : boss.state === 'biting_platform'
+          ? 0.85
+          : boss.state === 'prepare_bite'
+            ? 0.7 + Math.sin(animPhase) * 0.2
+            : isDefeated
+              ? 0.9
+              : 0;
     const jawDrop = (isEnragedLookingAtPlayer ? 0.9 : stampJaw) * 18;
     ctx.fillStyle = '#d97706';
     ctx.beginPath();
@@ -12865,11 +12878,11 @@ export class GameRenderer {
     ctx.ellipse(16, -2, 2.2, 1.1, 0.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Lower Beak / Jaw (animates open as the Cockatrice speaks!)
+    // Lower Beak / Jaw (animates smoothly in sync as the Cockatrice speaks or screams!)
     const talkJaw = isDefeatTalk
-      ? 11
+      ? (0.52 + Math.abs(Math.sin(Date.now() * 0.022)) * 0.48) * 14
       : isTyping
-        ? (0.28 + Math.abs(Math.sin(Date.now() * 0.018)) * 0.42) * 14
+        ? (0.22 + Math.abs(Math.sin(Date.now() * 0.02)) * 0.56) * 14
         : (boss.jawOpen || 0) * 14;
     ctx.fillStyle = '#d97706';
     ctx.beginPath();
@@ -25749,140 +25762,266 @@ export class GameRenderer {
     ctx.save();
     ctx.scale(flipped ? -scale : scale, scale);
 
-    const bodyDark = color === 'blue' ? '#0369a1' : '#15803d';
-    const bodyMid = color === 'blue' ? '#0ea5e9' : '#22c55e';
-    const bodyLight = color === 'blue' ? '#7dd3fc' : '#86efac';
-    const belly = color === 'blue' ? '#bae6fd' : '#bbf7d0';
-    const tentacleCol = color === 'blue' ? '#0284c7' : '#16a34a';
-    const toxicGlow = isSpitter ? '#bef264' : '#f43f5e';
+    const bodyDeep = color === 'blue' ? '#082f49' : '#052e16';
+    const bodyDark = color === 'blue' ? '#0c4a6e' : '#14532d';
+    const bodyMid = color === 'blue' ? '#0284c7' : '#16a34a';
+    const bodyLight = color === 'blue' ? '#38bdf8' : '#4ade80';
+    const tentacleCol = color === 'blue' ? '#0369a1' : '#15803d';
+    const suckerCol = color === 'blue' ? '#7dd3fc' : '#bef264';
+    const toxicGlow = isSpitter ? '#a3e635' : '#22d3ee';
 
-    const squishX = 1 + Math.sin(animTime * 4.8) * 0.06;
-    const squishY = 1 - Math.sin(animTime * 4.8) * 0.06;
+    const squishX = 1 + Math.sin(animTime * 4.4) * 0.05;
+    const squishY = 1 - Math.sin(animTime * 4.4) * 0.05;
+    const mo = Math.max(0, Math.min(1, mouthOpen));
 
-    // 1. Animated wiggling tentacles underneath & curling at the sides
-    ctx.strokeStyle = '#09090b';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 5; i++) {
-      const tx = -14 + i * 7;
-      const sway = Math.sin(animTime * 6.5 + i * 1.35) * 4.5;
-      const len = 10 + (i % 2) * 3;
+    // Helper: draw one fierce tapered octopus tentacle with curved sweep & suction cups
+    const drawTentacle = (
+      bx: number,
+      by: number,
+      angle: number,
+      length: number,
+      thickness: number,
+      phase: number,
+      curlDir: number
+    ) => {
+      const wave1 = Math.sin(animTime * 5.8 + phase) * 5.5;
+      const wave2 = Math.cos(animTime * 4.6 + phase * 1.3) * 7.5;
+      const mx = bx + Math.cos(angle) * length * 0.52 + wave1 * 0.7;
+      const my = by + Math.sin(angle) * length * 0.52 + 2;
+      const ex = bx + Math.cos(angle) * length + wave2 + curlDir * 5;
+      const ey = by + Math.sin(angle) * length + Math.abs(Math.sin(animTime * 4 + phase)) * 2;
+      const nx = -Math.sin(angle);
+      const ny = Math.cos(angle);
+
       ctx.fillStyle = tentacleCol;
+      ctx.strokeStyle = '#020617';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(tx - 3, 6);
-      ctx.quadraticCurveTo(tx + sway * 0.6, 6 + len * 0.5, tx + sway, 6 + len);
-      ctx.quadraticCurveTo(tx + sway * 0.6 + 3.5, 6 + len * 0.45, tx + 3, 6);
+      ctx.moveTo(bx + nx * thickness, by + ny * thickness);
+      ctx.quadraticCurveTo(mx + nx * thickness * 0.62, my + ny * thickness * 0.62, ex, ey);
+      ctx.quadraticCurveTo(mx - nx * thickness * 0.58, my - ny * thickness * 0.58, bx - nx * thickness, by - ny * thickness);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-    }
 
-    // 2. Main blobby dome body
+      // Lighter underside ridge & rows of alien suction cups!
+      ctx.fillStyle = suckerCol;
+      for (let s = 0.25; s <= 0.78; s += 0.25) {
+        const u = 1 - s;
+        const sx = u * u * bx + 2 * u * s * mx + s * s * ex;
+        const sy = u * u * by + 2 * u * s * my + s * s * ey;
+        ctx.beginPath();
+        ctx.arc(sx, sy + 1, Math.max(1.1, (1 - s * 0.65) * 2.1), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = bodyDeep;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      }
+    };
+
+    // 1. Rear sweeping side tentacles (4 menacing curling octopus arms!)
+    drawTentacle(-13, 3, Math.PI * 0.86, 22, 4.2, 0.2, -1);
+    drawTentacle(13, 3, Math.PI * 0.14, 21, 4.2, 1.9, 1);
+    drawTentacle(-10, 6, Math.PI * 0.72, 20, 4.0, 2.7, -1);
+    drawTentacle(10, 6, Math.PI * 0.28, 20, 4.0, 3.6, 1);
+
+    // 2. Sculpted sinister alien mantle dome body
     ctx.save();
     ctx.scale(squishX, squishY);
 
-    // Evolved Spitter dorsal glowing toxic sacs & crest spikes
+    // Evolved Spitter dorsal throbbing bio-venom sacs & jagged ridge barbs
     if (isSpitter) {
-      const sacPulse = 0.88 + Math.sin(animTime * 6) * 0.14;
-      for (const sx of [-9, 0, 9]) {
-        ctx.fillStyle = sx === 0 ? '#a3e635' : '#84cc16';
+      const sacPulse = 0.9 + Math.sin(animTime * 6.5) * 0.14;
+      for (const sx of [-10, 0, 10]) {
+        ctx.fillStyle = sx === 0 ? '#a3e635' : '#65a30d';
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.arc(sx, -15 + Math.abs(sx) * 0.25, (sx === 0 ? 5.8 : 4.4) * sacPulse, 0, Math.PI * 2);
+        ctx.ellipse(sx, -16 + Math.abs(sx) * 0.22, (sx === 0 ? 5.6 : 4.2) * sacPulse, (sx === 0 ? 6.2 : 4.6) * sacPulse, sx * 0.03, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#fef08a';
+        ctx.fillStyle = '#ecfccb';
         ctx.beginPath();
-        ctx.arc(sx - 1.4, -16.5 + Math.abs(sx) * 0.25, 1.5, 0, Math.PI * 2);
+        ctx.arc(sx - 1.4, -18 + Math.abs(sx) * 0.22, 1.4, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
+    // Main cephalopod mantle silhouette (narrower brow, flared lower cheeks — far fiercer!)
     ctx.fillStyle = bodyDark;
+    ctx.strokeStyle = '#020617';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(-18, 6);
-    ctx.quadraticCurveTo(-20, -14, 0, -16);
-    ctx.quadraticCurveTo(20, -14, 18, 6);
-    ctx.quadraticCurveTo(0, 12, -18, 6);
+    ctx.moveTo(-19, 6);
+    ctx.bezierCurveTo(-22, -4, -18, -17, 0, -19);
+    ctx.bezierCurveTo(18, -17, 22, -4, 19, 6);
+    ctx.quadraticCurveTo(0, 12, -19, 6);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Inner midtone & glossy alien spots
+    // Sculpted layered alien muscle dome shading
     ctx.fillStyle = bodyMid;
     ctx.beginPath();
-    ctx.ellipse(-2, -3, 14, 11, 0, 0, Math.PI * 2);
+    ctx.moveTo(-15, 2);
+    ctx.bezierCurveTo(-17, -9, -11, -16, 0, -16.5);
+    ctx.bezierCurveTo(12, -16, 17, -9, 15, 2);
+    ctx.quadraticCurveTo(0, 7, -15, 2);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = belly;
+    // Dark mottled veins & slick sheen ridges across crown
+    ctx.strokeStyle = bodyDeep;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.ellipse(2, 5, 10, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(-8, -16);
+    ctx.quadraticCurveTo(-6, -10, -11, -6);
+    ctx.moveTo(8, -15);
+    ctx.quadraticCurveTo(6, -10, 12, -7);
+    ctx.stroke();
 
     ctx.fillStyle = bodyLight;
+    ctx.globalAlpha = 0.45;
     ctx.beginPath();
-    ctx.ellipse(-9, -8, 4.2, 2.4, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(-7, -11.5, 4.5, 2.2, -0.4, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = isSpitter ? '#d9f99d' : bodyLight;
-    ctx.beginPath();
-    ctx.arc(9, -7, 2.6, 0, Math.PI * 2);
-    ctx.arc(-12, 0, 2.1, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha = 1;
 
-    // 3. Expressive alien eyes
-    const eyeY = -6;
-    for (const ex of [-2, 8]) {
-      ctx.fillStyle = isSpitter ? '#fef08a' : '#ffffff';
+    // 3. Vicious WHITE eyes with thin vertical SNAKE-SLIT pupils & furrowed angry sockets!
+    const eyeSpecs = [
+      { ex: -5, ey: -6.5, rx: 4.8, ry: 4.2, tilt: 0.28 },
+      { ex: 9.5, ey: -6.2, rx: 5.2, ry: 4.5, tilt: -0.24 },
+    ];
+    for (const eye of eyeSpecs) {
+      // Dark sunken socket
+      ctx.fillStyle = '#020617';
       ctx.beginPath();
-      ctx.ellipse(ex, eyeY, 4.5, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(eye.ex, eye.ey, eye.rx + 1.8, eye.ry + 1.8, eye.tilt, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#09090b';
-      ctx.beginPath();
-      ctx.arc(ex + 1.4, eyeY, 2.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(ex + 0.2, eyeY - 2.2, 1.4, 1.4);
-    }
-
-    // 4. Reactive mouth — closed smirk normally, wide open fang maw when close or spitting!
-    const mo = Math.max(0, Math.min(1, mouthOpen));
-    if (mo < 0.14) {
-      ctx.strokeStyle = '#09090b';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 2.5);
-      ctx.quadraticCurveTo(6, 4.5, 11, 2);
-      ctx.stroke();
-    } else {
-      const mH = 2.5 + mo * 8.5;
-      const mW = 6 + mo * 4.5;
-      ctx.fillStyle = '#1e1b2e';
-      ctx.strokeStyle = '#09090b';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(6, 3.2, mW, mH, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Glowing tongue / toxic drool inside open mouth
-      ctx.fillStyle = toxicGlow;
-      ctx.beginPath();
-      ctx.ellipse(6, 3.2 + mH * 0.45, mW * 0.58, mH * 0.34, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Tiny sharp alien fangs
+      // Stark vicious white sclera
       ctx.fillStyle = '#f8fafc';
       ctx.beginPath();
-      ctx.moveTo(2, 3.2 - mH * 0.85); ctx.lineTo(4, 3.2 - mH * 0.3); ctx.lineTo(6, 3.2 - mH * 0.85);
-      ctx.moveTo(6.5, 3.2 - mH * 0.85); ctx.lineTo(8.5, 3.2 - mH * 0.3); ctx.lineTo(10.5, 3.2 - mH * 0.85);
+      ctx.ellipse(eye.ex, eye.ey, eye.rx, eye.ry, eye.tilt, 0, Math.PI * 2);
       ctx.fill();
-      // Dripping lime waste droplet on evolved spitters
-      if (isSpitter && mo > 0.5) {
-        ctx.fillStyle = '#a3e635';
+      // Faint sickly rim vein
+      ctx.strokeStyle = isSpitter ? '#84cc16' : '#ef4444';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      // Razor-thin vertical snake-slit pupil!
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.ellipse(eye.ex + 1.0, eye.ey, 0.95, eye.ry * 0.88, 0.04, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Menacing jagged brow ridge overhanging both eyes
+    ctx.strokeStyle = '#020617';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-12, -11.5);
+    ctx.lineTo(-1, -8);
+    ctx.moveTo(16, -11.5);
+    ctx.lineTo(4.5, -8);
+    ctx.stroke();
+
+    // 4. Octopus-like radial beak mouth (tight puckered ring closed; gaping dark beak-maw biting/spitting!)
+    if (mo < 0.14) {
+      ctx.fillStyle = '#09090b';
+      ctx.strokeStyle = bodyDeep;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(4.5, 2.8, 5.2, 3.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Folded octopus beak pinch
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(2.5, 2.8);
+      ctx.lineTo(4.5, 1.0);
+      ctx.lineTo(6.5, 2.8);
+      ctx.lineTo(4.5, 4.4);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      const mR = 5.2 + mo * 5.8;
+      // Swollen radial octopus oral skirt rim
+      ctx.fillStyle = '#4c1d95';
+      ctx.strokeStyle = '#020617';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(5, 3.5, mR + 2.2, mR * 0.96 + 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Radial muscle folds around the maw
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 1.2;
+      for (let a = 0; a < 8; a++) {
+        const ang = (a * Math.PI) / 4;
         ctx.beginPath();
-        ctx.arc(8, 3.2 + mH + (animTime * 16) % 5, 2.1, 0, Math.PI * 2);
+        ctx.moveTo(5 + Math.cos(ang) * mR * 0.55, 3.5 + Math.sin(ang) * mR * 0.55);
+        ctx.lineTo(5 + Math.cos(ang) * (mR + 1.8), 3.5 + Math.sin(ang) * (mR + 1.4));
+        ctx.stroke();
+      }
+
+      // Deep abyssal gullet
+      ctx.fillStyle = '#090514';
+      ctx.beginPath();
+      ctx.ellipse(5, 3.5, mR * 0.78, mR * 0.75, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing toxic core / saliva deep inside mouth
+      ctx.fillStyle = toxicGlow;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.ellipse(5, 4.2, mR * 0.42, mR * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Inward-pointing serrated octopus beak plates & sharp radial fangs!
+      ctx.fillStyle = '#f8fafc';
+      for (let t = 0; t < 6; t++) {
+        const ang = (t * Math.PI * 2) / 6 + Math.PI / 6;
+        const ox = 5 + Math.cos(ang) * mR * 0.82;
+        const oy = 3.5 + Math.sin(ang) * mR * 0.78;
+        const ix = 5 + Math.cos(ang) * mR * 0.34;
+        const iy = 3.5 + Math.sin(ang) * mR * 0.32;
+        const px = -Math.sin(ang) * 2.1;
+        const py = Math.cos(ang) * 2.1;
+        ctx.beginPath();
+        ctx.moveTo(ox + px, oy + py);
+        ctx.lineTo(ix, iy);
+        ctx.lineTo(ox - px, oy - py);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Dark curved central octopus beak!
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.moveTo(2.5, 3.5 - mR * 0.3);
+      ctx.lineTo(5, 3.5 + mR * 0.14);
+      ctx.lineTo(7.5, 3.5 - mR * 0.3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Dripping toxic slime strand when open wide
+      if (mo > 0.45) {
+        const dripY = 3.5 + mR + ((animTime * 18) % 6);
+        ctx.fillStyle = isSpitter ? '#a3e635' : '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(6.5, dripY, 2.1, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
     ctx.restore();
+
+    // 5. Front foreground tentacles gripping the ground!
+    drawTentacle(-11, 8, Math.PI * 0.62, 16, 3.6, 0.9, -1);
+    drawTentacle(-3, 9, Math.PI * 0.54, 15, 3.5, 2.1, 1);
+    drawTentacle(5, 9, Math.PI * 0.45, 16, 3.5, 3.3, -1);
+    drawTentacle(13, 8, Math.PI * 0.35, 17, 3.6, 4.4, 1);
+
     ctx.restore();
   }
 
@@ -25891,7 +26030,7 @@ export class GameRenderer {
     for (const z of zlorps) {
       if (z.state === 'defeated') continue;
       const sx = z.x + z.width / 2 - camera.x;
-      const sy = z.y + z.height / 2 + 4 - camera.y;
+      const sy = z.y + z.height - 13 - camera.y;
       if (sx < -80 || sx > this.canvas.width + 80) continue;
 
       ctx.save();
@@ -26229,7 +26368,7 @@ export class GameRenderer {
     }
   }
 
-  // --- Stage 60: Realm of The Reptilian Boss Arena ---
+  // --- Stage 60: Upgraded Realm of The Reptilian Boss Arena ---
   public renderReptilianBossRealm(boss: ReptilianBoss, camera: Camera, time: number) {
     const ctx = this.ctx;
     const leftX = boss.arenaLeft - camera.x;
@@ -26239,78 +26378,191 @@ export class GameRenderer {
 
     ctx.save();
 
-    // Subtle alien green-blue realm sky veil
-    if (rightX > 0 && leftX < this.canvas.width) {
-      const grad = ctx.createLinearGradient(leftX, floorY - 340, leftX, floorY);
-      grad.addColorStop(0, 'rgba(6, 78, 59, 0.0)');
-      grad.addColorStop(0.55, 'rgba(15, 23, 42, 0.28)');
-      grad.addColorStop(1, 'rgba(14, 116, 144, 0.36)');
+    // 1. Cosmic emerald-indigo alien sanctuary sky veil + reactive atomic breath atmosphere!
+    if (rightX > -40 && leftX < this.canvas.width + 40) {
+      const atomicColor = boss.spikeGlowColor;
+      const veilTop = atomicColor === 'blue'
+        ? 'rgba(30, 58, 138, 0.28)'
+        : atomicColor === 'green'
+          ? 'rgba(6, 78, 59, 0.32)'
+          : 'rgba(15, 23, 42, 0.14)';
+      const veilBot = atomicColor === 'blue'
+        ? 'rgba(56, 189, 248, 0.34)'
+        : atomicColor === 'green'
+          ? 'rgba(52, 211, 153, 0.34)'
+          : 'rgba(14, 116, 144, 0.38)';
+      const grad = ctx.createLinearGradient(leftX, floorY - 390, leftX, floorY);
+      grad.addColorStop(0, veilTop);
+      grad.addColorStop(0.55, 'rgba(9, 13, 28, 0.34)');
+      grad.addColorStop(1, veilBot);
       ctx.fillStyle = grad;
-      ctx.fillRect(Math.max(0, leftX), floorY - 340, Math.min(this.canvas.width, realmW + 80), 340);
+      ctx.fillRect(Math.max(0, leftX), floorY - 390, Math.min(this.canvas.width, realmW + 80), 390);
+
+      // Drifting distant alien nebula streaks & star motes inside the realm
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+      ctx.beginPath();
+      ctx.ellipse(leftX + realmW * 0.5, floorY - 250 + Math.sin(time * 0.7) * 8, realmW * 0.42, 58, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 12; i++) {
+        const sx = leftX + ((i * 77 + 28) % Math.max(80, realmW - 32));
+        const sy = floorY - 90 - ((i * 53) % 240) + Math.sin(time * 1.4 + i) * 5;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(52, 211, 153, 0.45)' : 'rgba(56, 189, 248, 0.45)';
+        ctx.fillRect(sx, sy, 3, 3);
+      }
     }
 
-    // Glowing obsidian-prism floor trim across the realm
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.55)';
-    ctx.fillRect(leftX, floorY - 3, realmW, 4);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.5)';
-    for (let gx = 20; gx < realmW - 20; gx += 64) {
-      const pulse = 0.35 + 0.35 * Math.sin(time * 3 + gx * 0.04);
-      ctx.globalAlpha = pulse;
-      ctx.fillRect(leftX + gx, floorY - 1, 28, 3);
-    }
-    ctx.globalAlpha = 1;
-
-    // Towering alien monolith pillars flanking the realm
-    const pillarPositions = [leftX + 34, rightX - 58, (leftX + rightX) / 2 - 12];
+    // 2. Sculpted towering alien obelisk pillars spread across the full 1600px Boss Realm!
+    const pillarPositions = [
+      leftX + 34,
+      leftX + realmW * 0.25 - 16,
+      leftX + realmW * 0.5 - 16,
+      leftX + realmW * 0.75 - 16,
+      rightX - 66,
+    ];
     pillarPositions.forEach((px, idx) => {
-      if (px < -80 || px > this.canvas.width + 80) return;
-      const ph = idx === 2 ? 155 : 210;
-      const pw = idx === 2 ? 24 : 32;
-      ctx.fillStyle = '#0f172a';
+      if (px < -100 || px > this.canvas.width + 100) return;
+      const ph = idx === 2 ? 190 : idx % 2 === 1 ? 160 : 254;
+      const pw = idx === 0 || idx === 4 ? 40 : 30;
+      // Stepped carved stone pedestal
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(px - 6, floorY - 16, pw + 12, 16);
+      ctx.fillStyle = '#1e293b';
       ctx.fillRect(px, floorY - ph, pw, ph);
-      ctx.strokeStyle = '#059669';
+      // Inner shadow facet
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(px + pw * 0.55, floorY - ph, pw * 0.45, ph);
+      ctx.strokeStyle = boss.spikeGlowColor === 'blue' ? '#38bdf8' : '#10b981';
       ctx.lineWidth = 2;
       ctx.strokeRect(px, floorY - ph, pw, ph);
-      // Glowing blue energy runes down the pillar
-      const runeGlow = 0.45 + 0.45 * Math.sin(time * 4 + idx * 1.3);
-      ctx.fillStyle = `rgba(56, 189, 248, ${runeGlow.toFixed(2)})`;
-      for (let ry = floorY - ph + 18; ry < floorY - 16; ry += 24) {
-        ctx.fillRect(px + pw / 2 - 3, ry, 6, 10);
+
+      // Glowing ancient alien rune glyphs running down pillar face
+      const runeGlow = 0.5 + 0.45 * Math.sin(time * 4.5 + idx * 1.4);
+      ctx.fillStyle = boss.spikeGlowColor === 'green'
+        ? `rgba(74, 222, 128, ${runeGlow.toFixed(2)})`
+        : `rgba(56, 189, 248, ${runeGlow.toFixed(2)})`;
+      for (let ry = floorY - ph + 20; ry < floorY - 24; ry += 26) {
+        ctx.fillRect(px + pw / 2 - 4, ry, 8, 12);
+        ctx.fillRect(px + pw / 2 - 1, ry - 4, 2, 20);
       }
-      // Crown crystal on pillar top
-      ctx.fillStyle = '#34d399';
+
+      // Levitating glowing prism crown crystal above each obelisk!
+      const bob = Math.sin(time * 3.2 + idx * 1.7) * 6;
+      const cY = floorY - ph - 22 + bob;
+      ctx.fillStyle = idx % 2 === 1 ? '#38bdf8' : '#34d399';
+      ctx.strokeStyle = '#022c22';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(px + pw / 2, floorY - ph - 18);
-      ctx.lineTo(px + pw / 2 + 10, floorY - ph);
-      ctx.lineTo(px + pw / 2 - 10, floorY - ph);
+      ctx.moveTo(px + pw / 2, cY - 18);
+      ctx.lineTo(px + pw / 2 + 12, cY);
+      ctx.lineTo(px + pw / 2, cY + 14);
+      ctx.lineTo(px + pw / 2 - 12, cY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.moveTo(px + pw / 2 - 1, cY - 12);
+      ctx.lineTo(px + pw / 2 + 4, cY);
+      ctx.lineTo(px + pw / 2 - 4, cY);
       ctx.closePath();
       ctx.fill();
     });
 
-    // Entrance gateway barrier (seals with glowing teal/green energy while boss is active!)
-    if (leftX > -30 && leftX < this.canvas.width + 30) {
+    // Subtle energy conduit arcs linking the obelisk crystals across the 1600px realm
+    ctx.strokeStyle = boss.spikeGlowColor === 'green'
+      ? 'rgba(74, 222, 128, 0.20)'
+      : 'rgba(56, 189, 248, 0.20)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < pillarPositions.length - 1; i++) {
+      const a = pillarPositions[i];
+      const b = pillarPositions[i + 1];
+      if (b < -80 || a > this.canvas.width + 80) continue;
+      const phA = i === 2 ? 190 : i % 2 === 1 ? 160 : 254;
+      const phB = i + 1 === 2 ? 190 : (i + 1) % 2 === 1 ? 160 : 254;
+      ctx.beginPath();
+      ctx.moveTo(a + 18, floorY - phA - 22);
+      ctx.quadraticCurveTo((a + b) / 2 + 18, floorY - Math.max(phA, phB) - 62 + Math.sin(time * 2 + i) * 7, b + 18, floorY - phB - 22);
+      ctx.stroke();
+    }
+
+    // 3. Detailed Cracked Obsidian-Prism Arena Floor Trim & Etched Runes
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(leftX, floorY - 4, realmW, 12);
+    ctx.fillStyle = boss.spikeGlowColor === 'blue' ? '#38bdf8' : '#10b981';
+    ctx.fillRect(leftX, floorY - 4, realmW, 3);
+    for (let gx = 20; gx < realmW - 20; gx += 64) {
+      const pulse = 0.4 + 0.45 * Math.sin(time * 3.5 + gx * 0.04);
+      ctx.fillStyle = `rgba(56, 189, 248, ${pulse.toFixed(2)})`;
+      ctx.fillRect(leftX + gx, floorY - 1, 28, 3);
+      ctx.fillStyle = `rgba(52, 211, 153, ${(pulse * 0.7).toFixed(2)})`;
+      ctx.fillRect(leftX + gx + 10, floorY + 3, 8, 4);
+    }
+
+    // 4. Dramatic Entrance Gateway Portal Barrier (seals behind you when boss activates!)
+    if (leftX > -35 && leftX < this.canvas.width + 35) {
       if (boss.activated && boss.state !== 'defeated') {
-        const flicker = 0.55 + 0.3 * Math.sin(time * 12);
-        ctx.fillStyle = `rgba(16, 185, 129, ${(flicker * 0.45).toFixed(2)})`;
-        ctx.fillRect(leftX - 4, floorY - 260, 10, 260);
+        const flicker = 0.6 + 0.35 * Math.sin(time * 14);
+        ctx.fillStyle = `rgba(16, 185, 129, ${(flicker * 0.42).toFixed(2)})`;
+        ctx.fillRect(leftX - 6, floorY - 290, 14, 290);
         ctx.fillStyle = `rgba(56, 189, 248, ${flicker.toFixed(2)})`;
-        ctx.fillRect(leftX, floorY - 260, 3, 260);
+        ctx.fillRect(leftX - 1, floorY - 290, 4, 290);
       } else if (!boss.activated) {
-        // Welcoming realm sign above entrance
         const bob = Math.sin(time * 3.5) * 3;
         ctx.font = 'bold 10px "Silkscreen", monospace';
         ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
-        ctx.fillRect(leftX - 88, floorY - 238 + bob, 176, 20);
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.9)';
+        ctx.fillRect(leftX - 96, floorY - 246 + bob, 192, 22);
         ctx.strokeStyle = '#34d399';
         ctx.lineWidth = 2;
-        ctx.strokeRect(leftX - 88, floorY - 238 + bob, 176, 20);
+        ctx.strokeRect(leftX - 96, floorY - 246 + bob, 192, 22);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillText('BOSS REALM →', leftX, floorY - 224 + bob);
+        ctx.fillText('BOSS REALM →', leftX, floorY - 231 + bob);
       }
     }
 
-    // Doom shockwave ring expanding across realm when summon timer fails
+    // 5. Tail Whip ground sweep warning lane (matches colossal 1.62x Reptilian ±240px sweep!)
+    if (boss.state === 'prepare_tail_whip' || boss.state === 'tail_whipping') {
+      const rbCx = boss.x + boss.width / 2 - camera.x;
+      const pulse = 0.4 + 0.4 * Math.sin(time * 22);
+      ctx.fillStyle = boss.state === 'tail_whipping'
+        ? 'rgba(56, 189, 248, 0.34)'
+        : `rgba(250, 204, 21, ${(pulse * 0.26).toFixed(2)})`;
+      ctx.fillRect(rbCx - 240, floorY - 60, 480, 60);
+      ctx.strokeStyle = boss.state === 'tail_whipping' ? '#38bdf8' : '#fde047';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(rbCx - 240, floorY - 9, 480, 9);
+    }
+
+    // 6. Locked single-spot Venom Atomic Breath telegraph column & ground hazard circle!
+    const isAtomicCharge = boss.state === 'atomic_charge_1' || boss.state === 'atomic_charge_2';
+    const isAtomicFire = boss.state === 'atomic_fire_1' || boss.state === 'atomic_fire_2';
+    if ((isAtomicCharge || isAtomicFire) && boss.atomicTargetX !== undefined) {
+      const tx = boss.atomicTargetX - camera.x;
+      const glowBlue = boss.spikeGlowColor === 'blue';
+      const pulse = 0.55 + Math.sin(time * 26) * 0.4;
+      if (isAtomicCharge) {
+        // Vertical dashed targeting beam locked strictly on ONE spot!
+        ctx.fillStyle = glowBlue
+          ? `rgba(56, 189, 248, ${(0.20 * pulse).toFixed(2)})`
+          : `rgba(74, 222, 128, ${(0.20 * pulse).toFixed(2)})`;
+        ctx.fillRect(tx - 58, floorY - 280, 116, 280);
+        ctx.strokeStyle = glowBlue ? '#38bdf8' : '#4ade80';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 6]);
+        ctx.strokeRect(tx - 58, floorY - 280, 116, 280);
+        ctx.setLineDash([]);
+        // Ground rune warning bullseye
+        ctx.fillStyle = glowBlue ? '#0284c7' : '#15803d';
+        ctx.beginPath();
+        ctx.ellipse(tx, floorY, 58, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    // 7. Doom shockwave ring expanding across realm when summon timer fails
     if (boss.doomShockwaveTimer > 0) {
       const prog = 1 - boss.doomShockwaveTimer / 0.95;
       const alpha = Math.max(0, 1 - prog);
@@ -26338,8 +26590,11 @@ export class GameRenderer {
       time: number;
       jawOpen?: number;
       clawSwing?: number;
+      tailWhipAngle?: number;
+      spikeGlowColor?: 'blue' | 'green' | null;
       isHurt?: boolean;
       isCharging?: boolean;
+      isTired?: boolean;
       isStunned?: boolean;
       facing?: 'left' | 'right';
       scale?: number;
@@ -26350,232 +26605,467 @@ export class GameRenderer {
     const swing = opts.clawSwing ?? 0;
     const facing = opts.facing ?? 'left';
     const scale = opts.scale ?? 1;
-    const breathe = Math.sin(t * 3.8) * 2.5;
-    const tailWag = Math.sin(t * 4.5) * 6;
+    const isTired = Boolean(opts.isTired);
+    const breathe = isTired ? Math.sin(t * 7.2) * 4.5 : Math.sin(t * 3.8) * 2.5;
+    const tailWag = opts.tailWhipAngle ?? Math.sin(t * 4.5) * 0.12;
+    const spikeGlow = opts.spikeGlowColor ?? null;
 
     ctx.save();
     ctx.scale(facing === 'left' ? -scale : scale, scale);
 
-    // Subtle hurt white-cyan flash tint
-    const scaleGreen = opts.isHurt ? '#a7f3d0' : '#10b981';
+    // Rich Cockatrice-tier Emerald & Cobalt palette
+    const scaleDeep = opts.isHurt ? '#34d399' : '#064e3b';
     const darkGreen = opts.isHurt ? '#6ee7b7' : '#047857';
-    const scaleBlue = opts.isHurt ? '#bae6fd' : '#2563eb';
-    const lightBlue = opts.isHurt ? '#e0f2fe' : '#38bdf8';
-    const bellyBlue = '#0ea5e9';
-    const clawColor = '#e2e8f0';
+    const scaleGreen = opts.isHurt ? '#a7f3d0' : '#10b981';
+    const highlightGreen = opts.isHurt ? '#ecfdf5' : '#34d399';
+    const scaleBlue = opts.isHurt ? '#bae6fd' : '#1d4ed8';
+    const midBlue = opts.isHurt ? '#dbeafe' : '#2563eb';
+    const lightBlue = opts.isHurt ? '#ffffff' : '#38bdf8';
+    const clawColor = '#f8fafc';
     const outline = '#022c22';
 
-    // 1. Long muscular green-and-blue striped tail sweeping behind
+    const spikeFill = spikeGlow === 'blue'
+      ? '#60a5fa'
+      : spikeGlow === 'green'
+        ? '#4ade80'
+        : midBlue;
+    const spikeCore = spikeGlow === 'blue'
+      ? '#e0f2fe'
+      : spikeGlow === 'green'
+        ? '#ecfccb'
+        : lightBlue;
+
+    // 1. Long muscular segmented whip tail with glowing dorsal fins!
+    ctx.save();
+    ctx.translate(-18, -28 + breathe * 0.4);
+    ctx.rotate(tailWag);
+    const tailLenScale = opts.tailWhipAngle && Math.abs(opts.tailWhipAngle) > 0.35 ? 1.38 : 1;
+    ctx.scale(tailLenScale, 1);
+
     ctx.fillStyle = darkGreen;
     ctx.strokeStyle = outline;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(-16, -24);
-    ctx.quadraticCurveTo(-48, -18 + tailWag * 0.5, -72, -32 + tailWag);
-    ctx.quadraticCurveTo(-52, -4 + tailWag * 0.3, -12, -8);
+    ctx.moveTo(4, -12);
+    ctx.quadraticCurveTo(-34, -22, -74, -12);
+    ctx.quadraticCurveTo(-84, -8, -80, -1);
+    ctx.quadraticCurveTo(-40, 14, 6, 12);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Blue tail stripes & dorsal fins
-    ctx.fillStyle = scaleBlue;
-    [-30, -44, -56].forEach((tx, idx) => {
-      ctx.fillRect(tx, -24 + tailWag * (0.2 + idx * 0.18), 6, 12 - idx * 2);
-      ctx.fillStyle = lightBlue;
+
+    // Sunlit emerald dorsal ridge on tail
+    ctx.fillStyle = scaleGreen;
+    ctx.beginPath();
+    ctx.moveTo(2, -10);
+    ctx.quadraticCurveTo(-34, -18, -70, -10);
+    ctx.quadraticCurveTo(-34, -2, 2, -2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cobalt tail stripes & glowing spike fins
+    [-20, -38, -56].forEach((tx, idx) => {
+      if (spikeGlow) {
+        ctx.fillStyle = spikeGlow === 'blue' ? 'rgba(56, 189, 248, 0.48)' : 'rgba(74, 222, 128, 0.48)';
+        ctx.beginPath();
+        ctx.arc(tx + 2, -22, 11 - idx * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = scaleBlue;
       ctx.beginPath();
-      ctx.moveTo(tx + 3, -34 + tailWag * (0.25 + idx * 0.2));
-      ctx.lineTo(tx + 8, -22 + tailWag * (0.2 + idx * 0.18));
-      ctx.lineTo(tx - 2, -22 + tailWag * (0.2 + idx * 0.18));
+      ctx.roundRect(tx - 3, -10, 7, 16 - idx * 2.5, 2);
+      ctx.fill();
+      ctx.fillStyle = spikeFill;
+      ctx.beginPath();
+      ctx.moveTo(tx + 6, -12);
+      ctx.lineTo(tx, -28 + idx * 3);
+      ctx.lineTo(tx - 6, -11);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = scaleBlue;
+      ctx.stroke();
+      ctx.fillStyle = spikeCore;
+      ctx.beginPath();
+      ctx.moveTo(tx + 2, -13);
+      ctx.lineTo(tx, -23 + idx * 2.5);
+      ctx.lineTo(tx - 2.5, -13);
+      ctx.closePath();
+      ctx.fill();
     });
-
-    // 2. Back leg (standing upright on two legs!)
-    const stride = Math.sin(t * 5.2) * (opts.isStunned ? 0 : 3);
-    ctx.fillStyle = darkGreen;
+    // Razor cyan-silver tail blade tip
+    ctx.fillStyle = lightBlue;
     ctx.beginPath();
-    ctx.roundRect(-22 - stride, -38, 18, 32, 6);
+    ctx.moveTo(-76, -12);
+    ctx.lineTo(-92, -6);
+    ctx.lineTo(-76, 1);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Back foot claws
-    ctx.fillStyle = clawColor;
-    ctx.fillRect(-10 - stride, -8, 10, 6);
-    ctx.strokeRect(-10 - stride, -8, 10, 6);
+    ctx.restore();
 
-    // 3. Back arm & sharp curved claws
+    // Helper: Articulated muscular Reptilian Hind Leg (Thigh -> Knee Guard -> Curved Shin -> Ankle -> 3-Clawed Foot!)
+    const drawHindLeg = (offsetX: number, strideSwing: number, isFront: boolean) => {
+      ctx.save();
+      ctx.translate(offsetX, -42 + breathe * 0.25);
+      ctx.rotate(strideSwing * 0.06);
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.4;
+
+      // Sculpted powerful muscular thigh
+      ctx.fillStyle = isFront ? scaleGreen : darkGreen;
+      ctx.beginPath();
+      ctx.moveTo(-14, -4);
+      ctx.quadraticCurveTo(-18, 14, -6, 20);
+      ctx.lineTo(12, 18);
+      ctx.quadraticCurveTo(18, 6, 10, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Highlighted muscle crest on front thigh
+      if (isFront) {
+        ctx.fillStyle = highlightGreen;
+        ctx.globalAlpha = 0.45;
+        ctx.beginPath();
+        ctx.ellipse(-2, 4, 6, 9, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Armored cobalt knee spur plate
+      ctx.fillStyle = midBlue;
+      ctx.beginPath();
+      ctx.moveTo(4, 10);
+      ctx.lineTo(16, 14);
+      ctx.lineTo(10, 22);
+      ctx.lineTo(0, 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Curved digitigrade calf/shin angling back then down to ankle!
+      ctx.fillStyle = isFront ? darkGreen : scaleDeep;
+      ctx.beginPath();
+      ctx.moveTo(-5, 16);
+      ctx.lineTo(10, 16);
+      ctx.quadraticCurveTo(11, 28, 4, 34);
+      ctx.lineTo(-9, 34);
+      ctx.quadraticCurveTo(-14, 26, -5, 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Broad scaled reptilian foot pad
+      ctx.fillStyle = isFront ? scaleGreen : darkGreen;
+      ctx.beginPath();
+      ctx.roundRect(-10, 31, 26, 11, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rear ankle dewclaw spur
+      ctx.fillStyle = clawColor;
+      ctx.beginPath();
+      ctx.moveTo(-10, 34);
+      ctx.lineTo(-19, 39);
+      ctx.lineTo(-10, 40);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Three fierce curved ivory-and-cyan front talon claws!
+      for (let c = 0; c < 3; c++) {
+        ctx.fillStyle = clawColor;
+        ctx.beginPath();
+        ctx.moveTo(13, 33 + c * 2.5);
+        ctx.quadraticCurveTo(24 + c * 2, 33 + c * 2.5, 29 + (c === 1 ? 4 : 0), 42);
+        ctx.lineTo(14, 41);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    const stride = opts.isStunned || isTired ? 0 : Math.sin(t * 5.2);
+    // 2. Back articulated hind leg
+    drawHindLeg(-15, -stride, false);
+
+    // 3. Back arm & razor claws
     ctx.save();
-    ctx.translate(10, -68 + breathe);
+    ctx.translate(10, -70 + breathe + (isTired ? 10 : 0));
     ctx.rotate(-0.35 + swing * 0.9);
     ctx.fillStyle = darkGreen;
-    ctx.fillRect(-4, 0, 26, 11);
-    ctx.strokeRect(-4, 0, 26, 11);
-    // Razor claws
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-4, -2, 28, 12, 5);
+    ctx.fill();
+    ctx.stroke();
     ctx.fillStyle = lightBlue;
     for (let c = 0; c < 3; c++) {
       ctx.beginPath();
-      ctx.moveTo(20, c * 4);
-      ctx.lineTo(36, c * 5 - 3);
-      ctx.lineTo(22, c * 4 + 4);
+      ctx.moveTo(22, c * 4 - 1);
+      ctx.lineTo(39, c * 5 - 4);
+      ctx.lineTo(24, c * 4 + 4);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
     }
     ctx.restore();
 
-    // 4. Giant muscular bipedal torso (emerald green scales + cobalt blue dorsal spines)
-    ctx.fillStyle = scaleGreen;
+    // 4. Sculpted muscular bipedal dragon-reptile torso with overlapping scales & cobalt chest scutes
+    ctx.save();
+    if (isTired) {
+      ctx.translate(0, 10);
+      ctx.rotate(0.30); // Lowered panting posture so player's bare beak hits his head!
+    }
+
+    ctx.fillStyle = darkGreen;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.roundRect(-24, -82 + breathe, 48, 56, 12);
+    ctx.ellipse(0, -56 + breathe, 28, 34, 0.14, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Blue armored belly plates
-    ctx.fillStyle = bellyBlue;
-    for (let i = 0; i < 4; i++) {
-      ctx.fillRect(0, -72 + breathe + i * 11, 20, 8);
-      ctx.strokeStyle = '#1e3a8a';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(0, -72 + breathe + i * 11, 20, 8);
-    }
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 2.5;
+    // Upper sunlit emerald shoulder & flank musculature
+    ctx.fillStyle = scaleGreen;
+    ctx.beginPath();
+    ctx.ellipse(-2, -62 + breathe, 23, 24, 0.14, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Glowing blue dorsal spikes down the spine
-    ctx.fillStyle = scaleBlue;
-    for (let s = 0; s < 5; s++) {
-      const sy = -78 + breathe + s * 11;
+    // Overlapping curved jade scale rows (matching Cockatrice craftsmanship!)
+    ctx.strokeStyle = scaleDeep;
+    ctx.lineWidth = 1.4;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 3; col++) {
+        ctx.beginPath();
+        ctx.arc(-15 + col * 8.5 + (row % 2) * 3.5, -72 + row * 9.5 + breathe, 4.5, Math.PI * 0.12, Math.PI * 0.88);
+        ctx.stroke();
+      }
+    }
+
+    // Cobalt-blue armored chest & belly scute plates with specular bevels
+    for (let i = 0; i < 4; i++) {
+      const py = -74 + breathe + i * 11;
+      ctx.fillStyle = i % 2 === 0 ? midBlue : scaleBlue;
+      ctx.strokeStyle = '#0c4a6e';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-22, sy);
-      ctx.lineTo(-37 - (s === 1 ? 4 : 0), sy + 5);
-      ctx.lineTo(-22, sy + 10);
-      ctx.closePath();
+      ctx.roundRect(2, py, 22 - i * 1.4, 9, 3);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = lightBlue;
-      ctx.fillRect(-30, sy + 3, 5, 3);
-      ctx.fillStyle = scaleBlue;
+      ctx.globalAlpha = 0.5;
+      ctx.fillRect(4, py + 1.5, 14 - i, 2.2);
+      ctx.globalAlpha = 1;
     }
 
-    // 5. Front leg standing strong on two feet
-    ctx.fillStyle = scaleGreen;
-    ctx.beginPath();
-    ctx.roundRect(-4 + stride, -38, 22, 34, 7);
-    ctx.fill();
-    ctx.stroke();
-    // Blue knee patch
-    ctx.fillStyle = scaleBlue;
-    ctx.fillRect(4 + stride, -26, 12, 8);
-    // Sharp toe claws
-    ctx.fillStyle = clawColor;
-    for (let c = 0; c < 3; c++) {
+    // Glowing Dorsal Spikes down spine (turn vivid BLUE or GREEN during Venom Atomic Breath!)
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.2;
+    for (let s = 0; s < 5; s++) {
+      const sy = -82 + breathe + s * 11.5;
+      const spikeLen = s === 1 || s === 2 ? 23 : 16;
+      if (spikeGlow) {
+        const pulse = 0.52 + 0.38 * Math.sin(t * 22 + s);
+        ctx.fillStyle = spikeGlow === 'blue'
+          ? `rgba(56, 189, 248, ${pulse.toFixed(2)})`
+          : `rgba(74, 222, 128, ${pulse.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(-28, sy + 5, 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = spikeFill;
       ctx.beginPath();
-      ctx.moveTo(14 + stride, -8 + c * 2);
-      ctx.lineTo(28 + stride, -3 + c * 2);
-      ctx.lineTo(14 + stride, -2 + c * 2);
+      ctx.moveTo(-21, sy);
+      ctx.lineTo(-22 - spikeLen, sy + 5);
+      ctx.lineTo(-21, sy + 11);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-    }
-
-    // 6. Reptilian Head & Articulated Fang Jaw
-    ctx.save();
-    ctx.translate(4, -92 + breathe);
-
-    // Lower jaw (drops down when roaring or spitting venom!)
-    ctx.save();
-    ctx.translate(4, 8);
-    ctx.rotate(jaw * 0.55);
-    ctx.fillStyle = darkGreen;
-    ctx.beginPath();
-    ctx.roundRect(-10, -4, 38, 12, 4);
-    ctx.fill();
-    ctx.stroke();
-    // Lower sharp fangs
-    ctx.fillStyle = '#f8fafc';
-    for (let f = 0; f < 3; f++) {
+      ctx.fillStyle = spikeCore;
       ctx.beginPath();
-      ctx.moveTo(6 + f * 8, -4);
-      ctx.lineTo(9 + f * 8, -11);
-      ctx.lineTo(12 + f * 8, -4);
+      ctx.moveTo(-23, sy + 3);
+      ctx.lineTo(-20 - spikeLen * 0.72, sy + 5.5);
+      ctx.lineTo(-23, sy + 8);
       ctx.closePath();
       ctx.fill();
     }
-    ctx.restore();
 
-    // Glowing venom throat sac when jaw opens wide
-    if (jaw > 0.35) {
-      ctx.fillStyle = `rgba(192, 132, 252, ${Math.min(0.9, jaw).toFixed(2)})`;
-      ctx.fillRect(8, 2, 16, 8);
+    // 5. Reptilian Head & Articulated Fang Jaw (Lowers & pants when TIRED so player can hit his head!)
+    ctx.save();
+    ctx.translate(isTired ? 20 : 6, (isTired ? -82 : -96) + breathe);
+    if (isTired) {
+      ctx.rotate(0.28);
     }
 
-    // Upper skull
-    ctx.fillStyle = scaleGreen;
+    // Lower jaw (drops wide during roar, venom spit, bite & atomic breath!)
+    ctx.save();
+    ctx.translate(4, 8);
+    ctx.rotate(jaw * 0.62);
+    ctx.fillStyle = darkGreen;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.roundRect(-22, -20, 56, 26, 9);
+    ctx.roundRect(-10, -4, 42, 13, 5);
     ctx.fill();
     ctx.stroke();
-
-    // Blue snout crest & swept horns
-    ctx.fillStyle = scaleBlue;
-    ctx.beginPath();
-    ctx.moveTo(-18, -18);
-    ctx.lineTo(-34, -34);
-    ctx.lineTo(-8, -22);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = lightBlue;
-    ctx.fillRect(-10, -21, 32, 6);
-
-    // Upper fangs
+    // Lower cobalt chin plate
+    ctx.fillStyle = midBlue;
+    ctx.fillRect(-4, 4, 24, 4);
+    // Lower sharp curved fangs
     ctx.fillStyle = '#f8fafc';
     for (let f = 0; f < 4; f++) {
       ctx.beginPath();
-      ctx.moveTo(8 + f * 6.5, 6);
-      ctx.lineTo(11 + f * 6.5, 13);
-      ctx.lineTo(14 + f * 6.5, 6);
+      ctx.moveTo(4 + f * 8, -4);
+      ctx.lineTo(7 + f * 8, -12);
+      ctx.lineTo(10 + f * 8, -4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Panting tongue when tired
+    if (isTired) {
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.ellipse(22, -2, 8, 3.5, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Glowing venom / atomic throat core when jaw opens wide!
+    if (jaw > 0.3) {
+      ctx.fillStyle = spikeGlow === 'blue'
+        ? '#38bdf8'
+        : spikeGlow === 'green'
+          ? '#4ade80'
+          : `rgba(192, 132, 252, ${Math.min(0.95, jaw).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(16, 6, 12, 6 + jaw * 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Swept cobalt-blue horns behind skull
+    ctx.fillStyle = midBlue;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-18, -16);
+    ctx.quadraticCurveTo(-34, -30, -40, -38);
+    ctx.quadraticCurveTo(-22, -28, -8, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sculpted upper dragon-reptile skull
+    ctx.fillStyle = scaleGreen;
+    ctx.beginPath();
+    ctx.moveTo(-22, 4);
+    ctx.quadraticCurveTo(-24, -22, -2, -23);
+    ctx.lineTo(34, -14);
+    ctx.quadraticCurveTo(40, -6, 36, 7);
+    ctx.lineTo(-16, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sunlit forehead highlight & flaring nostril
+    ctx.fillStyle = highlightGreen;
+    ctx.globalAlpha = 0.48;
+    ctx.beginPath();
+    ctx.ellipse(2, -16, 15, 4.5, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = scaleDeep;
+    ctx.beginPath();
+    ctx.ellipse(27, -9, 3, 1.8, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Upper crest plate (glows during Atomic Breath!)
+    ctx.fillStyle = spikeFill;
+    ctx.beginPath();
+    ctx.roundRect(-12, -24, 34, 7, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Upper curved razor fangs
+    ctx.fillStyle = '#f8fafc';
+    for (let f = 0; f < 4; f++) {
+      ctx.beginPath();
+      ctx.moveTo(6 + f * 7.5, 6);
+      ctx.lineTo(9 + f * 7.5, 14.5);
+      ctx.lineTo(12 + f * 7.5, 6);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Fierce alien glowing eye
-    ctx.fillStyle = opts.isStunned ? '#fde047' : '#020617';
-    ctx.fillRect(4, -12, 13, 9);
-    ctx.fillStyle = opts.isCharging ? '#c084fc' : '#facc15';
-    ctx.fillRect(6, -10, 9, 5);
+    // Fierce layered alien slit eye!
     ctx.fillStyle = '#020617';
-    ctx.fillRect(10, -10, 3, 5);
-    // Glowing brow ridge
-    ctx.fillStyle = scaleBlue;
-    ctx.fillRect(2, -15, 16, 4);
+    ctx.beginPath();
+    ctx.ellipse(8, -10, 7.5, 5.5, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = spikeGlow === 'blue' ? '#38bdf8' : spikeGlow === 'green' ? '#4ade80' : isTired ? '#f8fafc' : '#fde047';
+    ctx.beginPath();
+    ctx.ellipse(8.5, -10, 5.8, 3.8, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#020617';
+    ctx.beginPath();
+    ctx.ellipse(9.5, -10, 1.3, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Armored angular brow ridge
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -15);
+    ctx.lineTo(16, -12.5);
+    ctx.stroke();
+
+    // Exhausted blue sweat drops when TIRED!
+    if (isTired) {
+      const dOff = (t * 20) % 10;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(-8, -16 + dOff, 2.8, 0, Math.PI * 2);
+      ctx.arc(-15, -6 + ((dOff + 5) % 10), 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
+    ctx.restore();
 
-    // 7. Front arm with huge glowing sharp claws (slashes dynamically!)
+    // 6. Front articulated muscular hind leg (drawn above torso overlap for crisp 3D depth!)
+    drawHindLeg(6, stride, true);
+
+    // 7. Front muscular arm with armored cobalt bracer & wicked glowing curved claws!
     ctx.save();
-    ctx.translate(-2, -62 + breathe);
+    ctx.translate(-2, -62 + breathe + (isTired ? 10 : 0));
     ctx.rotate(0.18 + swing * 1.15);
     ctx.fillStyle = scaleGreen;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(-6, -5, 32, 13, 5);
+    ctx.roundRect(-6, -6, 34, 14, 6);
     ctx.fill();
     ctx.stroke();
-    // Blue forearm bracer scales
-    ctx.fillStyle = scaleBlue;
-    ctx.fillRect(8, -5, 14, 13);
+    // Cobalt forearm bracer
+    ctx.fillStyle = midBlue;
+    ctx.beginPath();
+    ctx.roundRect(8, -6, 15, 14, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = lightBlue;
+    ctx.fillRect(10, -4, 11, 3);
     // Giant wicked razor-sharp claws
-    ctx.fillStyle = clawColor;
     for (let c = 0; c < 3; c++) {
+      ctx.fillStyle = clawColor;
       ctx.beginPath();
-      ctx.moveTo(24, -4 + c * 5);
-      ctx.lineTo(44, -8 + c * 6);
-      ctx.lineTo(26, c * 5 + 2);
+      ctx.moveTo(25, -4 + c * 5);
+      ctx.quadraticCurveTo(38, -9 + c * 5, 48, -7 + c * 7);
+      ctx.lineTo(27, c * 5 + 3);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#22d3ee';
-      ctx.fillRect(31, -5 + c * 5, 5, 2);
-      ctx.fillStyle = clawColor;
+      ctx.fillRect(32, -4 + c * 5, 5, 1.8);
     }
     ctx.restore();
 
@@ -26585,12 +27075,12 @@ export class GameRenderer {
       ctx.strokeStyle = `rgba(56, 189, 248, ${pulse.toFixed(2)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.ellipse(0, -56, 62, 72, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -56, 62, 74, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.strokeStyle = `rgba(192, 132, 252, ${(pulse * 0.85).toFixed(2)})`;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.ellipse(0, -56, 70 + Math.sin(t * 10) * 4, 78, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -56, 70 + Math.sin(t * 10) * 4, 80, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -26614,6 +27104,7 @@ export class GameRenderer {
     const ctx = this.ctx;
     const cx = boss.x + boss.width / 2 - camera.x;
     const footY = boss.y + boss.height - camera.y;
+    const dir = boss.facing === 'right' ? 1 : -1;
 
     // Draw venom globs even if boss falls
     for (const g of boss.venomGlobs) {
@@ -26636,14 +27127,14 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Draw sweeping claw slash arcs
+    // Draw sweeping claw slash arcs (scaled to colossal 1.62x Reptilian!)
     for (const arc of boss.slashArcs) {
       const ax = arc.x - camera.x;
       const ay = arc.y - camera.y;
       const alpha = Math.max(0, arc.life / arc.maxLife);
       ctx.save();
       ctx.translate(ax, ay);
-      ctx.scale(arc.facing === 'left' ? -1 : 1, 1);
+      ctx.scale(arc.facing === 'left' ? -1.55 : 1.55, 1.55);
       ctx.strokeStyle = `rgba(52, 211, 153, ${alpha.toFixed(2)})`;
       ctx.lineWidth = 8 * alpha;
       for (let i = -1; i <= 1; i++) {
@@ -26659,6 +27150,13 @@ export class GameRenderer {
       ctx.restore();
     }
 
+    // Draw Venom Atomic Breath Beam (scaled to colossal 1.62x Cockatrice-sized Reptilian!)
+    const isAtomicCharge = boss.state === 'atomic_charge_1' || boss.state === 'atomic_charge_2';
+    const isAtomicFire = boss.state === 'atomic_fire_1' || boss.state === 'atomic_fire_2';
+    const bossScale = 1.62;
+    const mouthX = cx + dir * Math.round(38 * bossScale);
+    const mouthY = footY - Math.round(86 * bossScale);
+
     if (boss.state === 'defeated') {
       if (boss.defeatTimer < 1.2) {
         const fade = Math.max(0, 1 - boss.defeatTimer / 1.2);
@@ -26670,31 +27168,128 @@ export class GameRenderer {
           jawOpen: 1,
           isHurt: Math.floor(time * 24) % 2 === 0,
           facing: boss.facing,
-          scale: 1 + boss.defeatTimer * 0.12,
+          scale: bossScale + boss.defeatTimer * 0.18,
         });
         ctx.restore();
       }
       return;
     }
 
-    // Ground shadow
+    // Ground shadow matched to colossal 1.62x Reptilian!
     ctx.save();
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.60)';
     ctx.beginPath();
-    ctx.ellipse(cx, footY + 2, 46, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, footY + 3, 86, 14, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.translate(cx, footY);
     GameRenderer.drawReptilianSprite(ctx, {
       time,
       jawOpen: boss.jawOpen,
       clawSwing: boss.clawSwing,
+      tailWhipAngle: boss.tailWhipAngle,
+      spikeGlowColor: boss.spikeGlowColor,
       isHurt: boss.hurtTimer > 0,
       isCharging: boss.state === 'waiting_summons' || boss.state === 'prepare_summon',
+      isTired: boss.state === 'tired',
       isStunned: boss.state === 'stunned',
       facing: boss.facing,
-      scale: 1,
+      scale: bossScale,
     });
     ctx.restore();
+
+    // Glowing Atomic Charge Orb in Mouth
+    if (isAtomicCharge) {
+      const glowBlue = boss.spikeGlowColor === 'blue';
+      const orbR = 20 + Math.sin(time * 28) * 6;
+      ctx.save();
+      ctx.fillStyle = glowBlue ? 'rgba(56, 189, 248, 0.55)' : 'rgba(74, 222, 128, 0.55)';
+      ctx.beginPath();
+      ctx.arc(mouthX, mouthY, orbR + 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = glowBlue ? '#38bdf8' : '#4ade80';
+      ctx.beginPath();
+      ctx.arc(mouthX, mouthY, orbR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(mouthX, mouthY, orbR * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Colossal Venom Atomic Breath Beam blasting the single locked spot!
+    if (isAtomicFire && boss.atomicTargetX !== undefined) {
+      const tx = boss.atomicTargetX - camera.x;
+      const ty = (boss.atomicTargetY ?? boss.arenaFloorY) - camera.y;
+      const alpha = boss.atomicBeamAlpha ?? 1;
+      const glowBlue = boss.spikeGlowColor === 'blue';
+      const outerCol = glowBlue ? 'rgba(56, 189, 248,' : 'rgba(74, 222, 128,';
+      const midCol = glowBlue ? 'rgba(139, 92, 246,' : 'rgba(163, 230, 53,';
+      ctx.save();
+      // Outer energy sheath
+      ctx.strokeStyle = `${outerCol} ${(0.55 * alpha).toFixed(2)})`;
+      ctx.lineWidth = 64 + Math.sin(time * 40) * 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mouthX, mouthY);
+      ctx.lineTo(tx, ty - 6);
+      ctx.stroke();
+      // Mid toxic venom plasma
+      ctx.strokeStyle = `${midCol} ${(0.82 * alpha).toFixed(2)})`;
+      ctx.lineWidth = 38 + Math.cos(time * 36) * 5;
+      ctx.beginPath();
+      ctx.moveTo(mouthX, mouthY);
+      ctx.lineTo(tx, ty - 6);
+      ctx.stroke();
+      // White-hot atomic core
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.95 * alpha).toFixed(2)})`;
+      ctx.lineWidth = 15;
+      ctx.beginPath();
+      ctx.moveTo(mouthX, mouthY);
+      ctx.lineTo(tx, ty - 6);
+      ctx.stroke();
+
+      // Ground detonation splash plume & glowing sparks!
+      ctx.fillStyle = `${outerCol} ${(0.55 * alpha).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(tx, ty, 74, 28, 0, Math.PI, 0, false);
+      ctx.fill();
+      ctx.fillStyle = `rgba(254, 249, 195, ${(0.9 * alpha).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(tx, ty, 38, 14, 0, Math.PI, 0, false);
+      ctx.fill();
+      for (let i = 0; i < 8; i++) {
+        const ang = -Math.PI + ((i + 0.5) / 8) * Math.PI + Math.sin(time * 30 + i) * 0.15;
+        const sr = 34 + ((time * 180 + i * 24) % 54);
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : glowBlue ? '#38bdf8' : '#a3e635';
+        ctx.fillRect(tx + Math.cos(ang) * sr - 3.5, ty + Math.sin(ang) * sr * 0.7 - 3.5, 7, 7);
+      }
+      ctx.restore();
+    }
+
+    // Pulsing "HIT HEAD!" target ring aligned precisely over his lowered skull when TIRED!
+    if (boss.state === 'tired') {
+      const headWorldX = cx + dir * 70;
+      const headWorldY = footY - 101;
+      const ringPulse = 44 + Math.sin(time * 20) * 6;
+      ctx.save();
+      ctx.translate(headWorldX, headWorldY);
+      ctx.strokeStyle = Math.floor(time * 16) % 2 === 0 ? '#ffffff' : '#fde047';
+      ctx.lineWidth = 3.8;
+      ctx.setLineDash([9, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, ringPulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '700 11px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#020617';
+      ctx.lineWidth = 4;
+      ctx.strokeText('HIT HEAD! (3 DMG)', 0, -ringPulse - 12);
+      ctx.fillStyle = Math.floor(time * 16) % 2 === 0 ? '#ffffff' : '#fde047';
+      ctx.fillText('HIT HEAD! (3 DMG)', 0, -ringPulse - 12);
+      ctx.restore();
+    }
   }
 
   public static drawSpaceLizardSprite(
@@ -26820,6 +27415,97 @@ export class GameRenderer {
     }
   }
 
+  // --- Reptilian Countdown: Matching Cockatrice's Massive Arcade Countdown (3.. -> 2.. -> 1.. -> FIGHT !) ---
+  public renderReptilianCountdown(boss: ReptilianBoss, time: number) {
+    if (boss.state !== 'countdown' || !boss.countdownText) return;
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const centerX = w / 2;
+    const centerY = h / 2 - 20;
+
+    ctx.save();
+    const isFight = boss.countdownText.includes('FIGHT');
+    const timer = boss.countdownTimer ?? 1;
+    const phaseProgress = Math.max(0, Math.min(1, 1 - (timer % 1)));
+    const pulseScale = isFight ? (1.0 + Math.sin(time * 25) * 0.12) : (1.35 - phaseProgress * 0.35);
+
+    const vignetteGrad = ctx.createRadialGradient(centerX, centerY, 40, centerX, centerY, Math.min(w * 0.48, 360));
+    vignetteGrad.addColorStop(0, isFight ? 'rgba(16, 185, 129, 0.42)' : 'rgba(2, 6, 23, 0.68)');
+    vignetteGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = vignetteGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    const waveRadius = isFight ? ((time * 220) % 240) : (phaseProgress * 150);
+    ctx.strokeStyle = isFight ? '#34d399' : (boss.countdownText === '1..' ? '#ef4444' : (boss.countdownText === '2..' ? '#38bdf8' : '#facc15'));
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, waveRadius + 30, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const bannerW = isFight ? 360 : 220;
+    const bannerH = isFight ? 104 : 96;
+    const bx = centerX - bannerW / 2;
+    const by = centerY - bannerH / 2;
+
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(bx - 4, by - 4, bannerW + 8, bannerH + 8);
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(bx - 4, by - 4, bannerW + 8, bannerH + 8);
+
+    const bannerGrad = ctx.createLinearGradient(bx, by, bx, by + bannerH);
+    if (isFight) {
+      bannerGrad.addColorStop(0, '#065f46');
+      bannerGrad.addColorStop(0.5, '#0c4a6e');
+      bannerGrad.addColorStop(1, '#090d16');
+    } else {
+      bannerGrad.addColorStop(0, '#0f172a');
+      bannerGrad.addColorStop(0.5, '#064e3b');
+      bannerGrad.addColorStop(1, '#090d16');
+    }
+    ctx.fillStyle = bannerGrad;
+    ctx.fillRect(bx, by, bannerW, bannerH);
+
+    ctx.strokeStyle = isFight ? '#34d399' : '#38bdf8';
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(bx, by, bannerW, bannerH);
+
+    [
+      [bx, by],
+      [bx + bannerW - 8, by],
+      [bx, by + bannerH - 8],
+      [bx + bannerW - 8, by + bannerH - 8],
+    ].forEach(([cx, cy]) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx, cy, 8, 8);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(cx + 2, cy + 2, 4, 4);
+    });
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = isFight ? '900 48px "Silkscreen", monospace' : '900 58px "Silkscreen", monospace';
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.scale(pulseScale, pulseScale);
+    ctx.fillStyle = '#090d16';
+    ctx.fillText(boss.countdownText, 4, 4);
+    if (isFight) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(boss.countdownText, 2, 2);
+      ctx.fillStyle = '#a7f3d0';
+      ctx.fillText(boss.countdownText, 0, 0);
+    } else {
+      ctx.fillStyle = boss.countdownText === '1..' ? '#ef4444' : (boss.countdownText === '2..' ? '#38bdf8' : '#34d399');
+      ctx.fillText(boss.countdownText, 0, 0);
+    }
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // --- Reptilian Boss Bar: Styled EXACTLY like The Cockatrice King's Gilded 10-Cube Boss Bar! ---
   public renderReptilianBossBar(
     boss: ReptilianBoss,
     zlorps: ZlorpEnemy[] | undefined,
@@ -26829,75 +27515,129 @@ export class GameRenderer {
     if (!boss.activated || boss.state === 'defeated') return;
     const ctx = this.ctx;
     const w = this.canvas.width;
-    const barW = Math.min(620, w - 40);
-    const barH = 22;
+
+    // Exact Cockatrice proportions & generous spacing!
+    const barW = Math.min(680, w - 36);
+    const barH = 26;
     const barX = (w - barW) / 2;
     const barY = 38;
 
     ctx.save();
 
-    // Outer emerald-blue glow frame
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
-    ctx.fillRect(barX - 18, barY - 14, barW + 36, barH + 28);
+    // 1. Radiant Outer Glow matching Cockatrice's layered glow frame
+    ctx.fillStyle = boss.phase === 2 ? 'rgba(56, 189, 248, 0.2)' : 'rgba(16, 185, 129, 0.18)';
+    ctx.fillRect(barX - 24, barY - 18, barW + 48, barH + 36);
+    ctx.fillStyle = boss.phase === 2 ? 'rgba(168, 85, 247, 0.24)' : 'rgba(250, 204, 21, 0.22)';
+    ctx.fillRect(barX - 15, barY - 11, barW + 30, barH + 22);
 
-    ctx.fillStyle = '#020617';
-    ctx.fillRect(barX - 8, barY - 5, barW + 16, barH + 10);
-    ctx.strokeStyle = '#34d399';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(barX - 8, barY - 5, barW + 16, barH + 10);
-    ctx.strokeStyle = '#2563eb';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(barX - 6, barY - 3, barW + 12, barH + 6);
-
-    // Title
-    ctx.textAlign = 'center';
-    ctx.font = '700 12px "Silkscreen", monospace';
-    ctx.strokeStyle = '#020617';
+    // 2. Heavy Obsidian & Gilded Frame
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(barX - 10, barY - 6, barW + 20, barH + 12);
+    ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 3.5;
-    const title = boss.phase === 2 ? 'THE REPTILIAN · ENRAGED' : 'THE REPTILIAN';
-    ctx.strokeText(title, w / 2, barY - 11);
-    ctx.fillStyle = boss.phase === 2 ? '#38bdf8' : '#34d399';
-    ctx.fillText(title, w / 2, barY - 11);
+    ctx.strokeRect(barX - 10, barY - 6, barW + 20, barH + 12);
 
-    // HP Fill (40 Hearts)
-    const ratio = Math.max(0, Math.min(1, boss.health / boss.maxHealth));
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(barX, barY, barW, barH);
-    const fillGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
-    fillGrad.addColorStop(0, '#059669');
-    fillGrad.addColorStop(0.55, '#10b981');
-    fillGrad.addColorStop(1, '#2563eb');
-    ctx.fillStyle = fillGrad;
-    ctx.fillRect(barX, barY, Math.round(barW * ratio), barH);
+    // Inner emerald-cobalt filigree rim
+    ctx.strokeStyle = boss.phase === 2 ? '#38bdf8' : '#059669';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(barX - 8, barY - 4, barW + 16, barH + 8);
 
-    // Crisp 10-segment ticks (each = 4 Hearts)
-    ctx.strokeStyle = 'rgba(2, 6, 23, 0.72)';
-    ctx.lineWidth = 2;
-    for (let i = 1; i < 10; i++) {
-      const tx = barX + (barW * i) / 10;
+    // Corner Pixel Gold Jewels with Reflections
+    [
+      [barX - 9, barY - 5],
+      [barX + barW + 3, barY - 5],
+      [barX - 9, barY + barH + 1],
+      [barX + barW + 3, barY + barH + 1],
+    ].forEach(([cx, cy]) => {
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(cx, cy, 6, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx + 1, cy + 1, 2, 2);
+    });
+
+    // 3. Middle Top Title with flanking jewel accents (matching Cockatrice!)
+    ctx.textAlign = 'center';
+    ctx.font = '700 13px "Silkscreen", monospace';
+    const titleText = boss.phase === 2 ? 'The Reptilian · Enraged' : 'The Reptilian';
+    const titleFill = boss.phase === 2 ? '#38bdf8' : '#34d399';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText(titleText, w / 2, barY - 14);
+    ctx.fillStyle = '#090d16';
+    ctx.fillText(titleText, w / 2 + 2, barY - 12);
+    ctx.fillStyle = titleFill;
+    ctx.fillText(titleText, w / 2, barY - 14);
+
+    const titleWidth = ctx.measureText(titleText).width;
+    const gemY = barY - 18;
+    [w / 2 - titleWidth / 2 - 14, w / 2 + titleWidth / 2 + 14].forEach(gx => {
+      ctx.fillStyle = '#facc15';
       ctx.beginPath();
-      ctx.moveTo(tx, barY);
-      ctx.lineTo(tx, barY + barH);
-      ctx.stroke();
+      ctx.arc(gx, gemY, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = boss.phase === 2 ? '#c084fc' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(gx, gemY, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 4. Health Bar Track with 10 Distinct 3D Beveled Health Cubes (Each Cube = 4 HP of 40 Max HP!)
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(barX, barY, barW, barH);
+
+    const totalCubes = 10;
+    const hpPerCube = boss.maxHealth / totalCubes;
+    const cubeGap = 3;
+    const totalGapsWidth = (totalCubes - 1) * cubeGap;
+    const cubeW = (barW - 8 - totalGapsWidth) / totalCubes;
+    const cubeH = barH - 8;
+    const cubeStartY = barY + 4;
+    const cubeStartX = barX + 4;
+
+    const shownHealth = boss.displayHealth !== undefined ? boss.displayHealth : boss.health;
+    for (let c = 0; c < totalCubes; c++) {
+      const cx = cubeStartX + c * (cubeW + cubeGap);
+      const cubeMinHP = c * hpPerCube;
+      const cubeFraction = Math.max(0, Math.min(1, (shownHealth - cubeMinHP) / hpPerCube));
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(cx, cubeStartY, cubeW, cubeH);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx, cubeStartY, cubeW, cubeH);
+
+      if (cubeFraction > 0) {
+        const fillCubeW = cubeW * cubeFraction;
+        const topColor = boss.phase === 2 ? '#38bdf8' : '#34d399';
+        const botColor = boss.phase === 2 ? '#2563eb' : '#047857';
+        ctx.fillStyle = botColor;
+        ctx.fillRect(cx, cubeStartY, fillCubeW, cubeH);
+        ctx.fillStyle = topColor;
+        ctx.fillRect(cx, cubeStartY, fillCubeW, Math.ceil(cubeH * 0.55));
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.fillRect(cx, cubeStartY, fillCubeW, 2.5);
+        ctx.fillRect(cx, cubeStartY, 2, cubeH);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.fillRect(cx, cubeStartY + cubeH - 2, fillCubeW, 2);
+        if (cubeFraction >= 0.8) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(cx + 3, cubeStartY + 3, 2, 2);
+        }
+      }
     }
 
-    // Numeric HP & Beak rule
-    ctx.font = '700 10px "Silkscreen", monospace';
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#020617';
-    ctx.lineWidth = 2.5;
-    const hpText = `${Math.ceil(boss.health)} / ${boss.maxHealth} HP  •  BEAK ONLY (3 DMG)`;
-    ctx.strokeText(hpText, w / 2, barY + barH - 7);
-    ctx.fillText(hpText, w / 2, barY + barH - 7);
-
-    // Urgent Minion Summon Countdown Bar!
+    // 5. Crisp contextual sub-bar / prompt below the 10 health cubes
+    const subY = barY + barH + 14;
     if (boss.state === 'waiting_summons') {
       const aliveZlorps = (zlorps || []).filter(z => z.fromBossSummon && z.state !== 'defeated').length;
       const aliveLizards = (lizards || []).filter(l => l.fromBossSummon && l.state !== 'defeated').length;
       const totalLeft = aliveZlorps + aliveLizards;
       const subW = Math.min(440, w - 60);
       const subX = (w - subW) / 2;
-      const subY = barY + barH + 14;
       const timerRatio = Math.max(0, Math.min(1, boss.summonTimer / Math.max(0.1, boss.maxSummonTime)));
       const urgent = boss.summonTimer < 5 && Math.floor(time * 8) % 2 === 0;
 
@@ -26911,15 +27651,30 @@ export class GameRenderer {
 
       ctx.font = '700 9px "Silkscreen", monospace';
       ctx.fillStyle = '#fef08a';
-      ctx.fillText(
-        `DEFEAT MINIONS (${totalLeft} LEFT) — ${boss.summonTimer.toFixed(1)}s`,
-        w / 2,
-        subY + 12
-      );
+      ctx.fillText(`DEFEAT MINIONS (${totalLeft} LEFT) — ${boss.summonTimer.toFixed(1)}s`, w / 2, subY + 12);
+    } else if (boss.state === 'tired') {
+      ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 3.5;
+      const msg = '★ TIRED! HIT HIS HEAD WITH BEAK (3 DMG) ★';
+      ctx.strokeText(msg, w / 2, subY + 8);
+      ctx.fillStyle = Math.floor(time * 10) % 2 === 0 ? '#fde047' : '#ffffff';
+      ctx.fillText(msg, w / 2, subY + 8);
+    } else if (boss.state === 'atomic_charge_1' || boss.state === 'atomic_charge_2' || boss.state === 'atomic_fire_1' || boss.state === 'atomic_fire_2') {
+      ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 3.5;
+      const msg = '⚡ VENOM ATOMIC BREATH — DODGE THE SPOT! ⚡';
+      ctx.strokeText(msg, w / 2, subY + 8);
+      ctx.fillStyle = boss.spikeGlowColor === 'blue' ? '#38bdf8' : '#4ade80';
+      ctx.fillText(msg, w / 2, subY + 8);
     } else if (boss.state === 'stunned') {
       ctx.font = '700 10px "Silkscreen", monospace';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 3.5;
+      ctx.strokeText('★ STUNNED — PECK WITH BEAK NOW! (3 DMG) ★', w / 2, subY + 8);
       ctx.fillStyle = '#fde047';
-      ctx.fillText('★ STUNNED — PECK WITH BEAK NOW! (3 DMG) ★', w / 2, barY + barH + 22);
+      ctx.fillText('★ STUNNED — PECK WITH BEAK NOW! (3 DMG) ★', w / 2, subY + 8);
     }
 
     ctx.restore();

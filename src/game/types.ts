@@ -967,7 +967,7 @@ export interface ZlorpEnemy {
   health: number;
   maxHealth: number;
   speed: number;
-  state: 'patrol' | 'alert' | 'windup' | 'hurt' | 'defeated';
+  state: 'patrol' | 'alert' | 'chase' | 'windup' | 'hurt' | 'defeated';
   mouthOpen: number;       // 0..1 opens wide when player is close or spitting
   animTimer: number;
   spitCooldown: number;
@@ -989,7 +989,7 @@ export interface SpaceLizardMinion {
   health: number;
   maxHealth: number;
   speed: number;
-  state: 'chase' | 'bite_windup' | 'biting' | 'hurt' | 'defeated';
+  state: 'patrol' | 'chase' | 'bite_windup' | 'biting' | 'hurt' | 'defeated';
   stateTimer: number;
   biteCooldown: number;
   hurtTimer: number;
@@ -1025,27 +1025,43 @@ export interface ReptilianBoss {
   arenaFloorY: number;
   health: number;
   maxHealth: number;
+  displayHealth?: number;
   phase: 1 | 2;
   facing: 'left' | 'right';
   activated: boolean;
   state:
     | 'dormant'
     | 'roar_intro'
+    | 'countdown'
     | 'idle'
     | 'stalk'
     | 'prepare_claw'
     | 'clawing'
+    | 'prepare_bite'
+    | 'biting'
+    | 'prepare_tail_whip'
+    | 'tail_whipping'
     | 'prepare_venom'
     | 'spitting_venom'
+    | 'atomic_charge_1'
+    | 'atomic_fire_1'
+    | 'atomic_charge_2'
+    | 'atomic_fire_2'
     | 'prepare_summon'
     | 'waiting_summons'
     | 'summon_doom_blast'
+    | 'tired'
     | 'stunned'
     | 'hurt'
     | 'defeated';
   stateTimer: number;
   attackCooldown: number;
   attackPatternIndex: number;
+  attacksSinceTired: number;
+  tiredHitLanded?: boolean;
+  lastAttackKind?: string;
+  countdownText?: string;
+  countdownTimer?: number;
   summonTimer: number;
   maxSummonTime: number;
   summonKind: 'zlorps' | 'lizards' | 'both';
@@ -1055,6 +1071,13 @@ export interface ReptilianBoss {
   animTimer: number;
   jawOpen: number;
   clawSwing: number;
+  tailWhipAngle?: number;
+  biteLungeDir?: 1 | -1;
+  spikeGlowColor?: 'blue' | 'green' | null;
+  atomicTargetX?: number;
+  atomicTargetY?: number;
+  atomicShotNumber?: 1 | 2;
+  atomicBeamAlpha?: number;
   slashArcs: { x: number; y: number; facing: 'left' | 'right'; life: number; maxLife: number }[];
   venomGlobs: ReptilianVenomGlob[];
   doomShockwaveTimer: number;

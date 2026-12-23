@@ -814,15 +814,6 @@ export default function App() {
         },
         onLevelClear: (completedLevelId, earnedCoins) => {
           flushLocalSave();
-          const latestSave = saveDataRef.current;
-          const isAdultPlayer = engineRef.current?.player.stage === 'adult' || (latestSave.unlockedLevel || 1) >= 20;
-          const isSeamlessAdultReplay = Boolean(
-            isAdultPlayer &&
-            (latestSave.hasFinishedEntireGame ||
-              (latestSave.hasCompletedGame &&
-                ((latestSave.unlockedLevel || 1) >= 45 || completedLevelId < (latestSave.unlockedLevel || 1))))
-          );
-
           updateSaveData(prev => {
             const nextLvl = Math.min(60, Math.max(prev.unlockedLevel, completedLevelId + 1));
             return {
@@ -830,7 +821,7 @@ export default function App() {
               unlockedLevel: nextLvl,
               totalCoins: prev.totalCoins + earnedCoins,
               hasCompletedGame: prev.hasCompletedGame || completedLevelId >= 30,
-              hasFinishedEntireGame: prev.hasFinishedEntireGame || completedLevelId >= 45,
+              hasFinishedEntireGame: prev.hasFinishedEntireGame || completedLevelId >= 60,
               armor: 'none',
               sword: engineRef.current?.swordType === 'iron' && completedLevelId === 30 ? 'iron' : 'none',
               hasShield: engineRef.current?.hasShield || (completedLevelId < 31 ? prev.hasShield : false),
@@ -838,32 +829,6 @@ export default function App() {
             };
           });
           setCoinsEarned(earnedCoins);
-
-          // Stage 46 rocket blastoff transitions seamlessly straight into Stage 47 (The Alien Wasteland)!
-          if (completedLevelId === 46) {
-            queueMicrotask(() => {
-              initLevelEngineRef.current(47);
-              setScreen('PLAYING');
-            });
-            return;
-          }
-
-          // When replaying the game as an adult after finishing it, skip the big Level Clear modal,
-          // Evolution popups, and Next World loading screen — advance straight into the next level!
-          // If the Cockatrice boss (Level 30) was already defeated in this run, skip straight past Level 30 to Level 31!
-          if (isSeamlessAdultReplay && completedLevelId < 60) {
-            const nextLvl = (completedLevelId === 29 && latestSave.hasCompletedGame) ? 31 : completedLevelId + 1;
-            if (completedLevelId === 30) {
-              // After defeating the Cockatrice boss, fade to black and automatically visit Sam's Shop before entering Level 31!
-              transitionToPostBossShopRef.current(nextLvl);
-              return;
-            }
-            queueMicrotask(() => {
-              initLevelEngineRef.current(nextLvl);
-              setScreen('PLAYING');
-            });
-            return;
-          }
 
           // Route evolution milestones (9 -> 10 Juvenile, 19 -> 20 Adult) directly to EVOLUTION,
           // and all other cleared stages directly to LEVEL_CLEAR (no percentage loading modal)
@@ -890,7 +855,7 @@ export default function App() {
             isAdultPlayer &&
             (latestSave.hasFinishedEntireGame ||
               (latestSave.hasCompletedGame &&
-                ((latestSave.unlockedLevel || 1) >= 45 || levelId < (latestSave.unlockedLevel || 1))))
+                ((latestSave.unlockedLevel || 1) >= 60 || levelId < (latestSave.unlockedLevel || 1))))
           );
 
           updateSaveData(prev => {
@@ -926,7 +891,7 @@ export default function App() {
             unlockedLevel: Math.min(60, Math.max(prev.unlockedLevel, levelId === 45 ? 46 : levelId + 1)),
             totalCoins: prev.totalCoins + earnedCoins,
             hasCompletedGame: true,
-            hasFinishedEntireGame: prev.hasFinishedEntireGame || levelId >= 45,
+            hasFinishedEntireGame: prev.hasFinishedEntireGame || levelId >= 60,
             dailyChallenges: incrementDailyChallengeProgress(prev.dailyChallenges, 'levels_cleared', 1),
           }));
           setCoinsEarned(earnedCoins);
@@ -1225,7 +1190,7 @@ export default function App() {
       isAdultPlayer &&
       (latestSave.hasFinishedEntireGame ||
         (latestSave.hasCompletedGame &&
-          ((latestSave.unlockedLevel || 1) >= 45 || activeLevelId < (latestSave.unlockedLevel || 1))))
+          ((latestSave.unlockedLevel || 1) >= 60 || activeLevelId < (latestSave.unlockedLevel || 1))))
     );
 
     // If clicking "CONTINUE ADVENTURE!" on the EVOLUTION screen, show the 1% -> 100% world loading screen first (unless adult replay)!
@@ -1301,6 +1266,9 @@ export default function App() {
     } else if (action === 'respawn' && activeLevelId === 30 && engineRef.current) {
       engineRef.current.respawnAtSamSpot();
       setScreen('PLAYING');
+    } else if (action === 'respawn' && activeLevelId === 60 && engineRef.current?.level.reptilianBoss) {
+      engineRef.current.respawnAtReptilianRealm();
+      setScreen('PLAYING');
     } else {
       initLevelEngine(activeLevelId);
       setScreen('PLAYING');
@@ -1313,9 +1281,13 @@ export default function App() {
     setScreen('RESTART_LOADING');
   }, []);
 
-  // Respawn handler -> shows heavenly Clouds of Heaven loading screen (Level 30 returns to Sam's weapon spot)
+  // Respawn handler -> shows heavenly Clouds of Heaven loading screen (Level 30 returns to Sam's weapon spot; Level 60 returns straight to Reptilian's Realm with countdown!)
   const handleRespawn = useCallback(() => {
-    pendingRestartActionRef.current = activeLevelId === 30 ? 'respawn' : 'level';
+    const inReptilianRealm =
+      activeLevelId === 60 &&
+      Boolean(engineRef.current?.level.reptilianBoss?.activated) &&
+      engineRef.current?.level.reptilianBoss?.state !== 'defeated';
+    pendingRestartActionRef.current = activeLevelId === 30 || inReptilianRealm ? 'respawn' : 'level';
     setScreen('RESTART_LOADING');
   }, [activeLevelId]);
 
@@ -1718,7 +1690,7 @@ export default function App() {
       const currLvl = LEVELS.find(l => l.id === activeLevelId);
       const nextLvl = LEVELS.find(l => l.id === activeLevelId + 1);
       const isWorldBoundaryOrGameEnd =
-        activeLevelId >= 45 || !nextLvl || (currLvl && nextLvl.world !== currLvl.world);
+        activeLevelId >= 60 || !nextLvl || (currLvl && nextLvl.world !== currLvl.world);
       if (!isWorldBoundaryOrGameEnd) {
         triggerAdInterstitial(
           'achievement_level_clear',
@@ -2291,6 +2263,7 @@ export default function App() {
             engine.level.spaceLizards,
             engine.time
           );
+          renderer.renderReptilianCountdown(engine.level.reptilianBoss, engine.time);
         }
 
         // Sync HUD state ONLY when values actually change (prevents unnecessary 60fps React re-checks)
