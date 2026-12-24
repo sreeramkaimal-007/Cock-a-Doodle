@@ -14,7 +14,7 @@ export interface GameEngineCallbacks {
   onVictory: (totalCoins: number) => void;
   onEvolution: (stage: 'juvenile' | 'teen' | 'adult') => void;
   onStatsUpdate: (health: number, coins: number, stage: PlayerState['stage'], armor?: ArmorType, sword?: SwordType, hasShield?: boolean) => void;
-  onActionStat?: (statType: 'enemiesDefeated' | 'trapsTriggered' | 'projectilesDeflected' | 'levelsClearedWithoutDamage' | 'visitedCoopEvolved') => void;
+  onActionStat?: (statType: 'enemiesDefeated' | 'deaths' | 'trapsTriggered' | 'projectilesDeflected' | 'levelsClearedWithoutDamage' | 'visitedCoopEvolved') => void;
   onSaveDataUpdate?: (patch: Partial<SaveData>) => void;
   onEnemyEncountered?: (enemyId: string) => void;
   onEnemyDefeated?: (enemyId: string) => void;
@@ -2095,6 +2095,7 @@ export class GameEngine {
       if (this.player.health <= 0) {
         if (this.saveData.upgrades?.reviveToken && !this.reviveTokenUsed) {
           this.reviveTokenUsed = true;
+          this.callbacks.onActionStat?.('deaths');
           this.player.health = this.player.maxHealth;
           this.player.poisonTimer = 0;
           this.player.poisonMaxDuration = 0;
@@ -8282,6 +8283,7 @@ export class GameEngine {
 
   private startDeathAnimation(cause: DeathCause, hurtEffect: PlayerHurtEffect, dir: number) {
     if (this.player.isDying) return;
+    this.callbacks.onActionStat?.('deaths');
     const dur = hurtEffect === 'electrocuted' ? 1.05 : hurtEffect === 'falling' ? 0.5 : 0.85;
     this.player.isDying = true;
     this.player.deathCause = cause;
@@ -8365,6 +8367,7 @@ export class GameEngine {
     if (this.player.health <= 0) {
       if (this.saveData.upgrades?.reviveToken && !this.reviveTokenUsed) {
         this.reviveTokenUsed = true;
+        this.callbacks.onActionStat?.('deaths');
         this.player.health = this.player.maxHealth;
         this.player.invulnerableTimer = 2.5;
         audio.playEvolution();
@@ -8406,6 +8409,7 @@ export class GameEngine {
     if (this.player.health <= 0) {
       if (this.saveData.upgrades?.reviveToken && !this.reviveTokenUsed) {
         this.reviveTokenUsed = true;
+        this.callbacks.onActionStat?.('deaths');
         this.player.health = this.player.maxHealth;
         this.player.invulnerableTimer = 2.5;
         this.player.isFallingToDeath = false;

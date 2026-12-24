@@ -1215,6 +1215,7 @@ export interface SaveData {
   dailyChallenges?: DailyChallengesSave;
   stats?: {
     enemiesDefeated?: number;
+    deaths?: number;
     trapsTriggered?: number;
     projectilesDeflected?: number;
     levelsClearedWithoutDamage?: number;
@@ -1233,8 +1234,10 @@ export interface SaveData {
   activatedCheckpointIds?: string[];
   openedChestIds?: string[];
   defeatedWorldEnemyIds?: string[];
+  discoveredWorlds?: number[];
   encounteredEnemies?: string[];
   enemyDefeatCounts?: Record<string, number>;
+  bestiarySoundsPlayed?: string[];
   unlockedEmotes?: EmoteId[];
   hasBrush?: boolean;
   hasAxe?: boolean;

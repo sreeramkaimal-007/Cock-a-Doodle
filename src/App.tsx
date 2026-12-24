@@ -7,7 +7,7 @@ import { loadSaveData, saveSaveData, clearSaveData } from './game/storage';
 import { getSampleById } from './game/samples';
 import { audio } from './game/audio';
 import { LEVELS } from './game/levels';
-import { getBadgesWithStatus } from './game/quests';
+import { getBadgesWithStatus, VALID_BADGE_IDS } from './game/quests';
 import {
   incrementDailyChallengeProgress,
   normalizeDailyChallengesSave,
@@ -171,8 +171,8 @@ export default function App() {
               : prev.unlockedSwords,
             unlockedBadges: Array.isArray(remote.unlockedBadges)
               ? Array.from(new Set([...(prev.unlockedBadges || []), ...remote.unlockedBadges.filter((b: unknown) => typeof b === 'string')]))
-                  .filter(b => b !== 'golden_crest' && b !== 'diamond_hero')
-              : prev.unlockedBadges,
+                  .filter(b => VALID_BADGE_IDS.has(b))
+              : (prev.unlockedBadges || []).filter(b => VALID_BADGE_IDS.has(b)),
             hasShield: remote.hasShield !== undefined ? Boolean(remote.hasShield) : prev.hasShield,
             hasAxe: remote.hasAxe !== undefined ? Boolean(remote.hasAxe) : prev.hasAxe,
             hasBrush: remote.hasBrush !== undefined ? Boolean(remote.hasBrush) : prev.hasBrush,
@@ -527,7 +527,7 @@ export default function App() {
       new Set(['copper_crest', ...(next.unlockedCombArmors || []).filter(c => UNLOCKABLE_COMB_ARMORS.includes(c as Exclude<CombArmorType, 'none'>))])
     ).slice(0, 10);
     const safeUnlockedSwords = (next.unlockedSwords || []).includes('iron') || safeSword === 'iron' ? ['iron'] : [];
-    const safeUnlockedBadges = Array.from(new Set((next.unlockedBadges || []).filter(b => typeof b === 'string' && b.length > 0 && b.length <= 64 && b !== 'golden_crest' && b !== 'diamond_hero'))).slice(0, 50);
+    const safeUnlockedBadges = Array.from(new Set((next.unlockedBadges || []).filter(b => typeof b === 'string' && VALID_BADGE_IDS.has(b))));
     const safeProfile = sanitizeProfileCustomization({
       displayName: next.displayName || auth.currentUser.displayName || '',
       profileAvatarPixels: next.profileAvatarPixels,
@@ -764,6 +764,17 @@ export default function App() {
     hudSyncRef.current.poisonKind = 'venom';
 
     const currentSave = { ...saveDataRef.current };
+    const enteredWorld = LEVELS.find(l => l.id === levelId)?.world;
+    if (enteredWorld && enteredWorld >= 1 && enteredWorld <= 10) {
+      updateSaveData(prev => {
+        const existing = prev.discoveredWorlds || [];
+        if (existing.includes(enteredWorld)) return prev;
+        return {
+          ...prev,
+          discoveredWorlds: [...existing, enteredWorld],
+        };
+      });
+    }
     currentSave.armor = 'none';
     currentSave.unlockedArmors = [];
     // When starting a new run or entering level 1, only reset equipment if player is not an evolved chicken!
@@ -1008,6 +1019,18 @@ export default function App() {
   }, [updateSaveData, updateMusicForLevel, flushLocalSave]);
 
   initLevelEngineRef.current = initLevelEngine;
+
+  const handleBestiarySoundPlayed = useCallback((soundKey: string) => {
+    if (!soundKey) return;
+    updateSaveData(prev => {
+      const existing = prev.bestiarySoundsPlayed || [];
+      if (existing.includes(soundKey)) return prev;
+      return {
+        ...prev,
+        bestiarySoundsPlayed: [...existing, soundKey],
+      };
+    });
+  }, [updateSaveData]);
 
   const pendingRestartActionRef = useRef<'level' | 'new_run' | 'respawn'>('level');
 
@@ -2562,6 +2585,7 @@ export default function App() {
         onChangeDifficulty={handleChangeDifficulty}
         onSellSamples={handleSellSamples}
         onUnlockSampler={handleUnlockSampler}
+        onBestiarySoundPlayed={handleBestiarySoundPlayed}
         currentUser={currentUser}
         onLogOut={handleLogOut}
         onOpenProfileCustomizer={() => {

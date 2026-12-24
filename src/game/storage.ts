@@ -3,6 +3,7 @@ import { CHICKEN_SKINS } from './skins';
 import { normalizeDailyChallengesSave } from './dailyChallenges';
 import { isValidCombArmor, UNLOCKABLE_COMB_ARMORS } from './combArmor';
 import { DEFAULT_PROFILE_CUSTOMIZATION, sanitizeProfileCustomization } from './profile';
+import { VALID_BADGE_IDS } from './quests';
 
 const SAVE_KEY = 'chick_jumpers_save_v1';
 
@@ -33,8 +34,10 @@ const DEFAULT_SAVE: SaveData = {
   activatedCheckpointIds: [],
   openedChestIds: [],
   defeatedWorldEnemyIds: [],
+  discoveredWorlds: [],
   encounteredEnemies: [],
   enemyDefeatCounts: {},
+  bestiarySoundsPlayed: [],
   unlockedEmotes: ['squawk'],
   hasBrush: false,
   hasAxe: false,
@@ -117,11 +120,17 @@ export function loadSaveData(): SaveData {
           : 1,
       claimedQuests: parsed.claimedQuests && typeof parsed.claimedQuests === 'object' ? parsed.claimedQuests : {},
       unlockedBadges: Array.isArray(parsed.unlockedBadges)
-        ? parsed.unlockedBadges.filter((b: unknown) => b !== 'golden_crest' && b !== 'diamond_hero')
+        ? Array.from(new Set(parsed.unlockedBadges.filter((b: unknown): b is string => typeof b === 'string' && VALID_BADGE_IDS.has(b))))
         : [],
       dailyChallenges: normalizeDailyChallengesSave(parsed.dailyChallenges),
-      stats: parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {
+      stats: parsed.stats && typeof parsed.stats === 'object' ? {
+        ...parsed.stats,
+        deaths: typeof parsed.stats.deaths === 'number' && Number.isFinite(parsed.stats.deaths)
+          ? Math.max(0, Math.floor(parsed.stats.deaths))
+          : 0,
+      } : {
         enemiesDefeated: 0,
+        deaths: 0,
         trapsTriggered: 0,
         projectilesDeflected: 0,
         levelsClearedWithoutDamage: 0,
@@ -139,8 +148,14 @@ export function loadSaveData(): SaveData {
       activatedCheckpointIds: Array.isArray(parsed.activatedCheckpointIds) ? parsed.activatedCheckpointIds : [],
       openedChestIds: Array.isArray(parsed.openedChestIds) ? parsed.openedChestIds : [],
       defeatedWorldEnemyIds: Array.isArray(parsed.defeatedWorldEnemyIds) ? parsed.defeatedWorldEnemyIds.filter((id: unknown) => typeof id === 'string') : [],
+      discoveredWorlds: Array.isArray(parsed.discoveredWorlds)
+        ? Array.from(new Set(parsed.discoveredWorlds.filter((w: unknown): w is number => typeof w === 'number' && Number.isInteger(w) && w >= 1 && w <= 10)))
+        : [],
       encounteredEnemies: Array.isArray(parsed.encounteredEnemies) ? parsed.encounteredEnemies.filter((id: unknown) => typeof id === 'string') : [],
       enemyDefeatCounts: parsed.enemyDefeatCounts && typeof parsed.enemyDefeatCounts === 'object' ? parsed.enemyDefeatCounts : {},
+      bestiarySoundsPlayed: Array.isArray(parsed.bestiarySoundsPlayed)
+        ? Array.from(new Set(parsed.bestiarySoundsPlayed.filter((s: unknown): s is string => typeof s === 'string' && s.length > 0 && s.length <= 64)))
+        : [],
       unlockedEmotes: Array.isArray(parsed.unlockedEmotes)
         ? Array.from(new Set(['squawk', ...parsed.unlockedEmotes.filter((id: unknown) => typeof id === 'string')])) as SaveData['unlockedEmotes']
         : ['squawk'],

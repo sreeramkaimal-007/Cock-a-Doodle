@@ -1,4 +1,8 @@
 import { SaveData, QuestItem, BadgeItem } from './types';
+import { CHICKEN_SKINS } from './skins';
+import { EMOTES, isEmoteUnlocked } from './emotes';
+import { LEVELS } from './levels';
+import { BESTIARY_ENTRIES, getEncounteredBestiarySet } from './bestiary';
 
 export interface QuestDefinition {
   id: string;
@@ -151,89 +155,189 @@ export const QUEST_DEFINITIONS: QuestDefinition[] = [
   { id: 'plumage_own', title: 'Dazzling Aura', description: 'Acquire Golden Plumage charm in shop', target: 1, rewardCoins: 75, icon: 'crown', getProgress: s => (s.upgrades?.goldenPlumage ? 1 : 0) },
 ];
 
-// ─── BADGE DEFINITIONS (INCLUDING 5 SUPER SECRET BADGES) ───
+// ─── BADGE DEFINITIONS (4 BRONZE + 4 SILVER BADGES) ───
 export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
-  // ── Standard Badges ──
-  { id: 'the_hatchling', title: 'The Hatchling', description: 'Cracked out of the egg and began the grand journey', icon: 'chick', tier: 'bronze' },
-  { id: 'corn_nibbler', title: 'Pellet Nibbler', description: 'Collected your first golden Pellet Coin', icon: 'money', tier: 'bronze' },
-  { id: 'predator_bane', title: 'Predator Bane', description: 'Slain your first wild predator in the wild trails', icon: 'sword', tier: 'silver' },
-  { id: 'iron_feather', title: 'Iron Blade', description: 'Wielded Silkie Sam’s forged Iron Sword against the Cockatrice', icon: 'sword', tier: 'silver' },
-  { id: 'aegis_master', title: 'Aegis Master', description: 'Shield-deflected a lethal boss fireball back to stun it', icon: 'shield', tier: 'gold' },
-  { id: 'frost_walker', title: 'Frost Walker', description: 'Scaled the snow, dirt, and icicles of World 5', icon: 'snowflake', tier: 'gold' },
-  { id: 'apex_conqueror', title: 'Apex Conqueror', description: 'Vanquished the 200 Hearts Ancient Cockatrice', icon: 'dragon', tier: 'diamond' },
-  { id: 'grand_champion', title: 'Grand Champion', description: 'Mastered all 30 stages and unlocked every secret', icon: 'trophy', tier: 'diamond' },
-
-  // ── Existing Secret Badges ──
-  { id: 'back_home', title: 'Back Home', description: 'Revisited the Level 1 coop as an evolved chicken (Juvenile, Teen, or Adult)', icon: 'coop', tier: 'diamond', isSecret: true },
-  { id: 'feathered_tycoon', title: 'Feathered Tycoon', description: 'Amassed 300+ Pellet Coins in your pouch', icon: 'money', tier: 'gold', isSecret: true },
-  { id: 'daredevil_cluck', title: 'Daredevil Cluck', description: 'Triggered and survived 8 falling temple boulders', icon: 'lightning', tier: 'silver', isSecret: true },
-  { id: 'roadrunner_spirit', title: 'Roadrunner Spirit', description: 'Attained Level 3 Swift Feathers speed boost', icon: 'lightning', tier: 'gold', isSecret: true },
-  { id: 'iron_beak_master', title: 'Iron Beak Master', description: 'Equipped the Iron Beak upgrade to crush predators', icon: 'sword', tier: 'silver', isSecret: true },
-  { id: 'sky_glider', title: 'Sky Glider', description: 'Mastered gentle descent with Fluffy Feathers Glider', icon: 'chick', tier: 'gold', isSecret: true },
-
-  // ── 5 BRAND NEW SUPER SECRET BADGES ──
+  // ── Bronze Badges (Slots 1–4) ──
   {
-    id: 'secret_lost_roost',
-    title: 'The Lost Roost',
-    description: 'Discovered the hidden ancestral coop deep in the wild forest (Level 6)',
-    icon: 'coop',
-    tier: 'diamond',
-    isSecret: true,
-  },
-  {
-    id: 'secret_draconic_parry',
-    title: 'Draconic Deflector',
-    description: 'Deflected 5 dragon fire projectiles in a single battle against the Cockatrice',
-    icon: 'dragon',
-    tier: 'diamond',
-    isSecret: true,
-  },
-  {
-    id: 'secret_golden_egg_hoard',
-    title: 'Golden Egg Hoard',
-    description: 'Amassed a legendary royal treasury of 500+ Pellet Coins',
+    id: 'the_first_coin',
+    title: 'The First Coin',
+    description: 'Collect 1 pellet coin to earn this bronze badge.',
     icon: 'money',
-    tier: 'diamond',
-    isSecret: true,
+    tier: 'bronze',
   },
   {
-    id: 'secret_feathered_pacifist',
-    title: 'Peaceful Plumage',
-    description: 'Cleared a treacherous stage with pure jumping skill without defeating any predators',
+    id: 'the_first_enemy',
+    title: 'The First Enemy',
+    description: 'See your first enemy and slay it to earn this bronze badge.',
+    icon: 'sword',
+    tier: 'bronze',
+  },
+  {
+    id: 'buy_all',
+    title: 'Buy All',
+    description: 'Buy all the upgrades, skins, and emotes to earn this bronze badge.',
+    icon: 'shop',
+    tier: 'bronze',
+  },
+  {
+    id: 'you_died',
+    title: 'You Died',
+    description: 'Die on any occasion—even if a revive saves you—to earn this bronze badge.',
+    icon: 'skull',
+    tier: 'bronze',
+  },
+
+  // ── Silver Badges (Slots 5–8) ──
+  {
+    id: 'growing_up',
+    title: 'Growing Up',
+    description: 'Start growing up into your second stage as a chicken (Juvenile).',
+    icon: 'juvenile',
+    tier: 'silver',
+  },
+  {
+    id: 'biome_discoveries',
+    title: 'Biome Discoveries',
+    description: 'Discover all 10 biomes and worlds across the adventure.',
+    icon: 'coop',
+    tier: 'silver',
+  },
+  {
+    id: 'defeat_all',
+    title: 'Defeat All',
+    description: 'Defeat one type of enemy across 10 worlds (10 distinct enemy types).',
+    icon: 'sword',
+    tier: 'silver',
+  },
+  {
+    id: 'so_noisy',
+    title: 'So Noisy',
+    description: 'Discover all enemies, bosses, wildlife, and plants and play each voice, flora, and hazard sound once.',
     icon: 'sparkles',
-    tier: 'gold',
-    isSecret: true,
-  },
-  {
-    id: 'secret_phoenix_rebirth',
-    title: 'Eternal Rebirth',
-    description: 'Cheated fate and rose from ashes with the sacred Phoenix Feather charm',
-    icon: 'sparkles',
-    tier: 'diamond',
-    isSecret: true,
-  },
-  {
-    id: 'desert_wanderer',
-    title: 'Dune Survivor',
-    description: 'Braved the Desert Lands without your shield and outsmarted swooping Falcons',
-    icon: 'flame',
-    tier: 'gold',
-  },
-  {
-    id: 'peckerin_captain',
-    title: 'Captain of Peckerin Coast',
-    description: 'Chopped timber, built your wooden raft, and conquered the shark-patrolled seas of World 8',
-    icon: 'crown',
-    tier: 'diamond',
-  },
-  {
-    id: 'swamp_survivor',
-    title: 'Lord of The Swamp Lands',
-    description: 'Outsmarted resting Alligators, dodging Crocodiles, Catfish lagoons, and snapping Flytraps in World 9',
-    icon: 'trophy',
-    tier: 'diamond',
+    tier: 'silver',
   },
 ];
+
+export const VALID_BADGE_IDS = new Set<string>(BADGE_DEFINITIONS.map(b => b.id));
+
+export const DEFEAT_ALL_ENEMY_IDS = [
+  'farmer',
+  'wolf',
+  'fox',
+  'snake',
+  'bear',
+  'cockatrice',
+  'falcon',
+  'shark',
+  'crocodile',
+  'alligator',
+  'zlorp',
+  'zlorp_spitter',
+  'space_lizard',
+  'the_reptilian',
+] as const;
+
+export const DEFEAT_ALL_TARGET = 10;
+
+const WORLD_MIN_LEVEL: Record<number, number> = LEVELS.reduce<Record<number, number>>((acc, lvl) => {
+  if (acc[lvl.world] === undefined || lvl.id < acc[lvl.world]) {
+    acc[lvl.world] = lvl.id;
+  }
+  return acc;
+}, {});
+
+export function getDiscoveredWorldsProgress(saveData: SaveData) {
+  const discovered = new Set<number>();
+  for (const w of saveData.discoveredWorlds || []) {
+    if (w >= 1 && w <= 10) discovered.add(w);
+  }
+  const unlockedLevel = saveData.unlockedLevel || 1;
+  for (let w = 1; w <= 10; w++) {
+    const minLvl = WORLD_MIN_LEVEL[w];
+    if (minLvl !== undefined && unlockedLevel >= minLvl) {
+      discovered.add(w);
+    }
+  }
+  return {
+    count: discovered.size,
+    total: 10,
+    allComplete: discovered.size >= 10,
+  };
+}
+
+export function getDefeatAllProgress(saveData: SaveData) {
+  const counts = saveData.enemyDefeatCounts || {};
+  const defeated = DEFEAT_ALL_ENEMY_IDS.filter(id => (counts[id] || 0) >= 1).length;
+  return {
+    defeated: Math.min(DEFEAT_ALL_TARGET, defeated),
+    total: DEFEAT_ALL_TARGET,
+    allComplete: defeated >= DEFEAT_ALL_TARGET,
+  };
+}
+
+const SO_NOISY_REQUIRED_CATEGORIES = new Set(['creature', 'boss', 'wildlife', 'plant']);
+
+export function getSoNoisyRequiredSoundKeys(): string[] {
+  return BESTIARY_ENTRIES.map(entry => `${entry.id}:main`);
+}
+
+export function getSoNoisyProgress(saveData: SaveData) {
+  const discoveredSet = getEncounteredBestiarySet(saveData);
+  const requiredEntries = BESTIARY_ENTRIES.filter(e => SO_NOISY_REQUIRED_CATEGORIES.has(e.category));
+  const entriesDiscovered = requiredEntries.filter(e => discoveredSet.has(e.id)).length;
+  const entriesTotal = requiredEntries.length;
+
+  const requiredSoundKeys = getSoNoisyRequiredSoundKeys();
+  const playedSet = new Set(saveData.bestiarySoundsPlayed || []);
+  const soundsPlayed = requiredSoundKeys.filter(k => playedSet.has(k)).length;
+  const soundsTotal = requiredSoundKeys.length;
+
+  return {
+    entriesDiscovered,
+    entriesTotal,
+    soundsPlayed,
+    soundsTotal,
+    allComplete: entriesDiscovered >= entriesTotal && soundsPlayed >= soundsTotal,
+  };
+}
+
+export function getBuyAllProgress(saveData: SaveData) {
+  const upg = saveData.upgrades || {};
+  const upgradesOwned =
+    ((upg.extraHearts || 0) >= 3 ? 1 : 0) +
+    ((upg.speedBoost || 0) >= 3 ? 1 : 0) +
+    ((upg.jumpBoost || 0) >= 3 ? 1 : 0) +
+    ((upg.luckyCorn || 0) >= 3 ? 1 : 0) +
+    ((upg.ironBeak || 0) >= 3 ? 1 : 0) +
+    (upg.fluffyGlider ? 1 : 0) +
+    (upg.goldenPlumage ? 1 : 0) +
+    (upg.coinMagnet ? 1 : 0) +
+    (upg.reviveToken ? 1 : 0) +
+    (saveData.hasShield ? 1 : 0);
+  const upgradesTotal = 10;
+
+  const ownedSkinsSet = new Set(['classic', ...(saveData.unlockedSkins || [])]);
+  const skinsOwned = CHICKEN_SKINS.filter(skin => ownedSkinsSet.has(skin.id)).length;
+  const skinsTotal = CHICKEN_SKINS.length;
+
+  const emotesOwned = EMOTES.filter(emote => isEmoteUnlocked(emote.id, saveData)).length;
+  const emotesTotal = EMOTES.length;
+
+  const allComplete =
+    upgradesOwned >= upgradesTotal &&
+    skinsOwned >= skinsTotal &&
+    emotesOwned >= emotesTotal;
+
+  return {
+    upgradesOwned,
+    upgradesTotal,
+    skinsOwned,
+    skinsTotal,
+    emotesOwned,
+    emotesTotal,
+    allComplete,
+  };
+}
 
 export function getQuestsWithStatus(saveData: SaveData): QuestItem[] {
   const claimed = saveData.claimedQuests || {};
@@ -257,55 +361,34 @@ export function getQuestsWithStatus(saveData: SaveData): QuestItem[] {
 export function getBadgesWithStatus(saveData: SaveData): BadgeItem[] {
   const unlockedSet = new Set(saveData.unlockedBadges || []);
 
-  // Compute unlock conditions dynamically
+  // Compute unlock conditions dynamically for all 8 badges (4 bronze + 4 silver)
   const isUnlocked = (id: string): boolean => {
     if (unlockedSet.has(id)) return true;
     switch (id) {
-      case 'the_hatchling':
-        return saveData.hasSeenIntro || saveData.unlockedLevel > 1;
-      case 'corn_nibbler':
-        return saveData.totalCoins > 0;
-      case 'predator_bane':
-        return (saveData.stats?.enemiesDefeated || 0) >= 1;
-      case 'iron_feather':
-        return saveData.sword === 'iron' || (saveData.unlockedSwords || []).includes('iron');
-      case 'aegis_master':
-        return (saveData.stats?.projectilesDeflected || 0) >= 1;
-      case 'frost_walker':
-        return saveData.unlockedLevel >= 20;
-      case 'apex_conqueror':
-        return Boolean(saveData.hasCompletedGame);
-      case 'grand_champion':
-        return saveData.unlockedLevel >= 30 && Boolean(saveData.hasCompletedGame);
-      case 'back_home':
-        return Boolean(saveData.stats?.visitedCoopEvolved);
-      case 'feathered_tycoon':
-        return (saveData.totalCoins || 0) >= 300;
-      case 'daredevil_cluck':
-        return (saveData.stats?.trapsTriggered || 0) >= 8;
-      case 'roadrunner_spirit':
-        return (saveData.upgrades?.speedBoost || 0) >= 3;
-      case 'iron_beak_master':
-        return (saveData.upgrades?.ironBeak || 0) >= 1;
-      case 'sky_glider':
-        return Boolean(saveData.upgrades?.fluffyGlider);
-      // ── 5 Super Secret Badges Unlocks ──
-      case 'secret_lost_roost':
-        return saveData.unlockedLevel >= 7 && Boolean(saveData.stats?.visitedCoopEvolved);
-      case 'secret_draconic_parry':
-        return (saveData.stats?.projectilesDeflected || 0) >= 5;
-      case 'secret_golden_egg_hoard':
-        return (saveData.totalCoins || 0) >= 500;
-      case 'secret_feathered_pacifist':
-        return (saveData.stats?.levelsClearedWithoutDamage || 0) >= 1;
-      case 'secret_phoenix_rebirth':
-        return Boolean(saveData.upgrades?.reviveToken);
-      case 'desert_wanderer':
-        return saveData.unlockedLevel >= 36;
-      case 'peckerin_captain':
-        return saveData.unlockedLevel >= 40;
-      case 'swamp_survivor':
-        return saveData.unlockedLevel >= 45;
+      case 'the_first_coin':
+        return (
+          (saveData.totalCoins || 0) >= 1 ||
+          (saveData.collectedCoinIds?.length || 0) >= 1 ||
+          Object.values(saveData.levelCoinsCollected || {}).some(c => Number(c) >= 1)
+        );
+      case 'the_first_enemy':
+        return (
+          (saveData.stats?.enemiesDefeated || 0) >= 1 ||
+          (saveData.defeatedWorldEnemyIds?.length || 0) >= 1 ||
+          Object.values(saveData.enemyDefeatCounts || {}).some(c => Number(c) >= 1)
+        );
+      case 'buy_all':
+        return getBuyAllProgress(saveData).allComplete;
+      case 'you_died':
+        return (saveData.stats?.deaths || 0) >= 1;
+      case 'growing_up':
+        return (saveData.unlockedLevel || 1) >= 10;
+      case 'biome_discoveries':
+        return getDiscoveredWorldsProgress(saveData).allComplete;
+      case 'defeat_all':
+        return getDefeatAllProgress(saveData).allComplete;
+      case 'so_noisy':
+        return getSoNoisyProgress(saveData).allComplete;
       default:
         return false;
     }

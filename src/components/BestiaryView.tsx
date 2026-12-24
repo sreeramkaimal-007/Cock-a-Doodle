@@ -41,6 +41,7 @@ import {
 interface BestiaryViewProps {
   saveData: SaveData;
   onReturnToMenu: () => void;
+  onSoundPlayed?: (soundKey: string) => void;
 }
 
 type FilterTab = 'all' | BestiaryCategory;
@@ -557,8 +558,9 @@ const BestiarySpriteCanvas: React.FC<{
   );
 };
 
-export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnToMenu }) => {
+export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnToMenu, onSoundPlayed }) => {
   const discoveredSet = useMemo(() => getEncounteredBestiarySet(saveData), [saveData]);
+  const playedSoundsSet = useMemo(() => new Set(saveData.bestiarySoundsPlayed || []), [saveData.bestiarySoundsPlayed]);
 
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [unlockedOnly, setUnlockedOnly] = useState<boolean>(false);
@@ -657,6 +659,7 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
   const handlePlayEntrySound = () => {
     if (!isSelectedUnlocked) return;
     triggerSoundPulse();
+    onSoundPlayed?.(`${selectedEntry.id}:main`);
     switch (selectedEntry.id) {
       case 'wolf':
         audio.playWolfHowl();
@@ -1023,6 +1026,7 @@ export const BestiaryView: React.FC<BestiaryViewProps> = ({ saveData, onReturnTo
                           ? 'PRICK SFX'
                           : 'FLORA SFX'
                         : 'PLAY VOICE'}
+                    {playedSoundsSet.has(`${selectedEntry.id}:main`) ? ' ✓' : ''}
                   </span>
                 </button>
 

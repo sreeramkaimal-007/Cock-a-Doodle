@@ -474,6 +474,22 @@ export const PixelQuestIcon: React.FC<{ name: string; className?: string; size?:
       return <PixelSecret className={className} size={size} />;
     case 'speed_demon':
       return <PixelSpeedDemon className={className} size={size} />;
+    case 'skull':
+      return (
+        <svg viewBox="0 0 16 16" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+          <rect x="4" y="2" width="8" height="2" fill="#0f172a" />
+          <rect x="2" y="4" width="12" height="6" fill="#0f172a" />
+          <rect x="4" y="10" width="8" height="4" fill="#0f172a" />
+          <rect x="4" y="3" width="8" height="2" fill="#e2e8f0" />
+          <rect x="3" y="4" width="10" height="5" fill="#f8fafc" />
+          <rect x="5" y="9" width="6" height="4" fill="#e2e8f0" />
+          <rect x="4" y="5" width="3" height="3" fill="#0f172a" />
+          <rect x="9" y="5" width="3" height="3" fill="#0f172a" />
+          <rect x="7" y="8" width="2" height="2" fill="#334155" />
+          <rect x="6" y="11" width="1" height="2" fill="#0f172a" />
+          <rect x="9" y="11" width="1" height="2" fill="#0f172a" />
+        </svg>
+      );
     default:
       return <PixelChick className={className} size={size} />;
   }

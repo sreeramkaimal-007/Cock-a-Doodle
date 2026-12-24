@@ -9,7 +9,15 @@ import {
 import { GameScreen, SaveData, GrowthStage, ChickenGender, ArmorType, CombArmorType, SwordType } from '../game/types';
 import { LEVELS } from '../game/levels';
 import { Renderer } from '../game/renderer';
-import { getQuestsWithStatus, getBadgesWithStatus, countUnclaimedQuests } from '../game/quests';
+import {
+  getQuestsWithStatus,
+  getBadgesWithStatus,
+  countUnclaimedQuests,
+  getBuyAllProgress,
+  getDiscoveredWorldsProgress,
+  getDefeatAllProgress,
+  getSoNoisyProgress,
+} from '../game/quests';
 import { getDailyChallengesWithStatus } from '../game/dailyChallenges';
 import { getBestiaryProgress } from '../game/bestiary';
 import {
@@ -93,6 +101,7 @@ interface ModalProps {
   onContinueNextLevelFromShop?: () => void;
   onSellSamples?: (sampleId: string | 'all') => number;
   onUnlockSampler?: () => void;
+  onBestiarySoundPlayed?: (soundKey: string) => void;
 }
 
 const DeathCauseEmblem: React.FC<{ iconType: DeathIconType; accentColor: string }> = ({ iconType, accentColor }) => {
@@ -1199,6 +1208,7 @@ export const GameModals: React.FC<ModalProps> = ({
   onContinueNextLevelFromShop,
   onSellSamples,
   onUnlockSampler,
+  onBestiarySoundPlayed,
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
@@ -5178,73 +5188,140 @@ export const GameModals: React.FC<ModalProps> = ({
           )}
 
           {/* Badges Tab Content */}
-          {questTab === 'badges' && (
-            <>
-              <div ref={badgesScrollRef} className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[50vh] overflow-y-auto pr-1 mb-2 touch-pan-y scrollbar-thin">
-                {badges.map(badge => {
-                  const isSecret = Boolean((badge as any).isSecret);
-                  const isUnlocked = badge.unlocked;
+          {questTab === 'badges' && (() => {
+            const buyAll = getBuyAllProgress(saveData);
+            const biomes = getDiscoveredWorldsProgress(saveData);
+            const defeats = getDefeatAllProgress(saveData);
+            const noisy = getSoNoisyProgress(saveData);
+            const bronzeBadges = badges.filter(b => b.tier === 'bronze');
+            const silverBadges = badges.filter(b => b.tier === 'silver');
+            const unlockedTotal = badges.filter(b => b.unlocked).length;
 
-                  const tierColors = {
-                    bronze: 'border-amber-700 bg-amber-950/30 text-amber-400',
-                    silver: 'border-slate-400 bg-slate-900/40 text-slate-300',
-                    gold: 'border-yellow-400 bg-yellow-950/40 text-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.2)]',
-                    diamond: 'border-cyan-400 bg-cyan-950/40 text-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.3)]',
-                  };
+            const renderBadgeCard = (badge: BadgeItem) => {
+              const isUnlocked = badge.unlocked;
+              const isSilver = badge.tier === 'silver';
+              const cardBorder = isUnlocked
+                ? isSilver
+                  ? 'border-slate-300 bg-slate-800/60 text-slate-100 shadow-[0_3px_0_#000000]'
+                  : 'border-amber-600 bg-amber-950/35 text-amber-300 shadow-[0_3px_0_#000000]'
+                : 'border-slate-800 bg-slate-950/65 text-slate-300';
+              const iconBorder = isUnlocked
+                ? isSilver
+                  ? 'border-slate-300/80'
+                  : 'border-amber-500/80'
+                : 'border-slate-700';
+              const titleColor = isUnlocked
+                ? isSilver
+                  ? 'text-slate-100'
+                  : 'text-amber-300'
+                : 'text-slate-200';
+              const tierColor = isSilver ? 'text-slate-300' : 'text-amber-400';
 
-                  return (
-                    <div
-                      key={badge.id}
-                      className={`p-3 rounded-2xl border-2 transition-all flex items-center gap-3 ${
-                        isUnlocked
-                          ? (isSecret ? 'border-amber-400 bg-gradient-to-r from-purple-950/60 via-slate-900 to-amber-950/50 text-yellow-300 shadow-[0_0_20px_rgba(245,158,11,0.35)]' : tierColors[badge.tier])
-                          : (isSecret ? 'border-purple-800/60 bg-purple-950/20 text-purple-300/80' : 'border-slate-800 bg-slate-950/60 opacity-60')
-                      }`}
-                    >
-                      <div className="w-10 h-10 rounded-xl bg-slate-900/80 border border-yellow-500/40 flex items-center justify-center text-xl shrink-0">
-                        {isUnlocked ? (
-                          <PixelQuestIcon name={badge.icon} className="w-5 h-5" />
-                        ) : isSecret ? (
-                          <PixelSecret className="w-5 h-5" />
-                        ) : (
-                          <PixelLock className="w-5 h-5" />
-                        )}
-                      </div>
-                      <div className="text-left flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <h4 className="font-pixel-arcade text-[10px] sm:text-[11px] font-bold truncate">
-                            {isSecret && !isUnlocked ? '??? (SECRET BADGE)' : badge.title}
-                          </h4>
-                          <span className={`text-[8px] font-pixel-arcade uppercase px-1.5 py-0.2 rounded border ${
-                            isSecret ? 'bg-purple-900/60 border-purple-400 text-purple-200' : 'bg-black/40 border-white/20'
-                          }`}>
-                            {isSecret ? 'SECRET' : badge.tier}
-                          </span>
-                        </div>
-                        <p className="text-[9px] text-slate-300 font-body leading-tight mt-0.5">
-                          {isSecret && !isUnlocked
-                            ? 'A secret avian accomplishment! Revisit old homes or pull off legendary feats to discover.'
-                            : badge.description}
-                        </p>
-                        <div className="mt-1">
-                          {isUnlocked ? (
-                            <span className="text-[8px] font-pixel-arcade text-emerald-400 font-bold">
-                              ✓ {isSecret ? 'SECRET UNLOCKED!' : 'UNLOCKED'}
-                            </span>
-                          ) : (
-                            <span className="text-[8px] font-pixel-arcade text-slate-500">
-                              {isSecret ? 'UNDISCOVERED' : 'LOCKED'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
+              let progressMeta: React.ReactNode = null;
+              if (badge.id === 'buy_all') {
+                progressMeta = (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    <span>Upgrades {buyAll.upgradesOwned}/{buyAll.upgradesTotal}</span>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span>Skins {buyAll.skinsOwned}/{buyAll.skinsTotal}</span>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span>Emotes {buyAll.emotesOwned}/{buyAll.emotesTotal}</span>
+                  </div>
+                );
+              } else if (badge.id === 'biome_discoveries') {
+                progressMeta = (
+                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    Worlds {biomes.count}/{biomes.total}
+                  </div>
+                );
+              } else if (badge.id === 'defeat_all') {
+                progressMeta = (
+                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    Enemy Types {defeats.defeated}/{defeats.total}
+                  </div>
+                );
+              } else if (badge.id === 'so_noisy') {
+                progressMeta = (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    <span>Entries {noisy.entriesDiscovered}/{noisy.entriesTotal}</span>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span>Sounds {noisy.soundsPlayed}/{noisy.soundsTotal}</span>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={badge.id}
+                  className={`p-3.5 border-2 transition-all flex items-center gap-3.5 ${cardBorder}`}
+                >
+                  <div className={`w-11 h-11 bg-slate-900/90 border-2 flex items-center justify-center shrink-0 ${iconBorder}`}>
+                    {isUnlocked ? (
+                      <PixelQuestIcon name={badge.icon} className="w-6 h-6" />
+                    ) : (
+                      <PixelLock className="w-5 h-5" />
+                    )}
+                  </div>
+                  <div className="text-left flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className={`font-pixel-arcade text-[11px] font-bold truncate ${titleColor}`}>
+                        {badge.title}
+                      </h4>
+                      <span className={`text-[8px] font-pixel-arcade uppercase shrink-0 ${tierColor}`}>
+                        {badge.tier}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-              <TabletScrollButtons containerRef={badgesScrollRef} className="mb-3" />
-            </>
-          )}
+                    <p className="text-[9.5px] text-slate-300 font-body leading-snug mt-0.5">
+                      {badge.description}
+                    </p>
+                    {progressMeta}
+                    <div className="mt-1.5">
+                      {isUnlocked ? (
+                        <span className="text-[8px] font-pixel-arcade text-emerald-400 font-bold">
+                          ✓ UNLOCKED
+                        </span>
+                      ) : (
+                        <span className="text-[8px] font-pixel-arcade text-slate-500">
+                          LOCKED
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            };
+
+            return (
+              <>
+                <div className="flex items-center justify-between text-[9px] font-pixel-arcade text-yellow-300/90 px-1 mb-2">
+                  <span>BADGES</span>
+                  <span className="tabular-nums">{unlockedTotal} / {badges.length} UNLOCKED</span>
+                </div>
+                <div ref={badgesScrollRef} className="space-y-4 max-h-[50vh] overflow-y-auto pr-1 mb-2 touch-pan-y scrollbar-thin">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-[8.5px] font-pixel-arcade text-amber-400 px-1">
+                      <span>BRONZE BADGES</span>
+                      <span className="tabular-nums">
+                        {bronzeBadges.filter(b => b.unlocked).length} / {bronzeBadges.length}
+                      </span>
+                    </div>
+                    {bronzeBadges.map(renderBadgeCard)}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-[8.5px] font-pixel-arcade text-slate-300 px-1 pt-2 border-t border-slate-800">
+                      <span>SILVER BADGES</span>
+                      <span className="tabular-nums">
+                        {silverBadges.filter(b => b.unlocked).length} / {silverBadges.length}
+                      </span>
+                    </div>
+                    {silverBadges.map(renderBadgeCard)}
+                  </div>
+                </div>
+                <TabletScrollButtons containerRef={badgesScrollRef} className="mb-3" />
+              </>
+            );
+          })()}
 
           {/* Bottom Return Button */}
           <button
@@ -5259,7 +5336,13 @@ export const GameModals: React.FC<ModalProps> = ({
   }
 
   if (currentScreen === 'BESTIARY') {
-    return <BestiaryView saveData={saveData} onReturnToMenu={onReturnToMenu} />;
+    return wrapWithPopup(
+      <BestiaryView
+        saveData={saveData}
+        onReturnToMenu={onReturnToMenu}
+        onSoundPlayed={onBestiarySoundPlayed}
+      />
+    );
   }
 
   if (currentScreen === 'SAMPLE_INDEX') {
