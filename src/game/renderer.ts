@@ -6577,7 +6577,7 @@ export class GameRenderer {
 
     if (sx < -70 || sx > this.canvas.width + 70) return;
 
-    // 1. BURIED DIG SITE (Excavated with Archaeology Brush instead of regular chests!)
+    // 1. BURIED DIG SITE — DESERT LANDS "DUNE CHEST" (Excavated with Archaeology Brush!)
     if (chest.isDigSite) {
       const progress = chest.opened ? 1 : (chest.digProgress ?? 0);
       const isDesert = levelTheme === 'desert';
@@ -6586,15 +6586,60 @@ export class GameRenderer {
 
       ctx.save();
       if (chest.opened) {
-        // Neatly brushed hollow excavation crater with scattered sand/soil rim
+        // Neatly brushed hollow excavation crater with the opened Dune Chest inside!
         ctx.fillStyle = isDesert ? '#92400e' : '#451a03';
         ctx.beginPath();
-        ctx.ellipse(baseX, groundY - 3, 21, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(baseX, groundY - 2, 23, 6.5, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = isDesert ? '#d97706' : '#78350f';
         ctx.beginPath();
-        ctx.ellipse(baseX, groundY - 4, 15, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(baseX, groundY - 3, 18, 4.2, 0, 0, Math.PI * 2);
         ctx.fill();
+
+        if (isDesert) {
+          // Opened sandstone & gold Dune Chest sitting neatly in the excavated crater
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(sx - 1, sy + 9, chest.width + 2, chest.height - 9);
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(sx + 1, sy + 11, chest.width - 2, chest.height - 12);
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(sx + 2, sy + 12, chest.width - 4, 5);
+          // Pharaoh gold bands & lapis-blue accents
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(sx + 4, sy + 11, 4, chest.height - 12);
+          ctx.fillRect(sx + chest.width - 8, sy + 11, 4, chest.height - 12);
+          ctx.fillStyle = '#1d4ed8';
+          ctx.fillRect(sx + 1, sy + chest.height - 4, chest.width - 2, 3);
+          // Opened sandstone lid
+          ctx.fillStyle = '#451a03';
+          ctx.beginPath();
+          ctx.moveTo(sx - 1, sy + 10);
+          ctx.lineTo(sx - 5, sy - 6);
+          ctx.lineTo(sx + chest.width + 5, sy - 6);
+          ctx.lineTo(sx + chest.width + 1, sy + 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.moveTo(sx + 1, sy + 9);
+          ctx.lineTo(sx - 3, sy - 4);
+          ctx.lineTo(sx + chest.width + 3, sy - 4);
+          ctx.lineTo(sx + chest.width - 1, sy + 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(sx + 2, sy - 3, chest.width - 4, 2);
+          // Warm golden desert sunbeam rising out
+          ctx.globalAlpha = 0.45 + Math.sin(time * 6) * 0.2;
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.moveTo(sx + 4, sy + 10);
+          ctx.lineTo(sx - 9, sy - 26);
+          ctx.lineTo(sx + chest.width + 9, sy - 26);
+          ctx.lineTo(sx + chest.width - 4, sy + 10);
+          ctx.closePath();
+          ctx.fill();
+        }
         ctx.restore();
         return;
       }
@@ -6615,68 +6660,87 @@ export class GameRenderer {
         ctx.beginPath();
         ctx.arc(baseX, groundY - 10, 34, 0, Math.PI * 2);
         ctx.fill();
+      } else if (isDesert) {
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+        ctx.beginPath();
+        ctx.arc(baseX, groundY - 12, 29 + Math.sin(time * 3.1) * 2, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Layered sandy/earthy buried mound with crisp black cartoon outline
+      // Emerging sandstone, lapis & gold Dune Chest revealed inside the sand mound!
+      const peekH = 7 + progress * 15;
+      const chestTopY = Math.round(groundY - 5 - peekH);
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(Math.round(baseX - 13), chestTopY - 2, 26, Math.round(peekH + 6));
+      ctx.fillStyle = isNetheriteSite ? '#1c1917' : '#b45309';
+      ctx.fillRect(Math.round(baseX - 11), chestTopY, 22, Math.round(peekH + 3));
+      // Sandstone lid bevel & lapis-blue pharaoh stripe
+      ctx.fillStyle = isNetheriteSite ? '#c084fc' : '#f59e0b';
+      ctx.fillRect(Math.round(baseX - 11), chestTopY, 22, 5);
+      ctx.fillStyle = isNetheriteSite ? '#e879f9' : '#1d4ed8';
+      ctx.fillRect(Math.round(baseX - 11), chestTopY + 5, 22, 2);
+      // Gold corner bands
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(Math.round(baseX - 8), chestTopY, 3, Math.round(peekH + 3));
+      ctx.fillRect(Math.round(baseX + 5), chestTopY, 3, Math.round(peekH + 3));
+      // Turquoise scarab clasp
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(Math.round(baseX - 3), chestTopY + 4, 6, 5);
+      ctx.fillStyle = isNetheriteSite ? '#c084fc' : '#2dd4bf';
+      ctx.fillRect(Math.round(baseX - 1.5), chestTopY + 5.5, 3, 2);
+
+      // Front golden sand dune mound partially burying the Dune Chest
       ctx.fillStyle = isDesert ? '#b45309' : '#713f12';
       ctx.beginPath();
       ctx.moveTo(baseX - moundW, groundY);
-      ctx.quadraticCurveTo(baseX, groundY - moundH * 1.65, baseX + moundW, groundY);
+      ctx.quadraticCurveTo(baseX, groundY - moundH * 1.15, baseX + moundW, groundY);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = '#09090b';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Sunlit upper crust of suspicious sand/dirt
+      // Sunlit upper crust of suspicious golden dune sand
       ctx.fillStyle = isDesert ? '#f59e0b' : '#a16207';
       ctx.beginPath();
-      ctx.moveTo(baseX - moundW + 4, groundY - 2);
-      ctx.quadraticCurveTo(baseX, groundY - moundH * 1.48, baseX + moundW - 5, groundY - 2);
+      ctx.moveTo(baseX - moundW + 4, groundY - 1);
+      ctx.quadraticCurveTo(baseX, groundY - moundH * 1.0, baseX + moundW - 5, groundY - 1);
       ctx.closePath();
       ctx.fill();
 
-      // Sand grains & tiny suspicious pebbles
+      // Sand grains & wind-swept highlights
       ctx.fillStyle = isDesert ? '#fef08a' : '#d6b48c';
-      ctx.fillRect(Math.round(baseX - 12), Math.round(groundY - 7), 3, 2);
-      ctx.fillRect(Math.round(baseX + 7), Math.round(groundY - 9), 3, 2);
-      ctx.fillRect(Math.round(baseX - 2), Math.round(groundY - moundH + 3), 4, 2);
+      ctx.fillRect(Math.round(baseX - 13), Math.round(groundY - 5), 3, 2);
+      ctx.fillRect(Math.round(baseX + 8), Math.round(groundY - 7), 3, 2);
+      ctx.fillRect(Math.round(baseX - 3), Math.round(groundY - moundH * 0.55), 5, 2);
 
-      // Buried artifact / armor corner gradually emerging as player brushes!
-      const peekH = 4 + progress * 12;
-      ctx.fillStyle = '#09090b';
-      ctx.fillRect(Math.round(baseX - 8.5), Math.round(groundY - 5.5 - peekH), 17, Math.round(peekH + 2.5));
-      ctx.fillStyle = isNetheriteSite ? '#1c1917' : '#d97706';
-      ctx.fillRect(Math.round(baseX - 7), Math.round(groundY - 4 - peekH), 14, Math.round(peekH));
-      ctx.fillStyle = isNetheriteSite ? '#c084fc' : '#fde047';
-      ctx.fillRect(Math.round(baseX - 5), Math.round(groundY - 3 - peekH), 10, 3);
-
-      // Twinkling excavation glint
-      const glint = Math.sin(time * 7 + chest.x) > 0.25;
+      // Twinkling golden sand glint
+      const glint = Math.sin(time * 7 + chest.x) > 0.2;
       if (glint) {
         ctx.fillStyle = isNetheriteSite ? '#e879f9' : '#fef9c3';
-        ctx.fillRect(Math.round(baseX + 2), Math.round(groundY - moundH - 4), 2, 7);
-        ctx.fillRect(Math.round(baseX - 0.5), Math.round(groundY - moundH - 1.5), 7, 2);
+        ctx.fillRect(Math.round(baseX + 7), Math.round(chestTopY - 6), 2, 7);
+        ctx.fillRect(Math.round(baseX + 4.5), Math.round(chestTopY - 3.5), 7, 2);
       }
 
-      // Progress bar when partially brushed, or crisp BRUSH prompt
+      // Progress bar when partially brushed, or crisp DUNE CHEST prompt
       if (progress > 0.02) {
-        const bw = 38;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        const bw = 42;
+        ctx.fillStyle = 'rgba(28, 17, 7, 0.9)';
         ctx.fillRect(Math.round(baseX - bw / 2 - 1), Math.round(sy - 14), bw + 2, 7);
         ctx.fillStyle = isNetheriteSite ? '#c084fc' : '#facc15';
         ctx.fillRect(Math.round(baseX - bw / 2), Math.round(sy - 13), Math.round(bw * progress), 5);
       } else {
         const bobTag = Math.sin(time * 5) * 2;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.fillRect(Math.round(baseX - 36), Math.round(sy - 20 + bobTag), 72, 14);
-        ctx.strokeStyle = isNetheriteSite ? '#c084fc' : '#facc15';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(Math.round(baseX - 36), Math.round(sy - 20 + bobTag), 72, 14);
-        ctx.fillStyle = isNetheriteSite ? '#e9d5ff' : '#fef08a';
+        const tagW = isNetheriteSite ? 76 : 84;
+        ctx.fillStyle = 'rgba(28, 17, 7, 0.92)';
+        ctx.fillRect(Math.round(baseX - tagW / 2), Math.round(sy - 24 + bobTag), tagW, 15);
+        ctx.strokeStyle = isNetheriteSite ? '#c084fc' : '#f59e0b';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(Math.round(baseX - tagW / 2), Math.round(sy - 24 + bobTag), tagW, 15);
+        ctx.fillStyle = isNetheriteSite ? '#e9d5ff' : '#fde68a';
         ctx.font = '700 7.5px "Silkscreen", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(isNetheriteSite ? 'DIG RELIC!' : 'BRUSH (X)', baseX, sy - 10 + bobTag);
+        ctx.fillText(isNetheriteSite ? 'DIG RELIC!' : 'DUNE CHEST', baseX, sy - 13.5 + bobTag);
       }
       ctx.restore();
       return;
@@ -6938,6 +7002,635 @@ export class GameRenderer {
     }
 
     const isShieldChest = chest.rewardType === 'shield';
+    const isRoostriaSciFi =
+      !isShieldChest && (levelTheme === 'roostria' || levelTheme === 'wasteland');
+
+    // 3. WORLD 10 (THE ROOSTRIA PLANET): FUTURISTIC SCI-FI CHEST
+    if (isRoostriaSciFi) {
+      const hover = chest.opened ? 0 : Math.sin(time * 3.4 + chest.x * 0.05) * 2.4;
+      const cx = sx + chest.width / 2;
+      const ry = sy + hover;
+      const groundY = sy + chest.height;
+      const pulse = 0.65 + Math.sin(time * 5.2 + chest.x) * 0.35;
+
+      ctx.save();
+
+      // Anti-gravity ground projection shadow & emitter ring
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.5)';
+      ctx.beginPath();
+      ctx.ellipse(cx, groundY + 1, chest.opened ? 18 : 16 - hover * 0.6, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (!chest.opened) {
+        ctx.strokeStyle = `rgba(34, 211, 238, ${(0.4 + pulse * 0.35).toFixed(2)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, groundY + 1, 20 + pulse * 2.5, 4.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Twin glowing blue anti-grav thruster cones underneath hull
+        ctx.fillStyle = `rgba(34, 211, 238, ${(0.45 + pulse * 0.35).toFixed(2)})`;
+        ctx.fillRect(Math.round(sx + 6), Math.round(ry + chest.height - 2), 6, Math.max(2, Math.round(4 - hover * 0.5)));
+        ctx.fillRect(Math.round(sx + chest.width - 12), Math.round(ry + chest.height - 2), 6, Math.max(2, Math.round(4 - hover * 0.5)));
+
+        // Soft cosmic cyan-violet glow aura behind unopened Sci-Fi Chest
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.14)';
+        ctx.beginPath();
+        ctx.arc(cx, ry + 14, 34 * (0.94 + pulse * 0.08), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.14)';
+        ctx.beginPath();
+        ctx.arc(cx, ry + 14, 22 * (0.94 + pulse * 0.08), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Side magnetic stabilizer fins / thruster pods
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(sx - 5, ry + 10, 6, 14);
+      ctx.fillRect(sx + chest.width - 1, ry + 10, 6, 14);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(sx - 4, ry + 11, 4, 12);
+      ctx.fillRect(sx + chest.width, ry + 11, 4, 12);
+      ctx.fillStyle = chest.opened ? '#475569' : '#22d3ee';
+      ctx.fillRect(sx - 3, ry + 13, 2, 8);
+      ctx.fillRect(sx + chest.width + 1, ry + 13, 2, 8);
+
+      // Beveled titanium/obsidian lower armored hull
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.moveTo(sx - 2, ry + 8);
+      ctx.lineTo(sx + chest.width + 2, ry + 8);
+      ctx.lineTo(sx + chest.width + 2, ry + chest.height - 4);
+      ctx.lineTo(sx + chest.width - 4, ry + chest.height + 1);
+      ctx.lineTo(sx + 4, ry + chest.height + 1);
+      ctx.lineTo(sx - 2, ry + chest.height - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main brushed-slate alloy body
+      const hullGrad = ctx.createLinearGradient(sx, ry + 8, sx, ry + chest.height);
+      hullGrad.addColorStop(0, '#64748b');
+      hullGrad.addColorStop(0.25, '#334155');
+      hullGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = hullGrad;
+      ctx.beginPath();
+      ctx.moveTo(sx, ry + 9);
+      ctx.lineTo(sx + chest.width, ry + 9);
+      ctx.lineTo(sx + chest.width, ry + chest.height - 5);
+      ctx.lineTo(sx + chest.width - 5, ry + chest.height - 1);
+      ctx.lineTo(sx + 5, ry + chest.height - 1);
+      ctx.lineTo(sx, ry + chest.height - 5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Metallic bevel trim & cyber reinforcement struts
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(sx + 2, ry + 10, chest.width - 4, 2);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(sx + 5, ry + 14, chest.width - 10, 9);
+
+      // Vertical glowing neon cyan & violet power conduits
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(sx + 4, ry + 9, 4, chest.height - 10);
+      ctx.fillRect(sx + chest.width - 8, ry + 9, 4, chest.height - 10);
+      ctx.fillStyle = chest.opened ? '#334155' : '#22d3ee';
+      ctx.fillRect(sx + 5, ry + 10, 2, chest.height - 13);
+      ctx.fillRect(sx + chest.width - 7, ry + 10, 2, chest.height - 13);
+      ctx.fillStyle = chest.opened ? '#475569' : '#c084fc';
+      ctx.fillRect(sx + 5, ry + chest.height - 4, chest.width - 10, 2);
+
+      // Blinking diagnostic LEDs along bottom rail
+      const ledOn = Math.floor(time * 6 + chest.x) % 2 === 0;
+      ctx.fillStyle = chest.opened ? '#10b981' : ledOn ? '#22d3ee' : '#0284c7';
+      ctx.fillRect(sx + 9, ry + 17, 2.5, 2.5);
+      ctx.fillStyle = chest.opened ? '#334155' : ledOn ? '#f472b6' : '#a855f7';
+      ctx.fillRect(sx + chest.width - 11.5, ry + 17, 2.5, 2.5);
+
+      // Central holographic plasma latch / scanner core
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.moveTo(cx, ry + 8);
+      ctx.lineTo(cx + 6.5, ry + 12.5);
+      ctx.lineTo(cx + 4.5, ry + 19.5);
+      ctx.lineTo(cx - 4.5, ry + 19.5);
+      ctx.lineTo(cx - 6.5, ry + 12.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = chest.opened ? '#0f766e' : '#06b6d4';
+      ctx.beginPath();
+      ctx.arc(cx, ry + 14, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = chest.opened ? '#34d399' : '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(cx, ry + 14, chest.opened ? 1.8 : 2.1 + pulse * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (chest.opened) {
+        // Pneumatic swung-back armored lid + rising holographic light beam
+        ctx.fillStyle = '#020617';
+        ctx.beginPath();
+        ctx.moveTo(sx - 2, ry + 9);
+        ctx.lineTo(sx - 7, ry - 9);
+        ctx.lineTo(sx + chest.width + 7, ry - 9);
+        ctx.lineTo(sx + chest.width + 2, ry + 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(sx, ry + 8);
+        ctx.lineTo(sx - 5, ry - 7);
+        ctx.lineTo(sx + chest.width + 5, ry - 7);
+        ctx.lineTo(sx + chest.width, ry + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillRect(sx - 2, ry - 6, chest.width + 4, 2);
+
+        // Luminous holographic discharge beam
+        ctx.save();
+        ctx.globalAlpha = 0.45 + Math.sin(time * 7) * 0.2;
+        const beamGrad = ctx.createLinearGradient(0, ry - 32, 0, ry + 10);
+        beamGrad.addColorStop(0, 'rgba(34, 211, 238, 0)');
+        beamGrad.addColorStop(0.55, 'rgba(192, 132, 252, 0.55)');
+        beamGrad.addColorStop(1, 'rgba(103, 232, 249, 0.9)');
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(sx + 4, ry + 9);
+        ctx.lineTo(sx - 10, ry - 32);
+        ctx.lineTo(sx + chest.width + 10, ry - 32);
+        ctx.lineTo(sx + chest.width - 4, ry + 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        // Closed sloped futuristic armored lid with glowing energy seams
+        ctx.fillStyle = '#020617';
+        ctx.beginPath();
+        ctx.moveTo(sx - 2, ry + 9);
+        ctx.lineTo(sx + 2, ry - 2);
+        ctx.lineTo(sx + chest.width - 2, ry - 2);
+        ctx.lineTo(sx + chest.width + 2, ry + 9);
+        ctx.closePath();
+        ctx.fill();
+
+        const lidGrad = ctx.createLinearGradient(sx, ry - 1, sx, ry + 9);
+        lidGrad.addColorStop(0, '#94a3b8');
+        lidGrad.addColorStop(0.45, '#475569');
+        lidGrad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = lidGrad;
+        ctx.beginPath();
+        ctx.moveTo(sx, ry + 8);
+        ctx.lineTo(sx + 3, ry);
+        ctx.lineTo(sx + chest.width - 3, ry);
+        ctx.lineTo(sx + chest.width, ry + 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Neon visor strip & top cyber vents
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillRect(sx + 4, ry + 6, chest.width - 8, 2);
+        ctx.fillStyle = '#a855f7';
+        ctx.fillRect(sx + 6, ry + 1, chest.width - 12, 2);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(sx + 10, ry + 6, 4, 1.5);
+        ctx.fillRect(sx + chest.width - 14, ry + 6, 4, 1.5);
+
+        // Orbiting tiny cyan holographic pixel mote
+        const mx = cx + Math.cos(time * 3.1) * 21;
+        const my = ry + 6 + Math.sin(time * 4.4) * 5;
+        ctx.fillStyle = '#67e8f9';
+        ctx.fillRect(Math.round(mx), Math.round(my), 2.5, 2.5);
+
+        // Floating futuristic nameplate tag: SCI-FI CHEST
+        const tagY = Math.round(ry - 24 + Math.sin(time * 4.5) * 2.2);
+        const tagW = 86;
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+        ctx.fillRect(Math.round(cx - tagW / 2), tagY, tagW, 15);
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(Math.round(cx - tagW / 2), tagY, tagW, 15);
+        ctx.fillStyle = '#a855f7';
+        ctx.fillRect(Math.round(cx - tagW / 2), tagY, 3, 3);
+        ctx.fillRect(Math.round(cx + tagW / 2 - 3), tagY + 12, 3, 3);
+        ctx.fillStyle = '#67e8f9';
+        ctx.font = '700 7.5px "Silkscreen", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('SCI-FI CHEST', cx, tagY + 10.5);
+      }
+
+      ctx.restore();
+      return;
+    }
+
+    // 4. WORLD 4 (JUNGLE): GRASSY CHEST
+    if (!isShieldChest && levelTheme === 'jungle') {
+      const cx = sx + chest.width / 2;
+      const groundY = sy + chest.height;
+      const sway = Math.sin(time * 2.8 + chest.x * 0.04) * 1.1;
+
+      ctx.save();
+      // Ground shadow & subtle dappled emerald glow
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(cx, groundY + 1, 19, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (!chest.opened) {
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.14)';
+        ctx.beginPath();
+        ctx.arc(cx, sy + 15, 30 + Math.sin(time * 3.2) * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Outer cartoon outline & jungle hardwood chest base
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(sx - 2, sy + 6, chest.width + 4, chest.height - 4);
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(sx, sy + 8, chest.width, chest.height - 8);
+      ctx.fillStyle = '#713f12';
+      ctx.fillRect(sx + 2, sy + 10, chest.width - 4, 5);
+      ctx.fillRect(sx + 2, sy + 19, chest.width - 4, 4);
+      ctx.fillStyle = '#854d0e';
+      ctx.fillRect(sx + 3, sy + 10, chest.width - 6, 2);
+
+      // Aged jungle-bamboo gold bands & rivets
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(sx + 3, sy + 8, 4, chest.height - 8);
+      ctx.fillRect(sx + chest.width - 7, sy + 8, 4, chest.height - 8);
+      ctx.fillRect(sx, sy + chest.height - 4, chest.width, 4);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(sx + 4, sy + 11, 1.5, 2);
+      ctx.fillRect(sx + 4, sy + 20, 1.5, 2);
+      ctx.fillRect(sx + chest.width - 6, sy + 11, 1.5, 2);
+      ctx.fillRect(sx + chest.width - 6, sy + 20, 1.5, 2);
+
+      // Lush turf base tufts & hanging emerald jungle vines draping down corners
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(sx - 4, sy + 7, 5, 13);
+      ctx.fillRect(sx + chest.width - 1, sy + 8, 5, 14);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(sx - 3, sy + 8, 3, 10 + Math.round(sway * 0.5));
+      ctx.fillRect(sx + chest.width, sy + 9, 3, 11 - Math.round(sway * 0.5));
+      ctx.fillStyle = '#86efac';
+      ctx.fillRect(sx - 3, sy + 8, 2, 4);
+      ctx.fillRect(sx + chest.width, sy + 9, 2, 4);
+      // Ground grass blades hugging bottom corners
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(sx - 3, groundY - 5, 3, 5);
+      ctx.fillRect(sx + chest.width, groundY - 6, 3, 6);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(sx - 1, groundY - 7, 2, 4);
+      ctx.fillRect(sx + chest.width + 1, groundY - 8, 2, 4);
+      ctx.fillRect(sx + 6, groundY - 5, 4, 3);
+      ctx.fillRect(sx + chest.width - 12, groundY - 4, 5, 3);
+
+      // Leaf-emerald clasp lock
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(cx - 5, sy + 10, 10, 8);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(cx - 4, sy + 11, 8, 6);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(cx - 2, sy + 12.5, 4, 3);
+
+      if (chest.opened) {
+        // Opened grassy lid with dappled emerald-gold canopy sunbeam
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.moveTo(sx - 2, sy + 9);
+        ctx.lineTo(sx - 6, sy - 9);
+        ctx.lineTo(sx + chest.width + 6, sy - 9);
+        ctx.lineTo(sx + chest.width + 2, sy + 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 8);
+        ctx.lineTo(sx - 4, sy - 7);
+        ctx.lineTo(sx + chest.width + 4, sy - 7);
+        ctx.lineTo(sx + chest.width, sy + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(sx - 2, sy - 7, chest.width + 4, 3);
+
+        ctx.save();
+        ctx.globalAlpha = 0.5 + Math.sin(time * 6.5) * 0.2;
+        ctx.fillStyle = '#bbf7d0';
+        ctx.beginPath();
+        ctx.moveTo(sx + 4, sy + 9);
+        ctx.lineTo(sx - 9, sy - 28);
+        ctx.lineTo(sx + chest.width + 9, sy - 28);
+        ctx.lineTo(sx + chest.width - 4, sy + 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        // Closed thick grassy turf domed lid with blades, ferns & tropical blossom
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(sx - 2, sy - 2, chest.width + 4, 13);
+        ctx.fillStyle = '#166534';
+        ctx.fillRect(sx, sy, chest.width, 10);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(sx, sy, chest.width, 6);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(sx + 1, sy, chest.width - 2, 3);
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(sx + 3, sy, 6, 1.5);
+        ctx.fillRect(sx + chest.width - 11, sy, 7, 1.5);
+        // Overhanging grassy edge teeth
+        for (let tx = 2; tx < chest.width - 2; tx += 7) {
+          ctx.fillStyle = '#16a34a';
+          ctx.fillRect(sx + tx, sy + 8, 4, 3 + ((tx % 2) * 1.5));
+        }
+        // Gold vertical lid straps peeking through turf
+        ctx.fillStyle = '#ca8a04';
+        ctx.fillRect(sx + 4, sy + 4, 4, 7);
+        ctx.fillRect(sx + chest.width - 8, sy + 4, 4, 7);
+        // Sprouting jungle grass tufts & tiny yellow/coral blossom
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(sx + 6, sy - 6, 7, 6);
+        ctx.fillRect(sx + 20, sy - 7, 8, 7);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(sx + 7, sy - 5, 2, 5);
+        ctx.fillRect(sx + 10, sy - 4, 2, 4);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(sx + 21, sy - 4, 6, 4);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(sx + 22, sy - 6, 4, 3);
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(sx + 23.2, sy - 5.2, 1.6, 1.6);
+
+        // Orbiting jungle firefly matching the Jungle biome atmosphere
+        const fx = cx + Math.cos(time * 2.6 + chest.x) * 20;
+        const fy = sy + 2 + Math.sin(time * 3.8 + chest.x) * 6;
+        ctx.fillStyle = 'rgba(132, 204, 22, 0.45)';
+        ctx.fillRect(Math.round(fx - 2), Math.round(fy - 2), 6, 6);
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+
+        // Floating nameplate tag: GRASSY CHEST
+        const tagY = Math.round(sy - 25 + Math.sin(time * 4.4) * 2.2);
+        const tagW = 90;
+        ctx.fillStyle = 'rgba(5, 31, 18, 0.92)';
+        ctx.fillRect(Math.round(cx - tagW / 2), tagY, tagW, 15);
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(Math.round(cx - tagW / 2), tagY, tagW, 15);
+        ctx.fillStyle = '#bbf7d0';
+        ctx.font = '700 7.5px "Silkscreen", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('GRASSY CHEST', cx, tagY + 10.5);
+      }
+
+      ctx.restore();
+      return;
+    }
+
+    // 5. WORLD 5 (ARCTIC / STORM): FROST CHEST
+    if (!isShieldChest && (levelTheme === 'storm' || levelTheme === 'snowy')) {
+      const cx = sx + chest.width / 2;
+      const groundY = sy + chest.height;
+      const shimmer = 0.55 + Math.sin(time * 4.2 + chest.x) * 0.45;
+
+      ctx.save();
+      // Icy ground shadow & frost mist halo
+      ctx.fillStyle = 'rgba(8, 47, 73, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(cx, groundY + 1, 19, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (!chest.opened) {
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.16)';
+        ctx.beginPath();
+        ctx.arc(cx, sy + 14, 32 + Math.sin(time * 3.0) * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Outer deep-arctic cartoon outline & faceted glacial-ice chest body
+      ctx.fillStyle = '#082f49';
+      ctx.fillRect(sx - 2, sy + 6, chest.width + 4, chest.height - 4);
+      const iceGrad = ctx.createLinearGradient(sx, sy + 8, sx + chest.width, sy + chest.height);
+      iceGrad.addColorStop(0, '#7dd3fc');
+      iceGrad.addColorStop(0.42, '#0284c7');
+      iceGrad.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = iceGrad;
+      ctx.fillRect(sx, sy + 8, chest.width, chest.height - 8);
+
+      // Diagonal crystalline ice sheen facets
+      ctx.fillStyle = 'rgba(240, 249, 255, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(sx + 6, sy + 9);
+      ctx.lineTo(sx + 13, sy + 9);
+      ctx.lineTo(sx + 7, sy + chest.height - 4);
+      ctx.lineTo(sx + 2, sy + chest.height - 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(sx + 22, sy + 9);
+      ctx.lineTo(sx + 27, sy + 9);
+      ctx.lineTo(sx + 20, sy + chest.height - 4);
+      ctx.lineTo(sx + 16, sy + chest.height - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Frosted silver-ice reinforcement straps & rivets
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(sx + 3, sy + 8, 4, chest.height - 8);
+      ctx.fillRect(sx + chest.width - 7, sy + 8, 4, chest.height - 8);
+      ctx.fillRect(sx, sy + chest.height - 4, chest.width, 4);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(sx + 3, sy + chest.height - 4, 4, 4);
+      ctx.fillRect(sx + chest.width - 7, sy + chest.height - 4, 4, 4);
+      ctx.fillRect(sx + 4, sy + 11, 2, 2);
+      ctx.fillRect(sx + chest.width - 6, sy + 11, 2, 2);
+      ctx.fillRect(sx + 4, sy + 20, 2, 2);
+      ctx.fillRect(sx + chest.width - 6, sy + 20, 2, 2);
+
+      // Tiny frost crystal spikes hugging sides & hanging icicles on corners
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.moveTo(sx - 1, sy + 11);
+      ctx.lineTo(sx - 6, sy + 15);
+      ctx.lineTo(sx - 1, sy + 20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(sx + chest.width + 1, sy + 11);
+      ctx.lineTo(sx + chest.width + 6, sy + 16);
+      ctx.lineTo(sx + chest.width + 1, sy + 21);
+      ctx.closePath();
+      ctx.fill();
+      // Base snowdrift piles
+      ctx.fillStyle = '#f0f9ff';
+      ctx.fillRect(sx - 3, groundY - 4, 9, 4);
+      ctx.fillRect(sx + chest.width - 8, groundY - 3, 11, 3);
+
+      // Diamond frost-crystal clasp lock
+      ctx.fillStyle = '#082f49';
+      ctx.beginPath();
+      ctx.moveTo(cx, sy + 8);
+      ctx.lineTo(cx + 6, sy + 14);
+      ctx.lineTo(cx, sy + 20);
+      ctx.lineTo(cx - 6, sy + 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(cx, sy + 9.8);
+      ctx.lineTo(cx + 4.2, sy + 14);
+      ctx.lineTo(cx, sy + 18.2);
+      ctx.lineTo(cx - 4.2, sy + 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f0f9ff';
+      ctx.fillRect(cx - 1.5, sy + 12.5, 3, 3);
+
+      if (chest.opened) {
+        // Opened snow-capped ice lid + shimmering aurora cyan-violet beam
+        ctx.fillStyle = '#082f49';
+        ctx.beginPath();
+        ctx.moveTo(sx - 2, sy + 9);
+        ctx.lineTo(sx - 6, sy - 9);
+        ctx.lineTo(sx + chest.width + 6, sy - 9);
+        ctx.lineTo(sx + chest.width + 2, sy + 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 8);
+        ctx.lineTo(sx - 4, sy - 7);
+        ctx.lineTo(sx + chest.width + 4, sy - 7);
+        ctx.lineTo(sx + chest.width, sy + 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#f0f9ff';
+        ctx.fillRect(sx - 3, sy - 8, chest.width + 6, 3);
+
+        ctx.save();
+        ctx.globalAlpha = 0.45 + Math.sin(time * 6) * 0.2;
+        const auroraGrad = ctx.createLinearGradient(0, sy - 30, 0, sy + 9);
+        auroraGrad.addColorStop(0, 'rgba(167, 139, 250, 0)');
+        auroraGrad.addColorStop(0.5, 'rgba(167, 139, 250, 0.5)');
+        auroraGrad.addColorStop(1, 'rgba(186, 230, 253, 0.92)');
+        ctx.fillStyle = auroraGrad;
+        ctx.beginPath();
+        ctx.moveTo(sx + 4, sy + 9);
+        ctx.lineTo(sx - 10, sy - 30);
+        ctx.lineTo(sx + chest.width + 10, sy - 30);
+        ctx.lineTo(sx + chest.width - 4, sy + 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        // Closed ice lid crowned with thick sculpted snow cap & hanging icicles!
+        ctx.fillStyle = '#082f49';
+        ctx.fillRect(sx - 2, sy - 2, chest.width + 4, 13);
+        ctx.fillStyle = '#0369a1';
+        ctx.fillRect(sx, sy, chest.width, 10);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(sx + 1, sy + 1, chest.width - 2, 7);
+        // Thick snowdrift cap draping across top edge
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(sx - 1, sy - 2, chest.width + 2, 5);
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(sx, sy + 3, chest.width, 2);
+        // Crisp hanging icicle teeth along lid front
+        ctx.fillStyle = '#e0f2fe';
+        for (const [ix, ih] of [[2, 5], [9, 7], [22, 6], [29, 4]] as [number, number][]) {
+          ctx.beginPath();
+          ctx.moveTo(sx + ix, sy + 5);
+          ctx.lineTo(sx + ix + 4, sy + 5);
+          ctx.lineTo(sx + ix + 2, sy + 5 + ih);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Twinkling 4-point diamond frost glint matching Arctic biome
+        const gx = sx + chest.width - 4;
+        const gy = sy - 3;
+        const arm = 2.5 + shimmer * 2.5;
+        ctx.fillStyle = '#f0f9ff';
+        ctx.fillRect(Math.round(gx - arm), Math.round(gy), Math.round(arm * 2 + 1), 1.3);
+        ctx.fillRect(Math.round(gx), Math.round(gy - arm), 1.3, Math.round(arm * 2 + 1));
+
+        // Floating nameplate tag: FROST CHEST
+        const tagY = Math.round(sy - 25 + Math.sin(time * 4.4) * 2.2);
+        const tagW = 86;
+        ctx.fillStyle = 'rgba(8, 28, 52, 0.92)';
+        ctx.fillRect(Math.round(cx - tagW / 2), tagY, tagW, 15);
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(Math.round(cx - tagW / 2), tagY, tagW, 15);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = '700 7.5px "Silkscreen", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('FROST CHEST', cx, tagY + 10.5);
+      }
+
+      ctx.restore();
+      return;
+    }
+
+    // 6. DESERT LANDS (Fallback non-buried chest): DUNE CHEST
+    if (!isShieldChest && levelTheme === 'desert') {
+      const cx = sx + chest.width / 2;
+      const groundY = sy + chest.height;
+      ctx.save();
+      ctx.fillStyle = 'rgba(69, 26, 3, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(cx, groundY + 1, 19, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(sx - 2, sy + 6, chest.width + 4, chest.height - 4);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(sx, sy + 8, chest.width, chest.height - 8);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(sx + 2, sy + 10, chest.width - 4, 5);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(sx + 3, sy + 8, 4, chest.height - 8);
+      ctx.fillRect(sx + chest.width - 7, sy + 8, 4, chest.height - 8);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(sx, sy + chest.height - 4, chest.width, 4);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(cx - 4, sy + 10, 8, 7);
+      ctx.fillStyle = '#2dd4bf';
+      ctx.fillRect(cx - 2, sy + 12, 4, 3);
+      if (chest.opened) {
+        ctx.fillStyle = '#451a03';
+        ctx.beginPath();
+        ctx.moveTo(sx - 2, sy + 9);
+        ctx.lineTo(sx - 6, sy - 8);
+        ctx.lineTo(sx + chest.width + 6, sy - 8);
+        ctx.lineTo(sx + chest.width + 2, sy + 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 8);
+        ctx.lineTo(sx - 4, sy - 6);
+        ctx.lineTo(sx + chest.width + 4, sy - 6);
+        ctx.lineTo(sx + chest.width, sy + 8);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(sx - 2, sy - 2, chest.width + 4, 12);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(sx, sy, chest.width, 10);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(sx + 1, sy, chest.width - 2, 3);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(sx + 2, sy + 5, chest.width - 4, 2);
+        const tagY = Math.round(sy - 24 + Math.sin(time * 4.4) * 2.2);
+        ctx.fillStyle = 'rgba(28, 17, 7, 0.92)';
+        ctx.fillRect(Math.round(cx - 42), tagY, 84, 15);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(Math.round(cx - 42), tagY, 84, 15);
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '700 7.5px "Silkscreen", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('DUNE CHEST', cx, tagY + 10.5);
+      }
+      ctx.restore();
+      return;
+    }
 
     // Radiant vertical beacon beam for Shield Chest!
     if (isShieldChest && !chest.opened) {
@@ -26609,6 +27302,7 @@ export class GameRenderer {
       isStunned?: boolean;
       facing?: 'left' | 'right';
       scale?: number;
+      phase?: 1 | 2 | 3;
     }
   ) {
     const t = opts.time;
@@ -26617,8 +27311,9 @@ export class GameRenderer {
     const facing = opts.facing ?? 'left';
     const scale = opts.scale ?? 1;
     const isTired = Boolean(opts.isTired);
-    const breathe = isTired ? Math.sin(t * 7.2) * 4.5 : Math.sin(t * 3.8) * 2.5;
-    const tailWag = opts.tailWhipAngle ?? Math.sin(t * 4.5) * 0.12;
+    const isMaxRage = opts.phase === 3;
+    const breathe = isTired ? Math.sin(t * 7.2) * 4.5 : Math.sin(t * (isMaxRage ? 5.6 : 3.8)) * (isMaxRage ? 3.2 : 2.5);
+    const tailWag = opts.tailWhipAngle ?? Math.sin(t * (isMaxRage ? 6.2 : 4.5)) * (isMaxRage ? 0.16 : 0.12);
     const spikeGlow = opts.spikeGlowColor ?? null;
 
     ctx.save();
@@ -26702,6 +27397,40 @@ export class GameRenderer {
       ctx.closePath();
       ctx.fill();
     });
+    // Max Rage (Stage 3): grows 4 extra fierce glowing razor spikes along his tail!
+    if (isMaxRage) {
+      const ragePulse = 0.78 + Math.sin(t * 14) * 0.22;
+      [-10, -29, -47, -65].forEach((tx, idx) => {
+        const spikeH = 34 - idx * 3;
+        ctx.fillStyle = `rgba(239, 68, 68, ${(0.42 * ragePulse).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(tx, -10 - spikeH * 0.55, 10 - idx * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+        const extraGrad = ctx.createLinearGradient(tx, -10, tx, -10 - spikeH);
+        extraGrad.addColorStop(0, '#b91c1c');
+        extraGrad.addColorStop(0.55, '#f97316');
+        extraGrad.addColorStop(1, '#fde047');
+        ctx.fillStyle = extraGrad;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tx + 5.5, -10);
+        ctx.lineTo(tx - 1, -10 - spikeH);
+        ctx.lineTo(tx - 5.5, -9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Matching underside razor barb on Max Rage tail
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(tx + 3.5, 6 - idx * 1.2);
+        ctx.lineTo(tx - 1, 18 - idx * 1.8);
+        ctx.lineTo(tx - 4, 6 - idx * 1.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
     // Razor cyan-silver tail blade tip
     ctx.fillStyle = lightBlue;
     ctx.beginPath();
@@ -27012,15 +27741,29 @@ export class GameRenderer {
     // Fierce layered alien slit eye!
     ctx.fillStyle = '#020617';
     ctx.beginPath();
-    ctx.ellipse(8, -10, 7.5, 5.5, 0.12, 0, Math.PI * 2);
+    ctx.ellipse(8, -10, isMaxRage ? 8.2 : 7.5, isMaxRage ? 6.0 : 5.5, 0.12, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = spikeGlow === 'blue' ? '#38bdf8' : spikeGlow === 'green' ? '#4ade80' : isTired ? '#f8fafc' : '#fde047';
-    ctx.beginPath();
-    ctx.ellipse(8.5, -10, 5.8, 3.8, 0.12, 0, Math.PI * 2);
-    ctx.fill();
+    if (isMaxRage) {
+      const eyeGlow = ctx.createRadialGradient(8.5, -10, 0.8, 8.5, -10, 7.2);
+      eyeGlow.addColorStop(0, '#fde047');
+      eyeGlow.addColorStop(0.45, '#f97316');
+      eyeGlow.addColorStop(1, '#dc2626');
+      ctx.fillStyle = eyeGlow;
+      ctx.beginPath();
+      ctx.ellipse(8.5, -10, 6.4, 4.3, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.55 + Math.sin(t * 16) * 0.25).toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = spikeGlow === 'blue' ? '#38bdf8' : spikeGlow === 'green' ? '#4ade80' : isTired ? '#f8fafc' : '#fde047';
+      ctx.beginPath();
+      ctx.ellipse(8.5, -10, 5.8, 3.8, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = '#020617';
     ctx.beginPath();
-    ctx.ellipse(9.5, -10, 1.3, 3.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(9.5, -10, 1.3, isMaxRage ? 4.0 : 3.6, 0, 0, Math.PI * 2);
     ctx.fill();
     // Armored angular brow ridge
     ctx.strokeStyle = outline;
@@ -27180,14 +27923,28 @@ export class GameRenderer {
           isHurt: Math.floor(time * 24) % 2 === 0,
           facing: boss.facing,
           scale: bossScale + boss.defeatTimer * 0.18,
+          phase: boss.phase,
         });
         ctx.restore();
       }
       return;
     }
 
+    const isMaxRage = boss.phase === 3;
+
     // Ground shadow matched to colossal 1.62x Reptilian!
     ctx.save();
+    if (isMaxRage) {
+      const auraR = 92 + Math.sin(time * 10) * 10;
+      const auraGrad = ctx.createRadialGradient(cx, footY - 82, 16, cx, footY - 82, auraR);
+      auraGrad.addColorStop(0, 'rgba(239, 68, 68, 0.22)');
+      auraGrad.addColorStop(0.55, 'rgba(168, 85, 247, 0.14)');
+      auraGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = auraGrad;
+      ctx.beginPath();
+      ctx.arc(cx, footY - 82, auraR, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = 'rgba(2, 6, 23, 0.60)';
     ctx.beginPath();
     ctx.ellipse(cx, footY + 3, 86, 14, 0, 0, Math.PI * 2);
@@ -27205,22 +27962,42 @@ export class GameRenderer {
       isStunned: boss.state === 'stunned',
       facing: boss.facing,
       scale: bossScale,
+      phase: boss.phase,
     });
     ctx.restore();
 
     // Glowing Atomic Charge Orb in Mouth
     if (isAtomicCharge) {
       const glowBlue = boss.spikeGlowColor === 'blue';
-      const orbR = 20 + Math.sin(time * 28) * 6;
+      const orbR = (isMaxRage ? 28 : 20) + Math.sin(time * (isMaxRage ? 34 : 28)) * (isMaxRage ? 7 : 6);
       ctx.save();
-      ctx.fillStyle = glowBlue ? 'rgba(56, 189, 248, 0.55)' : 'rgba(74, 222, 128, 0.55)';
-      ctx.beginPath();
-      ctx.arc(mouthX, mouthY, orbR + 14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = glowBlue ? '#38bdf8' : '#4ade80';
-      ctx.beginPath();
-      ctx.arc(mouthX, mouthY, orbR, 0, Math.PI * 2);
-      ctx.fill();
+      if (isMaxRage) {
+        const orbOuter = ctx.createRadialGradient(mouthX, mouthY, orbR * 0.2, mouthX, mouthY, orbR + 22);
+        orbOuter.addColorStop(0, 'rgba(74, 222, 128, 0.85)');
+        orbOuter.addColorStop(0.5, 'rgba(56, 189, 248, 0.72)');
+        orbOuter.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = orbOuter;
+        ctx.beginPath();
+        ctx.arc(mouthX, mouthY, orbR + 22, 0, Math.PI * 2);
+        ctx.fill();
+        const orbGrad = ctx.createLinearGradient(mouthX - orbR, mouthY - orbR, mouthX + orbR, mouthY + orbR);
+        orbGrad.addColorStop(0, '#4ade80');
+        orbGrad.addColorStop(0.5, '#38bdf8');
+        orbGrad.addColorStop(1, '#a855f7');
+        ctx.fillStyle = orbGrad;
+        ctx.beginPath();
+        ctx.arc(mouthX, mouthY, orbR, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = glowBlue ? 'rgba(56, 189, 248, 0.55)' : 'rgba(74, 222, 128, 0.55)';
+        ctx.beginPath();
+        ctx.arc(mouthX, mouthY, orbR + 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = glowBlue ? '#38bdf8' : '#4ade80';
+        ctx.beginPath();
+        ctx.arc(mouthX, mouthY, orbR, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(mouthX, mouthY, orbR * 0.45, 0, Math.PI * 2);
@@ -27234,46 +28011,99 @@ export class GameRenderer {
       const ty = (boss.atomicTargetY ?? boss.arenaFloorY) - camera.y;
       const alpha = boss.atomicBeamAlpha ?? 1;
       const glowBlue = boss.spikeGlowColor === 'blue';
-      const outerCol = glowBlue ? 'rgba(56, 189, 248,' : 'rgba(74, 222, 128,';
-      const midCol = glowBlue ? 'rgba(139, 92, 246,' : 'rgba(163, 230, 53,';
       ctx.save();
-      // Outer energy sheath
-      ctx.strokeStyle = `${outerCol} ${(0.55 * alpha).toFixed(2)})`;
-      ctx.lineWidth = 64 + Math.sin(time * 40) * 8;
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(mouthX, mouthY);
-      ctx.lineTo(tx, ty - 6);
-      ctx.stroke();
-      // Mid toxic venom plasma
-      ctx.strokeStyle = `${midCol} ${(0.82 * alpha).toFixed(2)})`;
-      ctx.lineWidth = 38 + Math.cos(time * 36) * 5;
-      ctx.beginPath();
-      ctx.moveTo(mouthX, mouthY);
-      ctx.lineTo(tx, ty - 6);
-      ctx.stroke();
-      // White-hot atomic core
-      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.95 * alpha).toFixed(2)})`;
-      ctx.lineWidth = 15;
-      ctx.beginPath();
-      ctx.moveTo(mouthX, mouthY);
-      ctx.lineTo(tx, ty - 6);
-      ctx.stroke();
+      if (isMaxRage) {
+        const beamOuter = ctx.createLinearGradient(mouthX, mouthY, tx, ty - 6);
+        beamOuter.addColorStop(0, `rgba(74, 222, 128, ${(0.62 * alpha).toFixed(2)})`);
+        beamOuter.addColorStop(0.5, `rgba(56, 189, 248, ${(0.64 * alpha).toFixed(2)})`);
+        beamOuter.addColorStop(1, `rgba(168, 85, 247, ${(0.68 * alpha).toFixed(2)})`);
+        ctx.strokeStyle = beamOuter;
+        ctx.lineWidth = 110 + Math.sin(time * 42) * 14;
+        ctx.beginPath();
+        ctx.moveTo(mouthX, mouthY);
+        ctx.lineTo(tx, ty - 6);
+        ctx.stroke();
 
-      // Ground detonation splash plume & glowing sparks!
-      ctx.fillStyle = `${outerCol} ${(0.55 * alpha).toFixed(2)})`;
-      ctx.beginPath();
-      ctx.ellipse(tx, ty, 74, 28, 0, Math.PI, 0, false);
-      ctx.fill();
-      ctx.fillStyle = `rgba(254, 249, 195, ${(0.9 * alpha).toFixed(2)})`;
-      ctx.beginPath();
-      ctx.ellipse(tx, ty, 38, 14, 0, Math.PI, 0, false);
-      ctx.fill();
-      for (let i = 0; i < 8; i++) {
-        const ang = -Math.PI + ((i + 0.5) / 8) * Math.PI + Math.sin(time * 30 + i) * 0.15;
-        const sr = 34 + ((time * 180 + i * 24) % 54);
-        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : glowBlue ? '#38bdf8' : '#a3e635';
-        ctx.fillRect(tx + Math.cos(ang) * sr - 3.5, ty + Math.sin(ang) * sr * 0.7 - 3.5, 7, 7);
+        const beamMid = ctx.createLinearGradient(mouthX, mouthY, tx, ty - 6);
+        beamMid.addColorStop(0, `rgba(74, 222, 128, ${(0.90 * alpha).toFixed(2)})`);
+        beamMid.addColorStop(0.5, `rgba(56, 189, 248, ${(0.92 * alpha).toFixed(2)})`);
+        beamMid.addColorStop(1, `rgba(192, 132, 252, ${(0.92 * alpha).toFixed(2)})`);
+        ctx.strokeStyle = beamMid;
+        ctx.lineWidth = 68 + Math.cos(time * 38) * 9;
+        ctx.beginPath();
+        ctx.moveTo(mouthX, mouthY);
+        ctx.lineTo(tx, ty - 6);
+        ctx.stroke();
+
+        // Thick blazing white-hot atomic core
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.96 * alpha).toFixed(2)})`;
+        ctx.lineWidth = 26;
+        ctx.beginPath();
+        ctx.moveTo(mouthX, mouthY);
+        ctx.lineTo(tx, ty - 6);
+        ctx.stroke();
+
+        // Colossal ground detonation splash plume & green-blue-purple sparks!
+        const splashGrad = ctx.createLinearGradient(tx - 112, ty, tx + 112, ty);
+        splashGrad.addColorStop(0, `rgba(74, 222, 128, ${(0.65 * alpha).toFixed(2)})`);
+        splashGrad.addColorStop(0.5, `rgba(56, 189, 248, ${(0.72 * alpha).toFixed(2)})`);
+        splashGrad.addColorStop(1, `rgba(168, 85, 247, ${(0.72 * alpha).toFixed(2)})`);
+        ctx.fillStyle = splashGrad;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, 112, 42, 0, Math.PI, 0, false);
+        ctx.fill();
+        ctx.fillStyle = `rgba(254, 249, 195, ${(0.94 * alpha).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, 56, 22, 0, Math.PI, 0, false);
+        ctx.fill();
+        const sparkPalette = ['#4ade80', '#38bdf8', '#a855f7', '#ffffff'];
+        for (let i = 0; i < 12; i++) {
+          const ang = -Math.PI + ((i + 0.5) / 12) * Math.PI + Math.sin(time * 34 + i) * 0.16;
+          const sr = 46 + ((time * 220 + i * 22) % 72);
+          ctx.fillStyle = sparkPalette[i % sparkPalette.length];
+          ctx.fillRect(tx + Math.cos(ang) * sr - 4, ty + Math.sin(ang) * sr * 0.72 - 4, 8, 8);
+        }
+      } else {
+        const outerCol = glowBlue ? 'rgba(56, 189, 248,' : 'rgba(74, 222, 128,';
+        const midCol = glowBlue ? 'rgba(139, 92, 246,' : 'rgba(163, 230, 53,';
+        // Outer energy sheath
+        ctx.strokeStyle = `${outerCol} ${(0.55 * alpha).toFixed(2)})`;
+        ctx.lineWidth = 64 + Math.sin(time * 40) * 8;
+        ctx.beginPath();
+        ctx.moveTo(mouthX, mouthY);
+        ctx.lineTo(tx, ty - 6);
+        ctx.stroke();
+        // Mid toxic venom plasma
+        ctx.strokeStyle = `${midCol} ${(0.82 * alpha).toFixed(2)})`;
+        ctx.lineWidth = 38 + Math.cos(time * 36) * 5;
+        ctx.beginPath();
+        ctx.moveTo(mouthX, mouthY);
+        ctx.lineTo(tx, ty - 6);
+        ctx.stroke();
+        // White-hot atomic core
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.95 * alpha).toFixed(2)})`;
+        ctx.lineWidth = 15;
+        ctx.beginPath();
+        ctx.moveTo(mouthX, mouthY);
+        ctx.lineTo(tx, ty - 6);
+        ctx.stroke();
+
+        // Ground detonation splash plume & glowing sparks!
+        ctx.fillStyle = `${outerCol} ${(0.55 * alpha).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, 74, 28, 0, Math.PI, 0, false);
+        ctx.fill();
+        ctx.fillStyle = `rgba(254, 249, 195, ${(0.9 * alpha).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty, 38, 14, 0, Math.PI, 0, false);
+        ctx.fill();
+        for (let i = 0; i < 8; i++) {
+          const ang = -Math.PI + ((i + 0.5) / 8) * Math.PI + Math.sin(time * 30 + i) * 0.15;
+          const sr = 34 + ((time * 180 + i * 24) % 54);
+          ctx.fillStyle = i % 2 === 0 ? '#ffffff' : glowBlue ? '#38bdf8' : '#a3e635';
+          ctx.fillRect(tx + Math.cos(ang) * sr - 3.5, ty + Math.sin(ang) * sr * 0.7 - 3.5, 7, 7);
+        }
       }
       ctx.restore();
     }
@@ -27313,6 +28143,8 @@ export class GameRenderer {
       scale?: number;
       isBomber?: boolean;
       holdingBomb?: boolean;
+      isSpitter?: boolean;
+      spittingVenom?: boolean;
     }
   ) {
     const t = opts.time;
@@ -27321,7 +28153,9 @@ export class GameRenderer {
     const scale = opts.scale ?? 1;
     const isBomber = !!opts.isBomber;
     const holdingBomb = !!opts.holdingBomb;
-    const hop = Math.abs(Math.sin(t * (isBomber ? 9 : 11))) * 2.4;
+    const isSpitter = !isBomber && !!opts.isSpitter;
+    const spittingVenom = isSpitter && !!opts.spittingVenom;
+    const hop = Math.abs(Math.sin(t * (isBomber ? 9 : isSpitter ? 10 : 11))) * 2.4;
     const tailWag = Math.sin(t * 10) * 3.4;
     const stride = Math.sin(t * 12) * 3.8;
     const breathe = Math.sin(t * 4.5) * 0.7;
@@ -27330,14 +28164,14 @@ export class GameRenderer {
     ctx.scale(facing === 'left' ? -scale : scale, scale);
 
     // Rich Cockatrice/Reptilian-tier layered palettes!
-    const outline = isBomber ? '#1e0b2e' : '#022c22';
-    const scaleDeep = opts.isHurt ? '#a7f3d0' : isBomber ? '#115e59' : '#065f46';
-    const scaleMid = opts.isHurt ? '#d1fae5' : isBomber ? '#0f766e' : '#059669';
-    const scaleHi = opts.isHurt ? '#ffffff' : isBomber ? '#2dd4bf' : '#34d399';
-    const bellyDark = isBomber ? '#581c87' : '#1d4ed8';
-    const bellyLight = isBomber ? '#a855f7' : '#38bdf8';
-    const crestColor = isBomber ? '#f43f5e' : '#2563eb';
-    const crestGlow = isBomber ? '#fde047' : '#22d3ee';
+    const outline = isBomber ? '#1e0b2e' : isSpitter ? '#142608' : '#022c22';
+    const scaleDeep = opts.isHurt ? '#a7f3d0' : isBomber ? '#115e59' : isSpitter ? '#14532d' : '#065f46';
+    const scaleMid = opts.isHurt ? '#d1fae5' : isBomber ? '#0f766e' : isSpitter ? '#16a34a' : '#059669';
+    const scaleHi = opts.isHurt ? '#ffffff' : isBomber ? '#2dd4bf' : isSpitter ? '#4ade80' : '#34d399';
+    const bellyDark = isBomber ? '#581c87' : isSpitter ? '#4d7c0f' : '#1d4ed8';
+    const bellyLight = isBomber ? '#a855f7' : isSpitter ? '#a3e635' : '#38bdf8';
+    const crestColor = isBomber ? '#f43f5e' : isSpitter ? '#65a30d' : '#2563eb';
+    const crestGlow = isBomber ? '#fde047' : isSpitter ? '#d9f99d' : '#22d3ee';
     const clawColor = '#f8fafc';
     const bandolierLeather = '#451a03';
     const brassTrim = '#f59e0b';
@@ -27502,17 +28336,32 @@ export class GameRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Dorsal armor spines along spine ridge
+    // Dorsal armor spines along spine ridge (throbbing lime venom sacs for Spitter!)
     for (let s = 0; s < 3; s++) {
       const sy = -24.5 + s * 5.2 - hop + breathe * 0.5;
-      ctx.fillStyle = s === 0 ? crestGlow : crestColor;
-      ctx.beginPath();
-      ctx.moveTo(-8.2, sy);
-      ctx.lineTo(-13.8 + s * 0.8, sy - 2.2);
-      ctx.lineTo(-7.2, sy + 3.2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      if (isSpitter) {
+        const sacPulse = 1 + Math.sin(t * (spittingVenom ? 18 : 8) + s * 1.1) * 0.16;
+        ctx.fillStyle = s === 1 ? '#d9f99d' : '#a3e635';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.arc(-9.2 + s * 0.5, sy + 0.8, (3.1 - s * 0.35) * sacPulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#c084fc';
+        ctx.beginPath();
+        ctx.arc(-9.8 + s * 0.5, sy + 0.4, 1.05, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = s === 0 ? crestGlow : crestColor;
+        ctx.beginPath();
+        ctx.moveTo(-8.2, sy);
+        ctx.lineTo(-13.8 + s * 0.8, sy - 2.2);
+        ctx.lineTo(-7.2, sy + 3.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
     }
 
     // Layered belly scute plates (sky blue for normal, neon violet for bomber)
@@ -27583,7 +28432,7 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(1, 1.5);
     ctx.rotate(jaw * 0.52);
-    ctx.fillStyle = isBomber ? '#4c1d95' : '#064e3b';
+    ctx.fillStyle = isBomber ? '#4c1d95' : isSpitter ? '#365314' : '#064e3b';
     ctx.strokeStyle = outline;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -27595,7 +28444,7 @@ export class GameRenderer {
     ctx.fill();
     ctx.stroke();
     // Glowing inner maw & lower fangs
-    ctx.fillStyle = isBomber ? '#f43f5e' : '#38bdf8';
+    ctx.fillStyle = isBomber ? '#f43f5e' : isSpitter ? '#a3e635' : '#38bdf8';
     ctx.fillRect(2, -0.4, 8.5, 1.8);
     ctx.fillStyle = clawColor;
     for (let f = 0; f < 3; f++) {
@@ -27661,12 +28510,12 @@ export class GameRenderer {
       ctx.fill();
     }
 
-    // Layered fierce glowing slit eye (amber-gold for normal, blazing magenta-orange for bomber!)
+    // Layered fierce glowing slit eye (amber-gold for normal, blazing orange for bomber, toxic lime for spitter!)
     ctx.fillStyle = '#020617';
     ctx.beginPath();
     ctx.ellipse(4.4, -4.1, 3.4, 2.5, 0.14, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = isBomber ? '#fb923c' : '#facc15';
+    ctx.fillStyle = isBomber ? '#fb923c' : isSpitter ? '#bef264' : '#facc15';
     ctx.beginPath();
     ctx.ellipse(4.6, -4.1, 2.5, 1.75, 0.14, 0, Math.PI * 2);
     ctx.fill();
@@ -27684,6 +28533,42 @@ export class GameRenderer {
     // Eye sparkle
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(3.6, -5.2, 1.2, 1.0);
+
+    // Spitter's swelling throat/cheek venom sac & glowing charged venom orb inside open jaws!
+    if (isSpitter) {
+      const puff = spittingVenom ? 1.28 + Math.sin(t * 24) * 0.14 : 1 + Math.sin(t * 6) * 0.08;
+      ctx.fillStyle = spittingVenom ? '#d9f99d' : '#a3e635';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(-1.2, 3.8, 4.6 * puff, 3.0 * puff, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#7e22ce';
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath();
+      ctx.arc(-2.2, 3.3, 1.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      if (spittingVenom) {
+        const orbR = 4.2 + Math.sin(t * 26) * 0.8;
+        ctx.fillStyle = 'rgba(163, 230, 53, 0.42)';
+        ctx.beginPath();
+        ctx.arc(13.2, 2.2, orbR + 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#a3e635';
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(13.2, 2.2, orbR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.arc(12.1, 1.1, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     ctx.restore(); // restore head
 
@@ -27827,6 +28712,33 @@ export class GameRenderer {
         }
       }
 
+      // Render active arcing venom globs even if the spitter was defeated!
+      if (liz.venomGlobs && liz.venomGlobs.length > 0) {
+        for (const g of liz.venomGlobs) {
+          const gx = g.x - camera.x;
+          const gy = g.y - camera.y;
+          if (gx < -60 || gx > this.canvas.width + 60) continue;
+          const wobble = Math.sin(time * 18 + g.x * 0.12) * 1.1;
+          ctx.save();
+          ctx.fillStyle = 'rgba(163, 230, 53, 0.35)';
+          ctx.beginPath();
+          ctx.arc(gx, gy, g.radius + 4.8 + wobble * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#65a30d';
+          ctx.strokeStyle = '#c084fc';
+          ctx.lineWidth = 1.9;
+          ctx.beginPath();
+          ctx.ellipse(gx, gy, g.radius + wobble * 0.4, g.radius - wobble * 0.3, Math.atan2(g.vy, g.vx), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#d9f99d';
+          ctx.beginPath();
+          ctx.arc(gx - 2, gy - 2, g.radius * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
       if (liz.state === 'defeated') continue;
       const sx = liz.x + liz.width / 2 - camera.x;
       const sy = liz.y + liz.height - camera.y;
@@ -27846,6 +28758,8 @@ export class GameRenderer {
         scale: 1,
         isBomber: liz.isBomber,
         holdingBomb: liz.holdingBomb,
+        isSpitter: liz.isSpitter,
+        spittingVenom: liz.spittingVenom,
       });
       ctx.restore();
 
@@ -27855,7 +28769,7 @@ export class GameRenderer {
         const startX = Math.round(sx - totalW / 2);
         ctx.save();
         for (let i = 0; i < liz.maxHealth; i++) {
-          ctx.fillStyle = i < liz.health ? (liz.isBomber ? '#e879f9' : '#34d399') : '#0f172a';
+          ctx.fillStyle = i < liz.health ? (liz.isBomber ? '#e879f9' : liz.isSpitter ? '#a3e635' : '#34d399') : '#0f172a';
           ctx.fillRect(startX + i * 9, sy - 46, 7, 4);
           ctx.strokeStyle = '#020617';
           ctx.lineWidth = 1;
@@ -27975,21 +28889,33 @@ export class GameRenderer {
 
     ctx.save();
 
+    const isMaxRage = boss.phase === 3;
+    const isEnraged = boss.phase === 2;
+    const regenPulse = boss.isRegenerating ? (0.5 + 0.5 * Math.sin(time * 8)) : 0;
+
     // 1. Radiant Outer Glow matching Cockatrice's layered glow frame
-    ctx.fillStyle = boss.phase === 2 ? 'rgba(56, 189, 248, 0.2)' : 'rgba(16, 185, 129, 0.18)';
+    ctx.fillStyle = isMaxRage
+      ? `rgba(239, 68, 68, ${(0.24 + regenPulse * 0.08).toFixed(2)})`
+      : isEnraged
+        ? 'rgba(56, 189, 248, 0.2)'
+        : 'rgba(16, 185, 129, 0.18)';
     ctx.fillRect(barX - 24, barY - 18, barW + 48, barH + 36);
-    ctx.fillStyle = boss.phase === 2 ? 'rgba(168, 85, 247, 0.24)' : 'rgba(250, 204, 21, 0.22)';
+    ctx.fillStyle = isMaxRage
+      ? (boss.isRegenerating ? `rgba(74, 222, 128, ${(0.18 + regenPulse * 0.12).toFixed(2)})` : 'rgba(250, 204, 21, 0.26)')
+      : isEnraged
+        ? 'rgba(168, 85, 247, 0.24)'
+        : 'rgba(250, 204, 21, 0.22)';
     ctx.fillRect(barX - 15, barY - 11, barW + 30, barH + 22);
 
     // 2. Heavy Obsidian & Gilded Frame
     ctx.fillStyle = '#090d16';
     ctx.fillRect(barX - 10, barY - 6, barW + 20, barH + 12);
-    ctx.strokeStyle = '#facc15';
+    ctx.strokeStyle = isMaxRage ? '#f97316' : '#facc15';
     ctx.lineWidth = 3.5;
     ctx.strokeRect(barX - 10, barY - 6, barW + 20, barH + 12);
 
-    // Inner emerald-cobalt filigree rim
-    ctx.strokeStyle = boss.phase === 2 ? '#38bdf8' : '#059669';
+    // Inner stage-colored filigree rim
+    ctx.strokeStyle = isMaxRage ? '#ef4444' : isEnraged ? '#38bdf8' : '#059669';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(barX - 8, barY - 4, barW + 16, barH + 8);
 
@@ -28000,7 +28926,7 @@ export class GameRenderer {
       [barX - 9, barY + barH + 1],
       [barX + barW + 3, barY + barH + 1],
     ].forEach(([cx, cy]) => {
-      ctx.fillStyle = '#facc15';
+      ctx.fillStyle = isMaxRage ? '#fde047' : '#facc15';
       ctx.fillRect(cx, cy, 6, 6);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(cx + 1, cy + 1, 2, 2);
@@ -28009,8 +28935,16 @@ export class GameRenderer {
     // 3. Middle Top Title with flanking jewel accents (matching Cockatrice!)
     ctx.textAlign = 'center';
     ctx.font = '700 13px "Silkscreen", monospace';
-    const titleText = boss.phase === 2 ? 'The Reptilian · Enraged' : 'The Reptilian';
-    const titleFill = boss.phase === 2 ? '#38bdf8' : '#34d399';
+    const titleText = isMaxRage
+      ? 'The Reptilian · MAX RAGE'
+      : isEnraged
+        ? 'The Reptilian · Enraged Stage'
+        : 'The Reptilian · Normal Rage';
+    const titleFill = isMaxRage
+      ? (Math.floor(time * 8) % 2 === 0 ? '#f87171' : '#fde047')
+      : isEnraged
+        ? '#38bdf8'
+        : '#34d399';
     ctx.strokeStyle = '#090d16';
     ctx.lineWidth = 3.5;
     ctx.strokeText(titleText, w / 2, barY - 14);
@@ -28026,11 +28960,23 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.arc(gx, gemY, 3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = boss.phase === 2 ? '#c084fc' : '#38bdf8';
+      ctx.fillStyle = isMaxRage ? '#ef4444' : isEnraged ? '#c084fc' : '#38bdf8';
       ctx.beginPath();
       ctx.arc(gx, gemY, 1.8, 0, Math.PI * 2);
       ctx.fill();
     });
+
+    if (boss.isRegenerating) {
+      ctx.textAlign = 'right';
+      ctx.font = '700 9px "Silkscreen", monospace';
+      const regenText = '+REGEN';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 3;
+      ctx.strokeText(regenText, barX + barW, barY - 14);
+      ctx.fillStyle = Math.floor(time * 10) % 2 === 0 ? '#4ade80' : '#fde047';
+      ctx.fillText(regenText, barX + barW, barY - 14);
+      ctx.textAlign = 'center';
+    }
 
     // 4. Health Bar Track with 10 Distinct 3D Beveled Health Cubes (Each Cube = 4 HP of 40 Max HP!)
     ctx.fillStyle = '#090d16';
@@ -28062,12 +29008,25 @@ export class GameRenderer {
 
       if (cubeFraction > 0) {
         const fillCubeW = cubeW * cubeFraction;
-        const topColor = boss.phase === 2 ? '#38bdf8' : '#34d399';
-        const botColor = boss.phase === 2 ? '#2563eb' : '#047857';
-        ctx.fillStyle = botColor;
-        ctx.fillRect(cx, cubeStartY, fillCubeW, cubeH);
-        ctx.fillStyle = topColor;
-        ctx.fillRect(cx, cubeStartY, fillCubeW, Math.ceil(cubeH * 0.55));
+        if (isMaxRage) {
+          const cubeGrad = ctx.createLinearGradient(cx, cubeStartY, cx, cubeStartY + cubeH);
+          cubeGrad.addColorStop(0, '#fde047');
+          cubeGrad.addColorStop(0.45, '#f97316');
+          cubeGrad.addColorStop(1, '#dc2626');
+          ctx.fillStyle = cubeGrad;
+          ctx.fillRect(cx, cubeStartY, fillCubeW, cubeH);
+          if (boss.isRegenerating) {
+            ctx.fillStyle = `rgba(74, 222, 128, ${(0.22 + regenPulse * 0.25).toFixed(2)})`;
+            ctx.fillRect(cx, cubeStartY, fillCubeW, cubeH);
+          }
+        } else {
+          const topColor = isEnraged ? '#38bdf8' : '#34d399';
+          const botColor = isEnraged ? '#2563eb' : '#047857';
+          ctx.fillStyle = botColor;
+          ctx.fillRect(cx, cubeStartY, fillCubeW, cubeH);
+          ctx.fillStyle = topColor;
+          ctx.fillRect(cx, cubeStartY, fillCubeW, Math.ceil(cubeH * 0.55));
+        }
 
         ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
         ctx.fillRect(cx, cubeStartY, fillCubeW, 2.5);
@@ -28115,9 +29074,19 @@ export class GameRenderer {
       ctx.font = '700 10px "Silkscreen", monospace';
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 3.5;
-      const msg = '⚡ VENOM ATOMIC BREATH — DODGE THE SPOT! ⚡';
+      const msg = isMaxRage
+        ? '⚡ MAX ATOMIC BREATH — DODGE! ⚡'
+        : '⚡ VENOM ATOMIC BREATH — DODGE THE SPOT! ⚡';
       ctx.strokeText(msg, w / 2, subY + 8);
-      ctx.fillStyle = boss.spikeGlowColor === 'blue' ? '#38bdf8' : '#4ade80';
+      if (isMaxRage) {
+        const msgGrad = ctx.createLinearGradient(w / 2 - 140, subY, w / 2 + 140, subY);
+        msgGrad.addColorStop(0, '#4ade80');
+        msgGrad.addColorStop(0.5, '#38bdf8');
+        msgGrad.addColorStop(1, '#c084fc');
+        ctx.fillStyle = msgGrad;
+      } else {
+        ctx.fillStyle = boss.spikeGlowColor === 'blue' ? '#38bdf8' : '#4ade80';
+      }
       ctx.fillText(msg, w / 2, subY + 8);
     } else if (boss.state === 'stunned') {
       ctx.font = '700 10px "Silkscreen", monospace';

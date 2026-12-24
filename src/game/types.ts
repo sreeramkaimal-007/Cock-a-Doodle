@@ -991,6 +991,17 @@ export interface SpaceLizardBomb {
   floorY: number;
 }
 
+export interface SpaceLizardVenomGlob {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  life: number;
+  floorY: number;
+}
+
 export interface SpaceLizardMinion {
   id: string;
   x: number;
@@ -1014,6 +1025,10 @@ export interface SpaceLizardMinion {
   bombCooldown?: number;
   holdingBomb?: boolean;
   bombs?: SpaceLizardBomb[];
+  isSpitter?: boolean;
+  spitCooldown?: number;
+  spittingVenom?: boolean;
+  venomGlobs?: SpaceLizardVenomGlob[];
   arenaLeft?: number;
   arenaRight?: number;
   arenaFloorY?: number;
@@ -1044,7 +1059,8 @@ export interface ReptilianBoss {
   health: number;
   maxHealth: number;
   displayHealth?: number;
-  phase: 1 | 2;
+  phase: 1 | 2 | 3;
+  isRegenerating?: boolean;
   facing: 'left' | 'right';
   activated: boolean;
   state:

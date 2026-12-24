@@ -66,7 +66,7 @@ interface ModalProps {
   onRetryLevel?: () => void;
   onReplayLevel?: () => void;
   onRespawn?: () => void;
-  restartLoadingKind?: 'reincarnation' | 'retry' | 'replay' | 'respawn';
+  restartLoadingKind?: 'reincarnation' | 'restart' | 'retry' | 'replay' | 'respawn';
   onNextLevel: () => void;
   onSelectLevel: (levelId: number) => void;
   onReturnToMenu: () => void;
@@ -2154,7 +2154,7 @@ export const GameModals: React.FC<ModalProps> = ({
                 </span>
               </div>
               <span className="text-[8px] sm:text-[9px] font-pixel-arcade text-emerald-300 tabular-nums">
-                60 · THE REPTILIAN
+                60 · REPTILIAN · 3 STAGES
               </span>
             </button>
 
@@ -2285,7 +2285,7 @@ export const GameModals: React.FC<ModalProps> = ({
                           isBossAlreadyDefeated
                             ? 'Boss already defeated — press New Run to fight again'
                             : isReptilianStage
-                              ? 'Boss Realm: Confront The Reptilian (40 Hearts, Beak Only 3 DMG)!'
+                              ? 'Boss Realm: The Reptilian — 3 Stages (Normal Rage, Enraged Stage & Max Rage), 40 Hearts, Beak Only (3 DMG)!'
                               : undefined
                         }
                         className={`p-3 rounded-xl border-[2px] text-left transition-all relative ${
@@ -2308,11 +2308,11 @@ export const GameModals: React.FC<ModalProps> = ({
                         </div>
                         <p className={`text-[10px] font-pixel-arcade truncate ${isReptilianStage && !isDisabled ? 'text-cyan-300' : 'text-slate-300'}`}>
                           {!isUnlocked
-                            ? isReptilianStage ? 'The Reptilian' : 'Locked'
+                            ? isReptilianStage ? 'Reptilian · 3 Stages' : 'Locked'
                             : isBossAlreadyDefeated
                               ? 'Defeated · New Run'
                               : isReptilianStage
-                                ? 'The Reptilian'
+                                ? 'Reptilian · 3 Stages'
                                 : 'Stage Ready'}
                         </p>
                       </button>
@@ -2435,7 +2435,7 @@ export const GameModals: React.FC<ModalProps> = ({
                 <span className="font-pixel-arcade text-[9px] text-cyan-300 block">WORLD 10: THE ROOSTRIA PLANET (46–60)</span>
                 <p className="text-[11px] text-slate-200"><strong className="text-emerald-300">Grassy Landing &amp; Broken Rocket (46):</strong> Arrive on a peaceful grassy land filled only with trees and flowers. Find all <strong className="text-yellow-300">5 missing rocket pieces &amp; gear</strong>, return to fix the rocket, hold <strong className="text-yellow-300">→ / X</strong> to push it upright toward the sky, board inside (<strong className="text-yellow-300">▲ / X</strong>), and press the <strong className="text-rose-400">RED button</strong> to count down and blast off!</p>
                 <p className="text-[11px] text-slate-200"><strong className="text-purple-300">Alien Wasteland (47–60):</strong> Dodge Blue &amp; Green <strong>Zlorps</strong> (evolved spitters fire toxic slime balls!) and erupting <strong>Toxic Fume Geysers</strong> that cause <strong>TOXIC WASTE</strong> drain.</p>
-                <p className="text-[11px] text-slate-200"><strong className="text-emerald-300">Final Boss — The Reptilian (Stage 60 Realm):</strong> Enter the Boss Realm at the end of Stage 60 to face <strong>The Reptilian</strong> (40 Hearts)! Only your <strong>BEAK</strong> hurts him (<strong>3 DMG</strong> per peck). Dodge his sharp claws &amp; <strong>VENOM</strong> spit, and defeat his summoned <strong>Zlorps &amp; Tiny Space Lizards</strong> before his charge blasts you!</p>
+                <p className="text-[11px] text-slate-200"><strong className="text-emerald-300">Final Boss — The Reptilian (3 Stages · Stage 60):</strong> Only your <strong>BEAK</strong> hurts him (<strong>3 DMG</strong>)! <strong>1. Normal Rage:</strong> standard attacks &amp; Zlorps only. <strong>2. Enraged Stage:</strong> summons Zlorps plus Normal, Spitter &amp; Bomber Lizards. <strong>3. Max Rage:</strong> fast attacks, health regen, 4 extra tail spikes, red-yellow eyes, heavy tail whip &amp; thick green-blue-purple atomic beam!</p>
                 <p className="text-[11px] text-slate-200"><strong className="text-cyan-200">Sampler Tool &amp; 70 Space Samples:</strong> Press <strong>F</strong> (or attack nearby / key <strong>Q</strong> to hold the Sampler) to scan sparkling rare samples that appear randomly across Stages 47–60. View them in the <strong>Sample Index</strong> and sell duplicates repeatedly at <strong>Silkie Sam&apos;s Shop</strong> for pellet coins!</p>
               </div>
             </div>
@@ -2448,7 +2448,7 @@ export const GameModals: React.FC<ModalProps> = ({
                 <p className="text-[11px] text-slate-300"><strong className="text-slate-100">Wolves &amp; Foxes (4 Hearts each):</strong> Timber Wolves &amp; swift Foxes take 4 hearts to beat—stomp or slash after their turns.</p>
                 <p className="text-[11px] text-slate-300"><strong className="text-amber-200">Falcons (5) · Bears (6) · Sharks (7) · Crocs (8) · Gators (9):</strong> Strike crocs and gators while they rest on mudbanks or counter-slash their bayou lunges!</p>
                 <p className="text-[11px] text-slate-300"><strong className="text-yellow-300">Farmer Jed &amp; The Cockatrice:</strong> Peck Farmer Jed’s boots on Stage 1 (rematch as Adult). Against the Cockatrice Boss, strike <strong className="text-yellow-200">1 decisive hit</strong> right when he <strong className="text-rose-300">bites or slashes</strong>!</p>
-                <p className="text-[11px] text-slate-300"><strong className="text-emerald-300">The Reptilian (40 Hearts) &amp; Space Lizards (3):</strong> Inside Stage 60’s Boss Realm, peck The Reptilian with your <strong className="text-cyan-300">BEAK ONLY (3 DMG)</strong>! Clear summoned Zlorps &amp; biting Tiny Space Lizards fast before his charge blasts you!</p>
+                <p className="text-[11px] text-slate-300"><strong className="text-emerald-300">The Reptilian (3 Stages · 40 Hearts) &amp; Space Lizards (3):</strong> Peck with your <strong className="text-cyan-300">BEAK ONLY (3 DMG)</strong>! Normal Rage summons Zlorps only; Enraged Stage adds all 3 lizard types (bites deal <strong>1 Heart max</strong>!); Max Rage regens HP, grows 4 tail spikes &amp; fires a thick green-blue-purple beam.</p>
               </div>
               <div className="bg-slate-950/80 p-3.5 border border-amber-900/60 space-y-1.5">
                 <span className="font-pixel-arcade text-[9px] text-amber-400 block">HAZARDS, PLANTS &amp; BESTIARY LOG</span>
@@ -2959,7 +2959,7 @@ export const GameModals: React.FC<ModalProps> = ({
       10: {
         gradient: 'from-emerald-950 via-indigo-950 to-slate-950',
         accent: 'border-cyan-400 text-cyan-300',
-        tip: 'Beware The Reptilian (40 Hearts) in Stage 60’s Boss Realm! Peck with your BEAK (3 DMG) and defeat summoned Zlorps & Tiny Space Lizards fast!',
+        tip: 'The Reptilian has 3 stages (Normal Rage, Enraged Stage & Max Rage)! Peck with your BEAK (3 DMG), watch his Max Rage regen & tri-color laser, and know tiny lizards bite for only 1 Heart max!',
       },
     };
     const wt = worldThemes[targetLevel.world] || worldThemes[1];
@@ -3180,14 +3180,16 @@ export const GameModals: React.FC<ModalProps> = ({
           groundStripe: '#334155',
           tip:
             activeLevelId === 60
-              ? 'Dodge The Reptilian’s glowing atomic breath, clear Zlorps & Bomber Lizards fast, and peck his head when tired!'
+              ? '3-Stage Reptilian: Zlorps only → Zlorps & all 3 lizards (1-heart max bite!) → Max Rage regen, 4 tail spikes & thick green-blue-purple laser!'
               : 'Clear Zlorps (5 HP), Spitters (9 HP), and Bomber Lizards before toxic geysers trap you.',
         },
       };
       const ws = worldStyles[targetLevel.world] || worldStyles[1];
 
       const headline =
-        restartLoadingKind === 'replay'
+        restartLoadingKind === 'restart'
+          ? 'RESTARTING STAGE'
+          : restartLoadingKind === 'replay'
           ? 'REPLAYING STAGE'
           : restartLoadingKind === 'respawn'
           ? isBossStage

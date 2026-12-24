@@ -103,7 +103,7 @@ export default function App() {
   const [isMenuIntroPlaying, setIsMenuIntroPlaying] = useState<boolean>(false);
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const [lastDeathMessage, setLastDeathMessage] = useState<DeathMessage>(() => pickDeathMessage('generic'));
-  const [restartLoadingKind, setRestartLoadingKind] = useState<'reincarnation' | 'retry' | 'replay' | 'respawn'>('reincarnation');
+  const [restartLoadingKind, setRestartLoadingKind] = useState<'reincarnation' | 'restart' | 'retry' | 'replay' | 'respawn'>('reincarnation');
   // Smooth black fade & un-fade transition (Post-Boss -> Sam's Shop, and Level 45 completion -> Farmer Jed's Shed)
   const [blackFadePhase, setBlackFadePhase] = useState<'idle' | 'fading_out' | 'holding' | 'fading_in'>('idle');
   const [pendingPostBossNextLevel, setPendingPostBossNextLevel] = useState<number | null>(null);
@@ -1309,10 +1309,10 @@ export default function App() {
     }
   }, [activeLevelId, executeStartNewRun, initLevelEngine]);
 
-  // Explicit Restart Stage handler (Pause Menu "RESTART STAGE" / Quick Restart R) -> shows heavenly reincarnation loading screen
+  // Explicit Restart Stage handler (Pause Menu "RESTART STAGE" / Quick Restart R) -> shows the updated restarting loading screen
   const handleRestartLevel = useCallback(() => {
     pendingRestartActionRef.current = 'level';
-    setRestartLoadingKind('reincarnation');
+    setRestartLoadingKind('restart');
     setScreen('RESTART_LOADING');
   }, []);
 
@@ -1330,14 +1330,14 @@ export default function App() {
     setScreen('RESTART_LOADING');
   }, []);
 
-  // Respawn handler -> shows the updated restarting loading screen (Level 30 returns to Sam's weapon spot; Level 60 returns straight to Reptilian's Realm with countdown!)
+  // Respawn handler -> shows heavenly reincarnation loading screen (Level 30 returns to Sam's weapon spot; Level 60 returns straight to Reptilian's Realm with countdown!)
   const handleRespawn = useCallback(() => {
     const inReptilianRealm =
       activeLevelId === 60 &&
       Boolean(engineRef.current?.level.reptilianBoss?.activated) &&
       engineRef.current?.level.reptilianBoss?.state !== 'defeated';
     pendingRestartActionRef.current = activeLevelId === 30 || inReptilianRealm ? 'respawn' : 'level';
-    setRestartLoadingKind('respawn');
+    setRestartLoadingKind('reincarnation');
     setScreen('RESTART_LOADING');
   }, [activeLevelId]);
 

@@ -462,6 +462,7 @@ const BestiarySpriteCanvas: React.FC<{
         renderer.drawGeyserSprite(ctx, gState, colorVariantIndex % 3, 38, 72, time, scale);
         ctx.restore();
       } else if (entryId === 'the_reptilian') {
+        const previewPhase: 1 | 2 | 3 = colorVariantIndex === 2 ? 3 : colorVariantIndex === 1 ? 2 : 1;
         const scale = variant === 'hero' ? 1.32 : 0.42;
         const cycle = time % 4.0;
         const jawOpen = cycle > 2.2 ? Math.sin((cycle - 2.2) * 3.5) * 0.8 + 0.2 : 0.15;
@@ -472,23 +473,28 @@ const BestiarySpriteCanvas: React.FC<{
           time,
           jawOpen,
           clawSwing,
+          spikeGlowColor: previewPhase === 2 ? 'blue' : null,
           facing: flipped ? 'left' : 'right',
           scale,
+          phase: previewPhase,
         });
         ctx.restore();
       } else if (entryId === 'space_lizard') {
         const scale = variant === 'hero' ? 3.2 : 1.05;
         const jawCycle = Math.max(0, Math.sin(time * 3.2));
         const isBomberPreview = colorVariantIndex === 1;
+        const isSpitterPreview = colorVariantIndex === 2;
         ctx.save();
         ctx.translate(width / 2, height / 2 + (variant === 'hero' ? 58 : 19));
         GameRenderer.drawSpaceLizardSprite(ctx, {
           time,
-          jawOpen: jawCycle * 0.9,
+          jawOpen: isSpitterPreview ? Math.max(0.25, jawCycle * 0.95) : jawCycle * 0.9,
           facing: flipped ? 'left' : 'right',
           scale,
           isBomber: isBomberPreview,
           holdingBomb: isBomberPreview && Math.sin(time * 3.5) > -0.25,
+          isSpitter: isSpitterPreview,
+          spittingVenom: isSpitterPreview && Math.sin(time * 3.5) > -0.15,
         });
         ctx.restore();
       } else if (

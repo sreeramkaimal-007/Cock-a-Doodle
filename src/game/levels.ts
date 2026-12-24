@@ -3145,7 +3145,7 @@ export const LEVELS: LevelConfig[] = [
       worldName: 'The Roostria Planet',
       title: spec.title,
       subtitle: isReptilianStage
-        ? 'Enter the Boss Realm & defeat The Reptilian with your beak (3 DMG)!'
+        ? 'Boss Realm: Survive all 3 stages of The Reptilian with your beak (3 DMG)!'
         : spec.subtitle,
       worldWidth: finalWidth,
       worldHeight: 540,
@@ -3194,7 +3194,7 @@ export const LEVELS: LevelConfig[] = [
           }
         : {}),
       hint: isReptilianStage
-        ? 'Enter the Boss Realm at the end! Only your BEAK hurts The Reptilian (3 DMG) — defeat summoned Zlorps & space lizards first!'
+        ? '3 Stages: Normal Rage (Zlorps), Enraged Stage (Zlorps + all 3 lizards, 1-heart max bite), Max Rage (regen, 4 tail spikes & thick tri-color beam)!'
         : spec.spitters > 0
           ? 'Evolved Zlorps spit toxic waste! Dodge geyser fumes & press [F / X] to take space samples!'
           : 'Watch for bubbling geysers & wiggling Zlorps! Use [F / X] near glowing samples!',
