@@ -13,6 +13,7 @@ import {
   normalizeDailyChallengesSave,
   getDailyChallengesWithStatus,
   DAILY_ALL_CLEAR_BONUS_COINS,
+  recordCompletedDailyChallenges,
 } from './game/dailyChallenges';
 import { isValidCombArmor, UNLOCKABLE_COMB_ARMORS } from './game/combArmor';
 import { EMOTES, getNewlyUnlockedEmotes, getUnlockedEmotes, isEmoteUnlocked } from './game/emotes';
@@ -604,8 +605,20 @@ export default function App() {
   // Update in-memory ref immediately and debounce both localStorage serialization and Firestore writes
   const updateSaveData = useCallback((updater: (prev: SaveData) => SaveData) => {
     setSaveData(prev => {
-      const next = updater(prev);
-      if (next === prev) return prev;
+      const rawNext = updater(prev);
+      if (rawNext === prev) return prev;
+      const dailyRec = recordCompletedDailyChallenges(
+        rawNext.dailyChallenges,
+        rawNext.dailyQuestCompletionCounts,
+        rawNext.dailyQuestCompletedDates
+      );
+      const next: SaveData = dailyRec.changed
+        ? {
+            ...rawNext,
+            dailyQuestCompletionCounts: dailyRec.counts,
+            dailyQuestCompletedDates: dailyRec.dates,
+          }
+        : rawNext;
       saveDataRef.current = next;
       pendingLocalSaveRef.current = next;
       if (localSaveTimerRef.current !== null) {
@@ -636,6 +649,19 @@ export default function App() {
       return next;
     });
   }, [flushFirestoreSave]);
+
+  const recordEmoteUse = useCallback((emoteId: EmoteId) => {
+    updateSaveData(prev => {
+      const prevCounts = prev.emoteUseCounts || {};
+      return {
+        ...prev,
+        emoteUseCounts: {
+          ...prevCounts,
+          [emoteId]: (prevCounts[emoteId] || 0) + 1,
+        },
+      };
+    });
+  }, [updateSaveData]);
 
   // Save custom Adventurer profile (pixel avatar, username, extra details & styles)
   const handleSaveProfile = useCallback(async (profile: UserProfileCustomization) => {
@@ -903,7 +929,18 @@ export default function App() {
           setScreen('EVOLUTION');
         },
         onGameOver: (cause?: DeathCause) => {
-          setLastDeathMessage(pickDeathMessage(cause || 'generic'));
+          const actualCause: DeathCause = cause || 'generic';
+          if (actualCause !== 'generic') {
+            updateSaveData(prev => {
+              const seen = prev.deathCausesEncountered || [];
+              if (seen.includes(actualCause)) return prev;
+              return {
+                ...prev,
+                deathCausesEncountered: [...seen, actualCause],
+              };
+            });
+          }
+          setLastDeathMessage(pickDeathMessage(actualCause));
           setScreen('DEATH_LOADING');
         },
         onVictory: (earnedCoins) => {
@@ -1891,6 +1928,7 @@ export default function App() {
           if (isEmoteUnlocked(targetEmote.id, saveDataRef.current)) {
             engineRef.current?.triggerEmote(targetEmote.id);
             setActivePlayerEmote(targetEmote.id);
+            recordEmoteUse(targetEmote.id);
           } else {
             audio.playHurt();
           }
@@ -1943,7 +1981,7 @@ export default function App() {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [screen, hasGameAccess]);
+  }, [screen, hasGameAccess, recordEmoteUse]);
 
   // Trigger an unlocked player pixel emote in the game world
   const handleTriggerEmote = useCallback((emoteId: EmoteId) => {
@@ -1954,7 +1992,8 @@ export default function App() {
     }
     engineRef.current.triggerEmote(emoteId);
     setActivePlayerEmote(emoteId);
-  }, [screen, saveData]);
+    recordEmoteUse(emoteId);
+  }, [screen, saveData, recordEmoteUse]);
 
   // Touch controls input bridge
   const handleTouchInput = useCallback((controls: { left?: boolean; right?: boolean; jump?: boolean; attack?: boolean; block?: boolean; down?: boolean }) => {

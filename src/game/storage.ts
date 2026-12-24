@@ -39,6 +39,10 @@ const DEFAULT_SAVE: SaveData = {
   enemyDefeatCounts: {},
   bestiarySoundsPlayed: [],
   unlockedEmotes: ['squawk'],
+  emoteUseCounts: {},
+  deathCausesEncountered: [],
+  dailyQuestCompletionCounts: {},
+  dailyQuestCompletedDates: {},
   hasBrush: false,
   hasAxe: false,
   hasSampler: false,
@@ -159,6 +163,32 @@ export function loadSaveData(): SaveData {
       unlockedEmotes: Array.isArray(parsed.unlockedEmotes)
         ? Array.from(new Set(['squawk', ...parsed.unlockedEmotes.filter((id: unknown) => typeof id === 'string')])) as SaveData['unlockedEmotes']
         : ['squawk'],
+      emoteUseCounts:
+        parsed.emoteUseCounts && typeof parsed.emoteUseCounts === 'object' && !Array.isArray(parsed.emoteUseCounts)
+          ? Object.fromEntries(
+              Object.entries(parsed.emoteUseCounts)
+                .filter(([k, v]) => typeof k === 'string' && typeof v === 'number' && Number.isFinite(v) && v > 0)
+                .map(([k, v]) => [k, Math.min(999999, Math.floor(v as number))])
+            )
+          : {},
+      deathCausesEncountered: Array.isArray(parsed.deathCausesEncountered)
+        ? Array.from(new Set(parsed.deathCausesEncountered.filter((c: unknown): c is string => typeof c === 'string' && c.length > 0 && c.length <= 40))) as SaveData['deathCausesEncountered']
+        : [],
+      dailyQuestCompletionCounts:
+        parsed.dailyQuestCompletionCounts && typeof parsed.dailyQuestCompletionCounts === 'object' && !Array.isArray(parsed.dailyQuestCompletionCounts)
+          ? Object.fromEntries(
+              Object.entries(parsed.dailyQuestCompletionCounts)
+                .filter(([k, v]) => typeof k === 'string' && typeof v === 'number' && Number.isFinite(v) && v > 0)
+                .map(([k, v]) => [k, Math.min(999999, Math.floor(v as number))])
+            )
+          : {},
+      dailyQuestCompletedDates:
+        parsed.dailyQuestCompletedDates && typeof parsed.dailyQuestCompletedDates === 'object' && !Array.isArray(parsed.dailyQuestCompletedDates)
+          ? Object.fromEntries(
+              Object.entries(parsed.dailyQuestCompletedDates)
+                .filter((entry): entry is [string, string] => typeof entry[0] === 'string' && typeof entry[1] === 'string' && entry[1].length <= 16)
+            )
+          : {},
       hasBrush: Boolean(parsed.hasBrush),
       hasAxe: Boolean(parsed.hasAxe),
       hasSampler: Boolean(parsed.hasSampler || effectiveUnlocked >= 47),

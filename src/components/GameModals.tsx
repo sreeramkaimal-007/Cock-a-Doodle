@@ -17,6 +17,10 @@ import {
   getDiscoveredWorldsProgress,
   getDefeatAllProgress,
   getSoNoisyProgress,
+  getSlayerProgress,
+  getEmoterOfAllProgress,
+  getDumbWaysToDieProgress,
+  getSkillNoIssueProgress,
 } from '../game/quests';
 import { getDailyChallengesWithStatus } from '../game/dailyChallenges';
 import { getBestiaryProgress } from '../game/bestiary';
@@ -5195,29 +5199,43 @@ export const GameModals: React.FC<ModalProps> = ({
             const biomes = getDiscoveredWorldsProgress(saveData);
             const defeats = getDefeatAllProgress(saveData);
             const noisy = getSoNoisyProgress(saveData);
+            const slayer = getSlayerProgress(saveData);
+            const emoter = getEmoterOfAllProgress(saveData);
+            const dumbDeaths = getDumbWaysToDieProgress(saveData);
+            const skillDaily = getSkillNoIssueProgress(saveData);
             const bronzeBadges = badges.filter(b => b.tier === 'bronze');
             const silverBadges = badges.filter(b => b.tier === 'silver');
+            const goldBadges = badges.filter(b => b.tier === 'gold');
             const unlockedTotal = badges.filter(b => b.unlocked).length;
 
             const renderBadgeCard = (badge: BadgeItem) => {
               const isUnlocked = badge.unlocked;
               const isSilver = badge.tier === 'silver';
+              const isGold = badge.tier === 'gold';
               const cardBorder = isUnlocked
-                ? isSilver
-                  ? 'border-slate-300 bg-slate-800/60 text-slate-100 shadow-[0_3px_0_#000000]'
-                  : 'border-amber-600 bg-amber-950/35 text-amber-300 shadow-[0_3px_0_#000000]'
-                : 'border-slate-800 bg-slate-950/65 text-slate-300';
+                ? isGold
+                  ? 'border-yellow-400 bg-yellow-950/35 text-yellow-200 shadow-[0_3px_0_#000000,0_0_16px_rgba(250,204,21,0.18)]'
+                  : isSilver
+                    ? 'border-slate-300 bg-slate-800/60 text-slate-100 shadow-[0_3px_0_#000000]'
+                    : 'border-amber-600 bg-amber-950/35 text-amber-300 shadow-[0_3px_0_#000000]'
+                : isGold
+                  ? 'border-yellow-900/60 bg-slate-950/70 text-slate-300'
+                  : 'border-slate-800 bg-slate-950/65 text-slate-300';
               const iconBorder = isUnlocked
-                ? isSilver
-                  ? 'border-slate-300/80'
-                  : 'border-amber-500/80'
+                ? isGold
+                  ? 'border-yellow-400/90'
+                  : isSilver
+                    ? 'border-slate-300/80'
+                    : 'border-amber-500/80'
                 : 'border-slate-700';
               const titleColor = isUnlocked
-                ? isSilver
-                  ? 'text-slate-100'
-                  : 'text-amber-300'
+                ? isGold
+                  ? 'text-yellow-300'
+                  : isSilver
+                    ? 'text-slate-100'
+                    : 'text-amber-300'
                 : 'text-slate-200';
-              const tierColor = isSilver ? 'text-slate-300' : 'text-amber-400';
+              const tierColor = isGold ? 'text-yellow-400' : isSilver ? 'text-slate-300' : 'text-amber-400';
 
               let progressMeta: React.ReactNode = null;
               if (badge.id === 'buy_all') {
@@ -5248,6 +5266,44 @@ export const GameModals: React.FC<ModalProps> = ({
                     <span>Entries {noisy.entriesDiscovered}/{noisy.entriesTotal}</span>
                     <span aria-hidden="true" className="text-slate-600">·</span>
                     <span>Sounds {noisy.soundsPlayed}/{noisy.soundsTotal}</span>
+                  </div>
+                );
+              } else if (badge.id === 'slayer') {
+                progressMeta = (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    <span>Bosses {slayer.defeated}/{slayer.total}</span>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span className={slayer.farmer ? 'text-emerald-400' : 'text-slate-500'}>
+                      {slayer.farmer ? '✓' : '○'} Farmer Jed
+                    </span>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span className={slayer.cockatrice ? 'text-emerald-400' : 'text-slate-500'}>
+                      {slayer.cockatrice ? '✓' : '○'} Cockatrice
+                    </span>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span className={slayer.reptilian ? 'text-emerald-400' : 'text-slate-500'}>
+                      {slayer.reptilian ? '✓' : '○'} Reptilian
+                    </span>
+                  </div>
+                );
+              } else if (badge.id === 'emoter_of_all') {
+                progressMeta = (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    <span>Unlocked {emoter.emotesUnlocked}/{emoter.emotesTotal}</span>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span>Used 3× {emoter.emotesUsed3x}/{emoter.emotesTotal}</span>
+                  </div>
+                );
+              } else if (badge.id === 'dumb_ways_to_die') {
+                progressMeta = (
+                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    Ways to Die {dumbDeaths.count}/{dumbDeaths.total}
+                  </div>
+                );
+              } else if (badge.id === 'skill_no_issue') {
+                progressMeta = (
+                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    Daily Quests (3×) {skillDaily.completed3x}/{skillDaily.total}
                   </div>
                 );
               }
@@ -5318,6 +5374,16 @@ export const GameModals: React.FC<ModalProps> = ({
                       </span>
                     </div>
                     {silverBadges.map(renderBadgeCard)}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-[8.5px] font-pixel-arcade text-yellow-400 px-1 pt-2 border-t border-yellow-900/60">
+                      <span>GOLD BADGES</span>
+                      <span className="tabular-nums">
+                        {goldBadges.filter(b => b.unlocked).length} / {goldBadges.length}
+                      </span>
+                    </div>
+                    {goldBadges.map(renderBadgeCard)}
                   </div>
                 </div>
                 <TabletScrollButtons containerRef={badgesScrollRef} className="mb-3" />

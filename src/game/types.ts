@@ -1255,6 +1255,10 @@ export interface SaveData {
   enemyDefeatCounts?: Record<string, number>;
   bestiarySoundsPlayed?: string[];
   unlockedEmotes?: EmoteId[];
+  emoteUseCounts?: Partial<Record<EmoteId, number>>;
+  deathCausesEncountered?: DeathCause[];
+  dailyQuestCompletionCounts?: Record<string, number>;
+  dailyQuestCompletedDates?: Record<string, string>;
   hasBrush?: boolean;
   hasAxe?: boolean;
   hasSampler?: boolean;

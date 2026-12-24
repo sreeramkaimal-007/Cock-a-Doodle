@@ -1,8 +1,9 @@
-import { SaveData, QuestItem, BadgeItem } from './types';
+import { SaveData, QuestItem, BadgeItem, DeathCause } from './types';
 import { CHICKEN_SKINS } from './skins';
 import { EMOTES, isEmoteUnlocked } from './emotes';
 import { LEVELS } from './levels';
 import { BESTIARY_ENTRIES, getEncounteredBestiarySet } from './bestiary';
+import { DAILY_CHALLENGE_IDS } from './dailyChallenges';
 
 export interface QuestDefinition {
   id: string;
@@ -155,7 +156,7 @@ export const QUEST_DEFINITIONS: QuestDefinition[] = [
   { id: 'plumage_own', title: 'Dazzling Aura', description: 'Acquire Golden Plumage charm in shop', target: 1, rewardCoins: 75, icon: 'crown', getProgress: s => (s.upgrades?.goldenPlumage ? 1 : 0) },
 ];
 
-// ─── BADGE DEFINITIONS (4 BRONZE + 4 SILVER BADGES) ───
+// ─── BADGE DEFINITIONS (4 BRONZE + 4 SILVER + 4 GOLD BADGES) ───
 export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
   // ── Bronze Badges (Slots 1–4) ──
   {
@@ -215,6 +216,36 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
     description: 'Discover all enemies, bosses, wildlife, and plants and play each voice, flora, and hazard sound once.',
     icon: 'sparkles',
     tier: 'silver',
+  },
+
+  // ── Gold Badges (Slots 9–12) ──
+  {
+    id: 'slayer',
+    title: 'Slayer',
+    description: 'Slay all three bosses in the game: Farmer Jed, The Cockatrice, and The Reptilian.',
+    icon: 'crown',
+    tier: 'gold',
+  },
+  {
+    id: 'emoter_of_all',
+    title: 'Emoter of All',
+    description: 'Unlock all 6 emotes and press every single emote at least 3 times.',
+    icon: 'sparkles',
+    tier: 'gold',
+  },
+  {
+    id: 'dumb_ways_to_die',
+    title: 'Dumb Ways to Die',
+    description: 'Die in every single way possible across all enemies, hazards, and bosses.',
+    icon: 'skull',
+    tier: 'gold',
+  },
+  {
+    id: 'skill_no_issue',
+    title: 'Skill, no Issue',
+    description: 'Complete every daily quest shown in the rotation at least 3 times each.',
+    icon: 'trophy',
+    tier: 'gold',
   },
 ];
 
@@ -339,6 +370,90 @@ export function getBuyAllProgress(saveData: SaveData) {
   };
 }
 
+export const DUMB_WAYS_TO_DIE_CAUSES: DeathCause[] = [
+  'wolf',
+  'fox',
+  'bear',
+  'snake',
+  'poison',
+  'falcon',
+  'shark',
+  'crocodile',
+  'alligator',
+  'farmer',
+  'cockatrice_boss',
+  'cockatrice_fire',
+  'thunder',
+  'cactus',
+  'spikes',
+  'volcano',
+  'boulder',
+  'ocean_rock',
+  'pit',
+  'zlorp',
+  'toxic_waste',
+  'geyser',
+  'the_reptilian',
+  'reptilian_venom',
+  'space_lizard',
+];
+
+export const EMOTER_OF_ALL_USES_PER_EMOTE = 3;
+export const SKILL_NO_ISSUE_RUNS_PER_QUEST = 3;
+
+export function getSlayerProgress(saveData: SaveData) {
+  const counts = saveData.enemyDefeatCounts || {};
+  const farmer = Boolean(saveData.hasDefeatedFarmerBoss) || (counts.farmer || 0) >= 1;
+  const cockatrice = Boolean(saveData.hasCompletedGame) || (counts.cockatrice || 0) >= 1;
+  const reptilian = Boolean(saveData.hasFinishedEntireGame) || (counts.the_reptilian || 0) >= 1;
+  const defeated = (farmer ? 1 : 0) + (cockatrice ? 1 : 0) + (reptilian ? 1 : 0);
+  return {
+    farmer,
+    cockatrice,
+    reptilian,
+    defeated,
+    total: 3,
+    allComplete: defeated >= 3,
+  };
+}
+
+export function getEmoterOfAllProgress(saveData: SaveData) {
+  const useCounts = saveData.emoteUseCounts || {};
+  const emotesUnlocked = EMOTES.filter(e => isEmoteUnlocked(e.id, saveData)).length;
+  const emotesTotal = EMOTES.length;
+  const emotesUsed3x = EMOTES.filter(e => (useCounts[e.id] || 0) >= EMOTER_OF_ALL_USES_PER_EMOTE).length;
+  return {
+    emotesUnlocked,
+    emotesUsed3x,
+    emotesTotal,
+    targetUses: EMOTER_OF_ALL_USES_PER_EMOTE,
+    allComplete: emotesUnlocked >= emotesTotal && emotesUsed3x >= emotesTotal,
+  };
+}
+
+export function getDumbWaysToDieProgress(saveData: SaveData) {
+  const seenSet = new Set<string>(saveData.deathCausesEncountered || []);
+  const count = DUMB_WAYS_TO_DIE_CAUSES.filter(c => seenSet.has(c)).length;
+  const total = DUMB_WAYS_TO_DIE_CAUSES.length;
+  return {
+    count,
+    total,
+    allComplete: count >= total,
+  };
+}
+
+export function getSkillNoIssueProgress(saveData: SaveData) {
+  const counts = saveData.dailyQuestCompletionCounts || {};
+  const completed3x = DAILY_CHALLENGE_IDS.filter(id => (counts[id] || 0) >= SKILL_NO_ISSUE_RUNS_PER_QUEST).length;
+  const total = DAILY_CHALLENGE_IDS.length;
+  return {
+    completed3x,
+    total,
+    targetRuns: SKILL_NO_ISSUE_RUNS_PER_QUEST,
+    allComplete: completed3x >= total,
+  };
+}
+
 export function getQuestsWithStatus(saveData: SaveData): QuestItem[] {
   const claimed = saveData.claimedQuests || {};
   return QUEST_DEFINITIONS.map(q => {
@@ -361,7 +476,7 @@ export function getQuestsWithStatus(saveData: SaveData): QuestItem[] {
 export function getBadgesWithStatus(saveData: SaveData): BadgeItem[] {
   const unlockedSet = new Set(saveData.unlockedBadges || []);
 
-  // Compute unlock conditions dynamically for all 8 badges (4 bronze + 4 silver)
+  // Compute unlock conditions dynamically for all 12 badges (4 bronze + 4 silver + 4 gold)
   const isUnlocked = (id: string): boolean => {
     if (unlockedSet.has(id)) return true;
     switch (id) {
@@ -389,6 +504,14 @@ export function getBadgesWithStatus(saveData: SaveData): BadgeItem[] {
         return getDefeatAllProgress(saveData).allComplete;
       case 'so_noisy':
         return getSoNoisyProgress(saveData).allComplete;
+      case 'slayer':
+        return getSlayerProgress(saveData).allComplete;
+      case 'emoter_of_all':
+        return getEmoterOfAllProgress(saveData).allComplete;
+      case 'dumb_ways_to_die':
+        return getDumbWaysToDieProgress(saveData).allComplete;
+      case 'skill_no_issue':
+        return getSkillNoIssueProgress(saveData).allComplete;
       default:
         return false;
     }

@@ -38,7 +38,7 @@ export interface DailyChallengesSummary {
 
 export const DAILY_ALL_CLEAR_BONUS_COINS = 150;
 
-const DAILY_CHALLENGE_POOL: DailyChallengeTemplate[] = [
+export const DAILY_CHALLENGE_POOL: DailyChallengeTemplate[] = [
   // Slot 1: Coin & Treasure Gathering
   {
     id: 'daily_coins_20',
@@ -285,4 +285,37 @@ export function getDailyChallengesWithStatus(
     canClaimAllBonus,
     allBonusCoins: DAILY_ALL_CLEAR_BONUS_COINS,
   };
+}
+
+export const DAILY_CHALLENGE_IDS: string[] = DAILY_CHALLENGE_POOL.map(c => c.id);
+
+export function recordCompletedDailyChallenges(
+  dailyChallenges: DailyChallengesSave | undefined,
+  prevCounts?: Record<string, number>,
+  prevDates?: Record<string, string>
+): {
+  changed: boolean;
+  counts: Record<string, number>;
+  dates: Record<string, string>;
+} {
+  const counts = prevCounts || {};
+  const dates = prevDates || {};
+  if (!dailyChallenges) {
+    return { changed: false, counts, dates };
+  }
+  const summary = getDailyChallengesWithStatus(dailyChallenges);
+  let nextCounts: Record<string, number> | null = null;
+  let nextDates: Record<string, string> | null = null;
+  for (const ch of summary.challenges) {
+    if (ch.completed && dates[ch.id] !== summary.dateKey) {
+      if (!nextCounts) nextCounts = { ...counts };
+      if (!nextDates) nextDates = { ...dates };
+      nextCounts[ch.id] = (nextCounts[ch.id] || 0) + 1;
+      nextDates[ch.id] = summary.dateKey;
+    }
+  }
+  if (!nextCounts || !nextDates) {
+    return { changed: false, counts, dates };
+  }
+  return { changed: true, counts: nextCounts, dates: nextDates };
 }
