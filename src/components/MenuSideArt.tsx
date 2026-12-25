@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { ChickenGender, ChickenSkinId } from '../game/types';
+import { isChristmasSeason } from '../game/holidays';
 import menuBannerArt from '../assets/images/menu_banner_roostria_halo_1797967739448.jpg';
+import menuBannerChristmasArt from '../assets/images/menu_banner_christmas_1798188219869.jpg';
 
 interface MenuFullBackgroundProps {
   gender: ChickenGender;
@@ -10,11 +12,12 @@ interface MenuFullBackgroundProps {
 
 /**
  * Static, highly detailed 8-bit pixel-art illustrated banner background for the Main Menu.
- * Completely still (zero motion, zero animation loops) — displays a classic game banner
- * drawing showcasing the entire world of Cock a Doodle.
+ * Automatically swaps to the festive Christmas banner (Santa Farmer Jed + animal Santa/reindeer/elf hats)
+ * every year from December 25 through December 31.
  */
 export const MenuFullBackground: React.FC<MenuFullBackgroundProps> = () => {
   const [imgFailed, setImgFailed] = useState(false);
+  const bannerSrc = isChristmasSeason() ? menuBannerChristmasArt : menuBannerArt;
 
   return (
     <div
@@ -23,7 +26,7 @@ export const MenuFullBackground: React.FC<MenuFullBackgroundProps> = () => {
     >
       {!imgFailed ? (
         <img
-          src={menuBannerArt}
+          src={bannerSrc}
           alt=""
           draggable={false}
           referrerPolicy="no-referrer"

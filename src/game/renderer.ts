@@ -13,6 +13,7 @@ import { getSkinPalette } from './skins';
 import { getCombArmorDefinition } from './combArmor';
 import { getSampleById, SampleShape, RARITY_META } from './samples';
 import { audio } from './audio';
+import { isChristmasSeason } from './holidays';
 
 export class GameRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -4891,30 +4892,46 @@ export class GameRenderer {
     ctx.translate(cx, cy);
     ctx.scale(s, s);
 
-    ctx.fillStyle = '#b91c1c';
-    ctx.beginPath();
-    ctx.ellipse(0, 22, 22, 13, 0, Math.PI, 0);
-    ctx.fill();
-    ctx.strokeStyle = '#7f1d1d';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-14, 14);
-    ctx.lineTo(-14, 26);
-    ctx.moveTo(14, 14);
-    ctx.lineTo(14, 26);
-    ctx.moveTo(-18, 19);
-    ctx.lineTo(18, 19);
-    ctx.stroke();
+    const isSanta = isChristmasSeason();
 
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(-10, 12, 5.5, 16);
-    ctx.fillRect(4.5, 12, 5.5, 16);
-    ctx.fillRect(-10, 18, 20, 10);
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath();
-    ctx.arc(-7.2, 19.5, 1.7, 0, Math.PI * 2);
-    ctx.arc(7.2, 19.5, 1.7, 0, Math.PI * 2);
-    ctx.fill();
+    if (isSanta) {
+      // Cozy red Santa coat with fluffy white fur trim
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.ellipse(0, 22, 22, 13, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-3.5, 10, 7, 18);
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(0, 12, 5, 0, Math.PI);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.ellipse(0, 22, 22, 13, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.strokeStyle = '#7f1d1d';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-14, 14);
+      ctx.lineTo(-14, 26);
+      ctx.moveTo(14, 14);
+      ctx.lineTo(14, 26);
+      ctx.moveTo(-18, 19);
+      ctx.lineTo(18, 19);
+      ctx.stroke();
+
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(-10, 12, 5.5, 16);
+      ctx.fillRect(4.5, 12, 5.5, 16);
+      ctx.fillRect(-10, 18, 20, 10);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(-7.2, 19.5, 1.7, 0, Math.PI * 2);
+      ctx.arc(7.2, 19.5, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.fillStyle = '#d99a72';
     ctx.fillRect(-5, 7, 10, 8);
@@ -4922,10 +4939,10 @@ export class GameRenderer {
     ctx.beginPath();
     ctx.ellipse(0, 0, 12.5, 12, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+    ctx.fillStyle = isSanta ? 'rgba(239, 68, 68, 0.36)' : 'rgba(239, 68, 68, 0.22)';
     ctx.beginPath();
-    ctx.arc(-6, 2.5, 3, 0, Math.PI * 2);
-    ctx.arc(6, 2.5, 3, 0, Math.PI * 2);
+    ctx.arc(-6, 2.5, 3.2, 0, Math.PI * 2);
+    ctx.arc(6, 2.5, 3.2, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#e6a87c';
@@ -4933,6 +4950,19 @@ export class GameRenderer {
     ctx.arc(-12, 0, 3, 0, Math.PI * 2);
     ctx.arc(12, 0, 3, 0, Math.PI * 2);
     ctx.fill();
+
+    if (isSanta) {
+      // Big fluffy snowy white Santa beard
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(0, 9.5, 11.5, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-6.5, 8.5, 4.2, 0, Math.PI * 2);
+      ctx.arc(6.5, 8.5, 4.2, 0, Math.PI * 2);
+      ctx.arc(0, 13.5, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
@@ -4948,8 +4978,8 @@ export class GameRenderer {
     ctx.fillRect(-4.8, -2.8, 0.9, 0.9);
     ctx.fillRect(4.2, -2.8, 0.9, 0.9);
 
-    ctx.strokeStyle = '#64748b';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = isSanta ? '#f8fafc' : '#64748b';
+    ctx.lineWidth = isSanta ? 3 : 2.6;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(-8.5, -6);
@@ -4958,7 +4988,7 @@ export class GameRenderer {
     ctx.lineTo(2, -4.5);
     ctx.stroke();
 
-    ctx.fillStyle = '#e09169';
+    ctx.fillStyle = isSanta ? '#dc2626' : '#e09169';
     ctx.beginPath();
     ctx.ellipse(0.5, 1.2, 2.8, 2.2, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -4969,40 +4999,62 @@ export class GameRenderer {
     ctx.ellipse(0, 6.8, 4.2, mouthOpen, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = isSanta ? '#ffffff' : '#94a3b8';
     ctx.beginPath();
     ctx.ellipse(-4.5, 4.8, 5.5, 2.6, -0.18, 0, Math.PI * 2);
     ctx.ellipse(4.5, 4.8, 5.5, 2.6, 0.18, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = isSanta ? '#e2e8f0' : '#cbd5e1';
     ctx.beginPath();
     ctx.ellipse(-4, 4.3, 3.8, 1.4, -0.15, 0, Math.PI * 2);
     ctx.ellipse(4, 4.3, 3.8, 1.4, 0.15, 0, Math.PI * 2);
     ctx.fill();
 
     const hatBob = isSpeaking ? Math.sin(nowSec * 14) * 0.7 : 0;
-    ctx.fillStyle = '#ca8a04';
-    ctx.beginPath();
-    ctx.ellipse(0, -10 + hatBob, 24, 5.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath();
-    ctx.ellipse(0, -11 + hatBob, 23, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#eab308';
-    ctx.beginPath();
-    ctx.moveTo(-12.5, -11 + hatBob);
-    ctx.quadraticCurveTo(-11, -24 + hatBob, 0, -24 + hatBob);
-    ctx.quadraticCurveTo(11, -24 + hatBob, 12.5, -11 + hatBob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#92400e';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(-12, -14 + hatBob, 24, 3.2);
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(-9, -13.2 + hatBob, 18, 1);
+    if (isSanta) {
+      // Red velvet Santa hat with fluffy white fur brim and drooping pom-pom
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(-13, -10 + hatBob);
+      ctx.quadraticCurveTo(-8, -26 + hatBob, 6, -24 + hatBob);
+      ctx.quadraticCurveTo(15, -23 + hatBob, 18, -14 + hatBob);
+      ctx.lineTo(13, -10 + hatBob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(-14.5, -13 + hatBob, 29, 5.5, 3);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(18.5, -13.5 + hatBob, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ca8a04';
+      ctx.beginPath();
+      ctx.ellipse(0, -10 + hatBob, 24, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(0, -11 + hatBob, 23, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.moveTo(-12.5, -11 + hatBob);
+      ctx.quadraticCurveTo(-11, -24 + hatBob, 0, -24 + hatBob);
+      ctx.quadraticCurveTo(11, -24 + hatBob, 12.5, -11 + hatBob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-12, -14 + hatBob, 24, 3.2);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-9, -13.2 + hatBob, 18, 1);
+    }
 
     ctx.restore();
 
@@ -11260,6 +11312,7 @@ export class GameRenderer {
     ctx.save();
     ctx.scale(scale * (facingLeft ? -1 : 1), scale);
 
+    const isSanta = isChristmasSeason();
     const isInjured = state === 'injured';
     const isDefeated = state === 'defeated';
     const isLunging = state === 'lunge';
@@ -11288,30 +11341,30 @@ export class GameRenderer {
     const bootY = height / 2 - 9;
 
     // Back leg + boot
-    ctx.fillStyle = '#1e3a8a';
+    ctx.fillStyle = isSanta ? '#991b1b' : '#1e3a8a';
     ctx.fillRect(-10 - stride * 0.6, legTop, 9.5, 15);
-    ctx.fillStyle = '#60a5fa';
-    ctx.fillRect(-10.5 - stride * 0.6, bootY - 2, 10.5, 2.5); // cuffed denim hem
-    ctx.fillStyle = '#451a03';
+    ctx.fillStyle = isSanta ? '#f8fafc' : '#60a5fa';
+    ctx.fillRect(-10.5 - stride * 0.6, bootY - 2.5, 10.5, isSanta ? 3.5 : 2.5); // cuffed fur/denim hem
+    ctx.fillStyle = isSanta ? '#1c1917' : '#451a03';
     ctx.beginPath();
     ctx.roundRect(-11 - stride * 0.6, bootY, 13, 8.5, 2.5);
     ctx.fill();
-    ctx.fillStyle = '#92400e';
+    ctx.fillStyle = isSanta ? '#3f3f46' : '#92400e';
     ctx.fillRect(-9.5 - stride * 0.6, bootY + 1.2, 9.5, 3);
     ctx.fillStyle = '#1c1917';
     ctx.fillRect(-11 - stride * 0.6, bootY + 6.8, 13, 1.8); // sole
 
     // Front leg (bandaged when pecked!)
     const frontLegLift = isInjured ? -5 : 0;
-    ctx.fillStyle = '#2563eb';
+    ctx.fillStyle = isSanta ? '#dc2626' : '#2563eb';
     ctx.fillRect(1 + stride * 0.6, legTop + frontLegLift, 9.5, 15);
-    ctx.fillStyle = '#93c5fd';
-    ctx.fillRect(0.5 + stride * 0.6, bootY - 2 + frontLegLift, 10.5, 2.5);
-    ctx.fillStyle = '#5c2d16';
+    ctx.fillStyle = isSanta ? '#ffffff' : '#93c5fd';
+    ctx.fillRect(0.5 + stride * 0.6, bootY - 2.5 + frontLegLift, 10.5, isSanta ? 3.5 : 2.5);
+    ctx.fillStyle = isSanta ? '#1c1917' : '#5c2d16';
     ctx.beginPath();
     ctx.roundRect(1 + stride * 0.6, bootY + frontLegLift, 14, 8.5, 2.5);
     ctx.fill();
-    ctx.fillStyle = '#b45309';
+    ctx.fillStyle = isSanta ? '#52525b' : '#b45309';
     ctx.fillRect(2.5 + stride * 0.6, bootY + 1.2 + frontLegLift, 10.5, 3);
     ctx.fillStyle = '#1c1917';
     ctx.fillRect(1 + stride * 0.6, bootY + 6.8 + frontLegLift, 14, 1.8);
@@ -11324,55 +11377,85 @@ export class GameRenderer {
       ctx.fillRect(5.2, legTop + 6.8 + frontLegLift, 1.2, 3.5);
     }
 
-    // 2. Rounded Storybook Flannel Torso & Stitched Denim Overalls
-    ctx.fillStyle = '#b91c1c';
-    ctx.beginPath();
-    ctx.roundRect(-14, -13, 28, 23, 5);
-    ctx.fill();
-    // Crisp lumberjack plaid grid
-    ctx.fillStyle = '#7f1d1d';
-    ctx.fillRect(-14, -7, 28, 2.2);
-    ctx.fillRect(-14, 0.5, 28, 2.2);
-    ctx.fillRect(-6, -13, 2.2, 23);
-    ctx.fillRect(5, -13, 2.2, 23);
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(-13, -11, 6, 4);
-    ctx.fillRect(8, -11, 5, 4);
+    if (isSanta) {
+      // 2. Plush Crimson Santa Coat with White Fur Trim & Black Gold-Buckled Belt!
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.roundRect(-14.5, -13, 29, 24, 5);
+      ctx.fill();
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.roundRect(-14.5, -13, 7, 24, [5, 0, 0, 5]);
+      ctx.fill();
+      // White fluffy center button trim & lower coat hem
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-3.2, -13, 6.4, 24);
+      ctx.beginPath();
+      ctx.roundRect(-15.5, 7.5, 31, 4.8, 2.5);
+      ctx.fill();
+      // Wide black Santa belt + gleaming golden buckle
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(-14.8, 1.2, 29.6, 5);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-4.6, 0.3, 9.2, 6.8);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(-2.4, 2.1, 4.8, 3.2);
+      // White fur collar
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(-12, -14.2, 24, 4.4, 2.2);
+      ctx.fill();
+    } else {
+      // 2. Rounded Storybook Flannel Torso & Stitched Denim Overalls
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.roundRect(-14, -13, 28, 23, 5);
+      ctx.fill();
+      // Crisp lumberjack plaid grid
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(-14, -7, 28, 2.2);
+      ctx.fillRect(-14, 0.5, 28, 2.2);
+      ctx.fillRect(-6, -13, 2.2, 23);
+      ctx.fillRect(5, -13, 2.2, 23);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-13, -11, 6, 4);
+      ctx.fillRect(8, -11, 5, 4);
 
-    // Denim Overalls Bib, Pocket & Gold Stitching
-    ctx.fillStyle = '#1e40af';
-    ctx.beginPath();
-    ctx.roundRect(-11, -5, 22, 16.5, 3);
-    ctx.fill();
-    ctx.fillStyle = '#2563eb';
-    ctx.fillRect(-9, -3.5, 18, 13);
-    // Chest bib pocket
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(-4.5, -1, 9, 6.5);
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 0.9;
-    ctx.strokeRect(-4.5, -1, 9, 6.5);
-    // Overall straps
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(-9.5, -13, 4.2, 9.5);
-    ctx.fillRect(5.3, -13, 4.2, 9.5);
-    // Gleaming brass overall buttons
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath();
-    ctx.arc(-7.4, -4.5, 1.8, 0, Math.PI * 2);
-    ctx.arc(7.4, -4.5, 1.8, 0, Math.PI * 2);
-    ctx.fill();
+      // Denim Overalls Bib, Pocket & Gold Stitching
+      ctx.fillStyle = '#1e40af';
+      ctx.beginPath();
+      ctx.roundRect(-11, -5, 22, 16.5, 3);
+      ctx.fill();
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(-9, -3.5, 18, 13);
+      // Chest bib pocket
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(-4.5, -1, 9, 6.5);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 0.9;
+      ctx.strokeRect(-4.5, -1, 9, 6.5);
+      // Overall straps
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(-9.5, -13, 4.2, 9.5);
+      ctx.fillRect(5.3, -13, 4.2, 9.5);
+      // Gleaming brass overall buttons
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(-7.4, -4.5, 1.8, 0, Math.PI * 2);
+      ctx.arc(7.4, -4.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
 
-    // Red neckerchief bandana at collar
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.moveTo(-6, -12.5);
-    ctx.lineTo(6, -12.5);
-    ctx.lineTo(0, -7.5);
-    ctx.closePath();
-    ctx.fill();
+      // Red neckerchief bandana at collar
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(-6, -12.5);
+      ctx.lineTo(6, -12.5);
+      ctx.lineTo(0, -7.5);
+      ctx.closePath();
+      ctx.fill();
+    }
 
-    // 3. Expressive Cartoon Farmer Head, Rosy Nose, Bushy Sideburns & Mustache
+    // 3. Expressive Cartoon Farmer Head, Rosy Nose, Bushy Sideburns & Mustache (or Santa Beard!)
     ctx.fillStyle = '#f5c29b';
     ctx.beginPath();
     ctx.roundRect(-10, -28, 20, 16, 5);
@@ -11382,18 +11465,31 @@ export class GameRenderer {
     ctx.beginPath();
     ctx.arc(-10.2, -20.5, 2.6, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#5c2d16';
+    ctx.fillStyle = isSanta ? '#f8fafc' : '#5c2d16';
     ctx.fillRect(-9.5, -24, 3, 5);
     // Warm rosy cheeks & rounded farmer nose
-    ctx.fillStyle = '#fca5a5';
+    ctx.fillStyle = isSanta ? '#f87171' : '#fca5a5';
     ctx.beginPath();
     ctx.ellipse(-4.5, -18.5, 2.4, 1.6, 0, 0, Math.PI * 2);
     ctx.ellipse(5.5, -18.5, 2.4, 1.6, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#e59872';
+    ctx.fillStyle = isSanta ? '#ef4444' : '#e59872';
     ctx.beginPath();
     ctx.ellipse(1.5, -19.2, 2.4, 2.0, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (isSanta) {
+      // Fluffy snowy white Santa beard draping onto coat collar
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(1, -11.5, 10.5, 7.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-5, -12, 4.2, 0, Math.PI * 2);
+      ctx.arc(6.5, -12, 4.2, 0, Math.PI * 2);
+      ctx.arc(1, -7.2, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Expressive eyes with sclera & catchlights
     ctx.fillStyle = '#ffffff';
@@ -11411,21 +11507,21 @@ export class GameRenderer {
     ctx.fillRect(4.7, -22.7, 0.8, 0.8);
 
     // Stern angled bushy eyebrows
-    ctx.strokeStyle = '#451a03';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = isSanta ? '#f8fafc' : '#451a03';
+    ctx.lineWidth = isSanta ? 2.8 : 2.4;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(-6.8, -25.2); ctx.lineTo(-1.2, -23.6);
     ctx.moveTo(8.0, -25.2); ctx.lineTo(2.4, -23.6);
     ctx.stroke();
 
-    // Sculpted fluffy barnyard handlebar mustache
-    ctx.fillStyle = '#5c2d16';
+    // Sculpted fluffy barnyard handlebar mustache (snowy white as Santa!)
+    ctx.fillStyle = isSanta ? '#ffffff' : '#5c2d16';
     ctx.beginPath();
     ctx.ellipse(-2.5, -16.2, 5.2, 2.5, -0.18, 0, Math.PI * 2);
     ctx.ellipse(4.8, -16.2, 5.2, 2.5, 0.18, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#78350f';
+    ctx.fillStyle = isSanta ? '#e2e8f0' : '#78350f';
     ctx.beginPath();
     ctx.ellipse(-2.0, -16.8, 3.6, 1.4, -0.15, 0, Math.PI * 2);
     ctx.ellipse(4.2, -16.8, 3.6, 1.4, 0.15, 0, Math.PI * 2);
@@ -11440,43 +11536,73 @@ export class GameRenderer {
       ctx.fill();
     }
 
-    // 4. Handcrafted Woven Golden Straw Hat with Red Band & Wheat Stalk
-    ctx.fillStyle = '#a16207';
-    ctx.beginPath();
-    ctx.ellipse(0, -28.0, 20.5, 4.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath();
-    ctx.ellipse(0, -29.2, 19.5, 3.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Hat crown
-    ctx.fillStyle = '#eab308';
-    ctx.beginPath();
-    ctx.roundRect(-11.5, -40, 23, 11.5, [6, 6, 1, 1]);
-    ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.roundRect(-9.5, -39, 15, 4.5, 3);
-    ctx.fill();
-    // Braided crimson hatband
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(-11.5, -32.2, 23, 3.4);
-    ctx.fillStyle = '#f87171';
-    ctx.fillRect(-9.5, -31.6, 16, 1.1);
-    // Jaunty straw wheat sprig tucked in hatband
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-8, -32);
-    ctx.quadraticCurveTo(-14, -37, -16, -42);
-    ctx.stroke();
+    if (isSanta) {
+      // 4. Festive Red Velvet Santa Hat with White Fur Brim & Pom-Pom!
+      const pomBob = Math.sin(animTimer * 8) * 1.1;
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(-12.5, -28.5);
+      ctx.quadraticCurveTo(-8, -44, 5, -42);
+      ctx.quadraticCurveTo(15, -40, 18.5, -31 + pomBob);
+      ctx.lineTo(12, -28.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.ellipse(-1, -35, 6.5, 3.2, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      // White fluffy brim
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(-13.8, -31.5, 27.6, 5.2, 2.8);
+      ctx.fill();
+      // Fluffy pom-pom
+      ctx.beginPath();
+      ctx.arc(19, -30.5 + pomBob, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // 4. Handcrafted Woven Golden Straw Hat with Red Band & Wheat Stalk
+      ctx.fillStyle = '#a16207';
+      ctx.beginPath();
+      ctx.ellipse(0, -28.0, 20.5, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(0, -29.2, 19.5, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Hat crown
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.roundRect(-11.5, -40, 23, 11.5, [6, 6, 1, 1]);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.roundRect(-9.5, -39, 15, 4.5, 3);
+      ctx.fill();
+      // Braided crimson hatband
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-11.5, -32.2, 23, 3.4);
+      ctx.fillStyle = '#f87171';
+      ctx.fillRect(-9.5, -31.6, 16, 1.1);
+      // Jaunty straw wheat sprig tucked in hatband
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-8, -32);
+      ctx.quadraticCurveTo(-14, -37, -16, -42);
+      ctx.stroke();
+    }
 
     // 5. Front Arm & Forged Steel 3-Prong Pitchfork (or White Surrender Flag!)
     const armSwing = isLunging ? 9 : (isWindup ? -7 : Math.sin(animTimer * 10) * 2.2);
-    ctx.fillStyle = '#b91c1c';
+    ctx.fillStyle = isSanta ? '#dc2626' : '#b91c1c';
     ctx.beginPath();
     ctx.roundRect(4 + armSwing * 0.3, -9.5, 11, 6.5, 3);
     ctx.fill();
+    if (isSanta) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(11.5 + armSwing * 0.3, -10.2, 3.4, 7.8);
+    }
     ctx.fillStyle = '#f5c29b';
     ctx.beginPath();
     ctx.arc(15 + armSwing * 0.3, -6.2, 3.2, 0, Math.PI * 2);

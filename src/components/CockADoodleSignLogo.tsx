@@ -1,4 +1,5 @@
 import React from 'react';
+import { isChristmasSeason } from '../game/holidays';
 
 interface CockADoodleSignLogoProps {
   /** 'hero' for the grand cinematic intro reveal; 'menu' for the anchored main menu crown */
@@ -21,6 +22,7 @@ export const CockADoodleSignLogo: React.FC<CockADoodleSignLogoProps> = ({
   className = '',
 }) => {
   const isHero = variant === 'hero';
+  const isChristmas = isChristmasSeason();
 
   return (
     <div
@@ -94,6 +96,21 @@ export const CockADoodleSignLogo: React.FC<CockADoodleSignLogoProps> = ({
           <rect x="13" y="20" width="30" height="1" fill="#fef08a" />
           <rect x="14" y="21" width="2" height="2" fill="#78350f" />
           <rect x="40" y="21" width="2" height="2" fill="#78350f" />
+
+          {/* Festive pixel snow cap resting on the rooster comb crest during Christmas week */}
+          {isChristmas && (
+            <>
+              <rect x="17" y="9" width="6" height="2" fill="#f8fafc" />
+              <rect x="18" y="8" width="4" height="1" fill="#ffffff" />
+              <rect x="24" y="6" width="7" height="2" fill="#f8fafc" />
+              <rect x="25" y="5" width="5" height="1" fill="#ffffff" />
+              <rect x="32" y="8" width="6" height="2" fill="#f8fafc" />
+              <rect x="33" y="7" width="4" height="1" fill="#ffffff" />
+              <rect x="19" y="11" width="2" height="1" fill="#bae6fd" />
+              <rect x="26" y="8" width="3" height="1" fill="#bae6fd" />
+              <rect x="34" y="10" width="2" height="1" fill="#bae6fd" />
+            </>
+          )}
         </svg>
 
         {/* Right Hanging Iron Chain */}
@@ -126,6 +143,47 @@ export const CockADoodleSignLogo: React.FC<CockADoodleSignLogoProps> = ({
           isHero ? 'px-5 py-4 sm:px-8 sm:py-5' : 'px-4 py-2.5 sm:px-5 sm:py-3'
         }`}
       >
+        {/* Festive Christmas Snowdrifts & Hanging Pixel Icicles atop the signboard */}
+        {isChristmas && (
+          <svg
+            viewBox="0 0 240 24"
+            preserveAspectRatio="none"
+            className={`absolute inset-x-0 top-0 w-full pointer-events-none z-20 ${
+              isHero ? 'h-5 sm:h-6' : 'h-4 sm:h-[18px]'
+            }`}
+            style={{ imageRendering: 'pixelated' }}
+            aria-hidden="true"
+          >
+            {/* Fluffy snow blanket across the top rim */}
+            <path
+              d="M0 0 H240 V6 H232 V10 H224 V8 H216 V13 H208 V9 H198 V7 H186 V12 H178 V8 H166 V6 H154 V11 H146 V8 H134 V7 H122 V10 H112 V6 H98 V12 H88 V8 H74 V7 H64 V13 H56 V8 H44 V6 H32 V10 H24 V8 H12 V12 H4 V7 H0 Z"
+              fill="#e0f2fe"
+            />
+            <path
+              d="M0 0 H240 V4 H232 V7 H222 V5 H214 V9 H206 V6 H196 V4 H186 V8 H176 V5 H164 V4 H154 V7 H144 V5 H132 V4 H122 V7 H110 V4 H98 V8 H86 V5 H72 V4 H64 V9 H54 V5 H42 V4 H32 V7 H22 V5 H12 V8 H4 V5 H0 Z"
+              fill="#ffffff"
+            />
+            {/* Crisp little hanging pixel icicles */}
+            <rect x="13" y="12" width="3" height="6" fill="#bae6fd" />
+            <rect x="14" y="18" width="1" height="4" fill="#e0f2fe" />
+            <rect x="57" y="13" width="3" height="7" fill="#bae6fd" />
+            <rect x="58" y="20" width="1" height="3" fill="#ffffff" />
+            <rect x="99" y="12" width="3" height="5" fill="#bae6fd" />
+            <rect x="100" y="17" width="1" height="3" fill="#e0f2fe" />
+            <rect x="155" y="11" width="3" height="6" fill="#bae6fd" />
+            <rect x="156" y="17" width="1" height="3" fill="#ffffff" />
+            <rect x="187" y="12" width="3" height="6" fill="#bae6fd" />
+            <rect x="188" y="18" width="1" height="4" fill="#e0f2fe" />
+            <rect x="217" y="13" width="3" height="7" fill="#bae6fd" />
+            <rect x="218" y="20" width="1" height="3" fill="#ffffff" />
+            {/* Tiny glint highlights */}
+            <rect x="8" y="2" width="6" height="2" fill="#ffffff" />
+            <rect x="48" y="2" width="8" height="2" fill="#ffffff" />
+            <rect x="116" y="2" width="7" height="2" fill="#ffffff" />
+            <rect x="172" y="2" width="8" height="2" fill="#ffffff" />
+            <rect x="224" y="2" width="6" height="2" fill="#ffffff" />
+          </svg>
+        )}
         {/* Crisp Layered Pixel Barnwood Plank Texture & Wood Grain */}
         <div
           className="absolute inset-0 pointer-events-none"
@@ -231,7 +289,21 @@ export const CockADoodleSignLogo: React.FC<CockADoodleSignLogoProps> = ({
             <span className="w-1 h-1.5 bg-[#1e293b] block" />
             <span className="w-1 h-1.5 bg-[#1e293b] block" />
           </div>
-          <div className="px-3.5 py-0.5 bg-[#4a2008] border-[2px] border-[#260e02] shadow-[0_3px_0_#140701]">
+          <div className="relative px-3.5 py-0.5 bg-[#4a2008] border-[2px] border-[#260e02] shadow-[0_3px_0_#140701]">
+            {isChristmas && (
+              <svg
+                viewBox="0 0 120 6"
+                preserveAspectRatio="none"
+                className="absolute inset-x-0 -top-[2px] w-full h-[5px] pointer-events-none"
+                style={{ imageRendering: 'pixelated' }}
+                aria-hidden="true"
+              >
+                <path
+                  d="M0 0 H120 V2 H112 V4 H104 V2 H88 V5 H78 V2 H62 V3 H50 V2 H36 V5 H26 V2 H12 V4 H4 V2 H0 Z"
+                  fill="#ffffff"
+                />
+              </svg>
+            )}
             <p className="font-body font-medium text-[#fde68a] text-[11px] sm:text-xs tracking-wide whitespace-nowrap">
               Made by: Raj L. Sreekumar :]
             </p>
