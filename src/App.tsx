@@ -17,6 +17,8 @@ import {
 } from './game/dailyChallenges';
 import { isValidCombArmor, UNLOCKABLE_COMB_ARMORS } from './game/combArmor';
 import { EMOTES, getNewlyUnlockedEmotes, getUnlockedEmotes, isEmoteUnlocked } from './game/emotes';
+import { BOBBY_PELLET_MAP, createInitialBobbyState, refreshBobbyRestock } from './game/bobby';
+import type { BobbyPelletType } from './game/types';
 import { GameHUD } from './components/GameHUD';
 import { GameModals } from './components/GameModals';
 import { TouchControls } from './components/TouchControls';
@@ -974,6 +976,13 @@ export default function App() {
             } else if (statType === 'projectilesDeflected') {
               nextDaily = incrementDailyChallengeProgress(nextDaily, 'projectiles_deflected', 1);
             }
+            if (statType === 'lightningStrikes') {
+              return {
+                ...prev,
+                dailyChallenges: nextDaily,
+                lightningStrikeCount: (prev.lightningStrikeCount || 0) + 1,
+              };
+            }
             if (statType === 'visitedCoopEvolved') {
               return {
                 ...prev,
@@ -1109,14 +1118,13 @@ export default function App() {
 
   // Handle Game Start
   const handleStartGame = useCallback((levelId = 1, watchIntro = false) => {
-    if (levelId === 1 && (saveData.unlockedLevel || 1) < 10) {
-      updateSaveData(prev => ({
-        ...prev,
-        armor: 'none',
-        sword: 'none',
-        hasShield: false,
-      }));
-    }
+    updateSaveData(prev => ({
+      ...prev,
+      gamePlayCount: (prev.gamePlayCount || 0) + 1,
+      ...(levelId === 1 && (prev.unlockedLevel || 1) < 10
+        ? { armor: 'none' as const, sword: 'none' as const, hasShield: false }
+        : {}),
+    }));
     if (watchIntro && !saveData.hasSeenIntro) {
       setScreen('INTRO_CINEMATIC');
       introProgressRef.current = 0;
@@ -1146,7 +1154,7 @@ export default function App() {
       initLevelEngine(levelId);
       setScreen('PLAYING');
     }
-  }, [saveData.hasSeenIntro, saveData.unlockedLevel, initLevelEngine, updateSaveData]);
+  }, [saveData.hasSeenIntro, initLevelEngine, updateSaveData]);
 
   // Gender selection handler - immediately equips chosen gender in save data
   const handleSelectGender = useCallback((gender: ChickenGender) => {
@@ -1380,9 +1388,115 @@ export default function App() {
 
   // Level select handler
   const handleSelectLevel = useCallback((lvlId: number) => {
+    updateSaveData(prev => ({
+      ...prev,
+      gamePlayCount: (prev.gamePlayCount || 0) + 1,
+    }));
     initLevelEngine(lvlId);
     setScreen('PLAYING');
-  }, [initLevelEngine]);
+  }, [initLevelEngine, updateSaveData]);
+
+  // Bobby's Earnings: atomic pellet shop, bag consumption, payout, and 5-minute restock
+  const handleCheckBobbyRestock = useCallback((): boolean => {
+    const cur = saveDataRef.current.bobbyState || createInitialBobbyState();
+    const res = refreshBobbyRestock(cur, Date.now());
+    if (!res.restocked) return false;
+    updateSaveData(prev => {
+      const base = prev.bobbyState || createInitialBobbyState();
+      const refreshed = refreshBobbyRestock(base, Date.now());
+      if (!refreshed.restocked) return prev;
+      return { ...prev, bobbyState: refreshed.state };
+    });
+    return true;
+  }, [updateSaveData]);
+
+  const handleBuyBobbyPellet = useCallback((
+    type: BobbyPelletType,
+    mode: 'one' | 'all'
+  ): { bought: number; reason?: 'no_stock' | 'no_coins' } => {
+    const spec = BOBBY_PELLET_MAP[type];
+    const now = Date.now();
+    const curSave = saveDataRef.current;
+    const baseState = refreshBobbyRestock(curSave.bobbyState || createInitialBobbyState(now), now).state;
+    const stockAvail = baseState.stock[type] || 0;
+    if (stockAvail <= 0) return { bought: 0, reason: 'no_stock' };
+    const maxAfford = Math.floor((curSave.totalCoins || 0) / spec.cost);
+    if (maxAfford <= 0) return { bought: 0, reason: 'no_coins' };
+    const qty = mode === 'all' ? Math.min(stockAvail, maxAfford) : 1;
+
+    // Update ref synchronously so even blazing-fast rapid clicks never double-spend or go negative
+    const nextCoins = curSave.totalCoins - qty * spec.cost;
+    const nextBobby = {
+      ...baseState,
+      stock: { ...baseState.stock, [type]: Math.max(0, stockAvail - qty) },
+      owned: { ...baseState.owned, [type]: (baseState.owned[type] || 0) + qty },
+    };
+    saveDataRef.current = { ...curSave, totalCoins: nextCoins, bobbyState: nextBobby };
+
+    updateSaveData(prev => {
+      const freshState = refreshBobbyRestock(prev.bobbyState || createInitialBobbyState(now), now).state;
+      const freshStock = freshState.stock[type] || 0;
+      const freshAfford = Math.floor((prev.totalCoins || 0) / spec.cost);
+      const actualQty = mode === 'all' ? Math.min(freshStock, freshAfford) : (freshStock > 0 && freshAfford > 0 ? 1 : 0);
+      if (actualQty <= 0) return prev;
+      return {
+        ...prev,
+        totalCoins: prev.totalCoins - actualQty * spec.cost,
+        bobbyState: {
+          ...freshState,
+          stock: { ...freshState.stock, [type]: Math.max(0, freshStock - actualQty) },
+          owned: { ...freshState.owned, [type]: (freshState.owned[type] || 0) + actualQty },
+        },
+      };
+    });
+    return { bought: qty };
+  }, [updateSaveData]);
+
+  const handleConsumeOwnedBobbyPellet = useCallback((type: BobbyPelletType): boolean => {
+    const now = Date.now();
+    const curSave = saveDataRef.current;
+    const baseState = refreshBobbyRestock(curSave.bobbyState || createInitialBobbyState(now), now).state;
+    const owned = baseState.owned[type] || 0;
+    if (owned <= 0) return false;
+
+    const nextBobby = {
+      ...baseState,
+      owned: { ...baseState.owned, [type]: owned - 1 },
+    };
+    saveDataRef.current = { ...curSave, bobbyState: nextBobby };
+
+    updateSaveData(prev => {
+      const fresh = refreshBobbyRestock(prev.bobbyState || createInitialBobbyState(now), now).state;
+      const freshOwned = fresh.owned[type] || 0;
+      if (freshOwned <= 0) return prev;
+      return {
+        ...prev,
+        bobbyState: {
+          ...fresh,
+          owned: { ...fresh.owned, [type]: freshOwned - 1 },
+        },
+      };
+    });
+    return true;
+  }, [updateSaveData]);
+
+  const handleAwardBobbyCoins = useCallback((type: BobbyPelletType, coins: number) => {
+    const safeCoins = Math.max(0, Math.floor(coins));
+    if (safeCoins <= 0) return;
+    const now = Date.now();
+    updateSaveData(prev => {
+      const fresh = refreshBobbyRestock(prev.bobbyState || createInitialBobbyState(now), now).state;
+      return {
+        ...prev,
+        totalCoins: prev.totalCoins + safeCoins,
+        bobbyState: {
+          ...fresh,
+          totalFed: (fresh.totalFed || 0) + 1,
+          totalEarned: (fresh.totalEarned || 0) + safeCoins,
+        },
+      };
+    });
+  }, [updateSaveData]);
 
   // Daily Challenge reward claim handlers (zero advertisements!)
   const handleClaimDailyChallenge = useCallback((challengeId: string, rewardCoins: number) => {
@@ -1892,6 +2006,9 @@ export default function App() {
         const curSave = saveDataRef.current;
         if (!curSave.hasCompletedGame && curSave.shopClosedUntil && Date.now() < curSave.shopClosedUntil) {
           audio.playHurt();
+          if (!curSave.pressedClosedShop) {
+            updateSaveData(prev => prev.pressedClosedShop ? prev : { ...prev, pressedClosedShop: true });
+          }
           return;
         }
         setScreen('SHOP');
@@ -2598,6 +2715,9 @@ export default function App() {
         onOpenScreen={(s) => {
           if (s === 'SHOP' && !saveData.hasCompletedGame && saveData.shopClosedUntil && Date.now() < saveData.shopClosedUntil) {
             audio.playHurt();
+            if (!saveData.pressedClosedShop) {
+              updateSaveData(prev => prev.pressedClosedShop ? prev : { ...prev, pressedClosedShop: true });
+            }
             return;
           }
           setPendingPostBossNextLevel(null);
@@ -2614,6 +2734,10 @@ export default function App() {
         onPurchaseUpgrade={handlePurchaseUpgrade}
         onMarkShopVisited={handleMarkShopVisited}
         onClaimBossReward={handleClaimBossReward}
+        onBuyBobbyPellet={handleBuyBobbyPellet}
+        onConsumeOwnedBobbyPellet={handleConsumeOwnedBobbyPellet}
+        onAwardBobbyCoins={handleAwardBobbyCoins}
+        onCheckBobbyRestock={handleCheckBobbyRestock}
         onFinishWorldLoading={handleFinishWorldLoading}
         onFinishRestartLoading={handleFinishRestartLoading}
         onFinishDeathLoading={handleFinishDeathLoading}

@@ -156,7 +156,7 @@ export const QUEST_DEFINITIONS: QuestDefinition[] = [
   { id: 'plumage_own', title: 'Dazzling Aura', description: 'Acquire Golden Plumage charm in shop', target: 1, rewardCoins: 75, icon: 'crown', getProgress: s => (s.upgrades?.goldenPlumage ? 1 : 0) },
 ];
 
-// ─── BADGE DEFINITIONS (4 BRONZE + 4 SILVER + 4 GOLD BADGES) ───
+// ─── BADGE DEFINITIONS (4 BRONZE + 4 SILVER + 4 GOLD + 4 DIAMOND BADGES) ───
 export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
   // ── Bronze Badges (Slots 1–4) ──
   {
@@ -246,6 +246,36 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
     description: 'Complete every daily quest shown in the rotation at least 3 times each.',
     icon: 'trophy',
     tier: 'gold',
+  },
+
+  // ── Diamond Badges (Slots 13–16) ──
+  {
+    id: 'mastery_of_the_great',
+    title: 'Mastery of the Great',
+    description: 'Play this game 10 times to earn this radiant diamond badge.',
+    icon: 'crown',
+    tier: 'diamond',
+  },
+  {
+    id: 'sorry_closed',
+    title: 'Sorry, Closed',
+    description: 'Visit the shop while it is closed and press it anyway.',
+    icon: 'shop',
+    tier: 'diamond',
+  },
+  {
+    id: 'familiar_key',
+    title: 'Familiar... 🔑',
+    description: 'Discover all 70 rare space samples in the Sample Index.',
+    icon: 'diamond',
+    tier: 'diamond',
+  },
+  {
+    id: 'struck_by_lightning',
+    title: 'Get struct by lightning, Cartoon is nothing',
+    description: 'Get struck by lightning 3 times to prove cartoons have nothing on you.',
+    icon: 'lightning',
+    tier: 'diamond',
   },
 ];
 
@@ -454,6 +484,47 @@ export function getSkillNoIssueProgress(saveData: SaveData) {
   };
 }
 
+export const MASTERY_PLAYS_TARGET = 10;
+export const FAMILIAR_SAMPLES_TARGET = 70;
+export const LIGHTNING_STRIKES_TARGET = 3;
+
+export function getMasteryOfTheGreatProgress(saveData: SaveData) {
+  const plays = Math.max(0, Math.floor(saveData.gamePlayCount || 0));
+  return {
+    plays: Math.min(MASTERY_PLAYS_TARGET, plays),
+    total: MASTERY_PLAYS_TARGET,
+    allComplete: plays >= MASTERY_PLAYS_TARGET,
+  };
+}
+
+export function getSorryClosedProgress(saveData: SaveData) {
+  const done = Boolean(saveData.pressedClosedShop);
+  return {
+    done,
+    count: done ? 1 : 0,
+    total: 1,
+    allComplete: done,
+  };
+}
+
+export function getFamiliarKeyProgress(saveData: SaveData) {
+  const discovered = Math.min(FAMILIAR_SAMPLES_TARGET, saveData.discoveredSamples?.length || 0);
+  return {
+    discovered,
+    total: FAMILIAR_SAMPLES_TARGET,
+    allComplete: discovered >= FAMILIAR_SAMPLES_TARGET,
+  };
+}
+
+export function getStruckByLightningProgress(saveData: SaveData) {
+  const strikes = Math.max(0, Math.floor(saveData.lightningStrikeCount || 0));
+  return {
+    strikes: Math.min(LIGHTNING_STRIKES_TARGET, strikes),
+    total: LIGHTNING_STRIKES_TARGET,
+    allComplete: strikes >= LIGHTNING_STRIKES_TARGET,
+  };
+}
+
 export function getQuestsWithStatus(saveData: SaveData): QuestItem[] {
   const claimed = saveData.claimedQuests || {};
   return QUEST_DEFINITIONS.map(q => {
@@ -476,7 +547,7 @@ export function getQuestsWithStatus(saveData: SaveData): QuestItem[] {
 export function getBadgesWithStatus(saveData: SaveData): BadgeItem[] {
   const unlockedSet = new Set(saveData.unlockedBadges || []);
 
-  // Compute unlock conditions dynamically for all 12 badges (4 bronze + 4 silver + 4 gold)
+  // Compute unlock conditions dynamically for all 16 badges (4 bronze + 4 silver + 4 gold + 4 diamond)
   const isUnlocked = (id: string): boolean => {
     if (unlockedSet.has(id)) return true;
     switch (id) {
@@ -512,6 +583,14 @@ export function getBadgesWithStatus(saveData: SaveData): BadgeItem[] {
         return getDumbWaysToDieProgress(saveData).allComplete;
       case 'skill_no_issue':
         return getSkillNoIssueProgress(saveData).allComplete;
+      case 'mastery_of_the_great':
+        return getMasteryOfTheGreatProgress(saveData).allComplete;
+      case 'sorry_closed':
+        return getSorryClosedProgress(saveData).allComplete;
+      case 'familiar_key':
+        return getFamiliarKeyProgress(saveData).allComplete;
+      case 'struck_by_lightning':
+        return getStruckByLightningProgress(saveData).allComplete;
       default:
         return false;
     }

@@ -21,6 +21,10 @@ import {
   getEmoterOfAllProgress,
   getDumbWaysToDieProgress,
   getSkillNoIssueProgress,
+  getMasteryOfTheGreatProgress,
+  getSorryClosedProgress,
+  getFamiliarKeyProgress,
+  getStruckByLightningProgress,
 } from '../game/quests';
 import { getDailyChallengesWithStatus } from '../game/dailyChallenges';
 import { getBestiaryProgress } from '../game/bestiary';
@@ -43,6 +47,7 @@ import {
 import { PrivacyPolicyModal } from './PrivacyPolicyModal';
 import { BestiaryView } from './BestiaryView';
 import { SampleIndexView } from './SampleIndexView';
+import { BobbyEarningsModal } from './BobbyEarningsModal';
 import { PixelEmoteIcon } from './PixelEmoteIcons';
 import { DailyQuestPanel } from './DailyQuestPanel';
 import { MenuFullBackground } from './MenuSideArt';
@@ -106,6 +111,10 @@ interface ModalProps {
   onSellSamples?: (sampleId: string | 'all') => number;
   onUnlockSampler?: () => void;
   onBestiarySoundPlayed?: (soundKey: string) => void;
+  onBuyBobbyPellet?: (type: 'regular' | 'exotic' | 'enchanting', mode: 'one' | 'all') => { bought: number; reason?: 'no_stock' | 'no_coins' };
+  onConsumeOwnedBobbyPellet?: (type: 'regular' | 'exotic' | 'enchanting') => boolean;
+  onAwardBobbyCoins?: (type: 'regular' | 'exotic' | 'enchanting', coins: number) => void;
+  onCheckBobbyRestock?: () => boolean;
 }
 
 const DeathCauseEmblem: React.FC<{ iconType: DeathIconType; accentColor: string }> = ({ iconType, accentColor }) => {
@@ -1213,6 +1222,10 @@ export const GameModals: React.FC<ModalProps> = ({
   onSellSamples,
   onUnlockSampler,
   onBestiarySoundPlayed,
+  onBuyBobbyPellet,
+  onConsumeOwnedBobbyPellet,
+  onAwardBobbyCoins,
+  onCheckBobbyRestock,
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
@@ -2026,15 +2039,11 @@ export const GameModals: React.FC<ModalProps> = ({
               return (
                 <button
                   type="button"
-                  disabled={isShopClosed}
-                  onClick={() => {
-                    if (isShopClosed) return;
-                    onOpenScreen('SHOP');
-                  }}
-                  className={`w-full min-h-[44px] py-2.5 px-4 border-2 transition-all flex items-center justify-between ${
+                  onClick={() => onOpenScreen('SHOP')}
+                  className={`w-full min-h-[44px] py-2.5 px-4 border-2 transition-all flex items-center justify-between cursor-pointer ${
                     isShopClosed
-                      ? 'bg-slate-950/90 border-slate-800 opacity-65 cursor-not-allowed shadow-none'
-                      : 'bg-slate-900/95 hover:bg-slate-800 border-amber-500/70 hover:border-yellow-300 shadow-[0_3px_0_#020617] active:translate-y-0.5 active:shadow-[0_1px_0_#020617] cursor-pointer'
+                      ? 'bg-slate-950/90 hover:bg-rose-950/40 border-slate-800 hover:border-rose-500/70 opacity-75 shadow-none'
+                      : 'bg-slate-900/95 hover:bg-slate-800 border-amber-500/70 hover:border-yellow-300 shadow-[0_3px_0_#020617] active:translate-y-0.5 active:shadow-[0_1px_0_#020617]'
                   }`}
                   title={isShopClosed ? `Shop is closed for 2 hours! Reopens in ${timeStr}` : 'Enter Upgrades & Skins Shop'}
                   aria-disabled={isShopClosed}
@@ -2116,35 +2125,53 @@ export const GameModals: React.FC<ModalProps> = ({
               })()}
             </div>
 
-            {/* 4B. SAMPLE INDEX BUTTON (70 Rare Roostria Space Samples) */}
-            {(() => {
-              const sampleProgress = getSampleProgress(saveData);
-              const ownedSamples = getTotalOwnedSampleCount(saveData);
-              return (
-                <button
-                  type="button"
-                  onClick={() => onOpenScreen('SAMPLE_INDEX')}
-                  className="w-full min-h-[44px] py-2.5 px-4 bg-slate-900/95 hover:bg-slate-800 border-2 border-cyan-600/80 hover:border-cyan-300 shadow-[0_3px_0_#020617] active:translate-y-0.5 active:shadow-[0_1px_0_#020617] transition-all flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <FlaskConical className="w-4 h-4 text-cyan-300 stroke-[2.2] shrink-0" />
-                    <span className="font-pixel-arcade text-[10px] sm:text-[11px] text-cyan-200 font-bold truncate">
-                      SAMPLE INDEX
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {ownedSamples > 0 && (
-                      <span className="text-[8px] font-pixel-arcade text-lime-300 tabular-nums">
-                        {ownedSamples} BAG
+            {/* 4B. SAMPLE INDEX & BOBBY'S EARNINGS TWO-COLUMN ROW */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {(() => {
+                const sampleProgress = getSampleProgress(saveData);
+                const ownedSamples = getTotalOwnedSampleCount(saveData);
+                return (
+                  <button
+                    type="button"
+                    onClick={() => onOpenScreen('SAMPLE_INDEX')}
+                    className="w-full min-h-[58px] py-2.5 px-3 bg-slate-900/95 hover:bg-slate-800 border-2 border-cyan-600/80 hover:border-cyan-300 shadow-[0_3px_0_#020617] active:translate-y-0.5 active:shadow-[0_1px_0_#020617] transition-all flex flex-col items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-center gap-2">
+                      <FlaskConical className="w-4 h-4 text-cyan-300 stroke-[2.2] shrink-0" />
+                      <span className="font-pixel-arcade text-[9.5px] sm:text-[10.5px] text-cyan-200 font-bold whitespace-nowrap tracking-wide">
+                        SAMPLE INDEX
                       </span>
-                    )}
-                    <span className="text-[9px] font-pixel-arcade text-amber-300 font-bold tabular-nums">
-                      {sampleProgress.discovered}/{sampleProgress.total}
-                    </span>
-                  </div>
-                </button>
-              );
-            })()}
+                    </div>
+                    <div className="flex items-center justify-center gap-2">
+                      <span className="text-[8.5px] font-pixel-arcade text-amber-300 font-bold tabular-nums whitespace-nowrap">
+                        {sampleProgress.discovered}/{sampleProgress.total}
+                      </span>
+                      {ownedSamples > 0 && (
+                        <span className="text-[7.5px] font-pixel-arcade text-lime-300 tabular-nums whitespace-nowrap">
+                          {ownedSamples} BAG
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })()}
+
+              <button
+                type="button"
+                onClick={() => onOpenScreen('EARNINGS')}
+                className="w-full min-h-[58px] py-2.5 px-3 bg-gradient-to-r from-amber-900/95 via-yellow-800/80 to-orange-900/95 hover:from-amber-800 hover:to-orange-800 border-2 border-yellow-400 hover:border-yellow-200 shadow-[0_3px_0_#020617,0_0_12px_rgba(250,204,21,0.18)] active:translate-y-0.5 active:shadow-[0_1px_0_#020617] transition-all flex flex-col items-center justify-center gap-1 cursor-pointer"
+              >
+                <div className="flex items-center justify-center gap-2">
+                  <Star className="w-4 h-4 text-yellow-300 fill-yellow-300 stroke-[2] shrink-0" />
+                  <span className="font-pixel-arcade text-[9.5px] sm:text-[10.5px] text-yellow-200 font-bold whitespace-nowrap tracking-wide">
+                    EARNINGS
+                  </span>
+                </div>
+                <span className="text-[8.5px] font-pixel-arcade text-amber-200 font-bold whitespace-nowrap">
+                  Bobby
+                </span>
+              </button>
+            </div>
 
             {/* 5. CAMPAIGN LEVEL SELECT BUTTON */}
             <button
@@ -2420,7 +2447,7 @@ export const GameModals: React.FC<ModalProps> = ({
               <div className="bg-amber-950/35 p-3.5 border border-amber-500/60 space-y-1.5">
                 <span className="font-pixel-arcade text-[9px] text-amber-300 block">WORLD 7: THE DESERT LANDS (31–35)</span>
                 <p className="text-[11px] text-slate-200"><strong className="text-rose-300">Falcon Ambush:</strong> On Stage 31, a Falcon steals your Royal Shield and Iron Sword! Hold <strong className="text-yellow-300">Down Arrow (▼ / S)</strong> to <strong>Crouch</strong> beneath diving Falcons and jump over <strong className="text-lime-300">Prickly Cactuses</strong>.</p>
-                <p className="text-[11px] text-slate-200"><strong className="text-amber-300">Archaeology Brush &amp; Buried Hoards:</strong> Grab the <strong>Dig Brush</strong> on Level 1, then sweep Desert buried mounds (<strong className="text-yellow-300">X / K</strong>) in World 7 to unearth hidden treasure hoards of Pellet Coins!</p>
+                <p className="text-[11px] text-slate-200"><strong className="text-amber-300">Archaeology Brush &amp; Buried Hoards:</strong> Grab the <strong>Dig Brush</strong> on Level 31, then sweep Desert buried mounds (<strong className="text-yellow-300">X / K</strong>) in World 7 to unearth hidden treasure hoards of Pellet Coins!</p>
                 <p className="text-[11px] text-slate-200"><strong className="text-yellow-200">Pyramid Background Sand Cats &amp; Kittens:</strong> Real-life Sahara Sand Cats roam, curl up to sleep, and eat meat from bones right on the sunlit dunes beside the Great Pyramids.</p>
               </div>
               <div className="bg-sky-950/40 p-3.5 border border-sky-500/60 space-y-1.5">
@@ -2827,15 +2854,11 @@ export const GameModals: React.FC<ModalProps> = ({
               return (
                 <button
                   type="button"
-                  disabled={isShopClosed}
-                  onClick={() => {
-                    if (isShopClosed) return;
-                    onOpenScreen('SHOP');
-                  }}
-                  className={`px-btn w-full py-2.5 px-4 text-xs flex items-center justify-between ${
+                  onClick={() => onOpenScreen('SHOP')}
+                  className={`px-btn w-full py-2.5 px-4 text-xs flex items-center justify-between cursor-pointer ${
                     isShopClosed
-                      ? 'px-btn-slate opacity-60 cursor-not-allowed'
-                      : 'px-btn-wood cursor-pointer'
+                      ? 'px-btn-slate opacity-75 hover:opacity-90'
+                      : 'px-btn-wood'
                   }`}
                   title={isShopClosed ? `Shop is closed for 2 hours! Reopens in: ${timeStr}` : 'Enter Upgrades & Skins Shop'}
                   aria-disabled={isShopClosed}
@@ -5203,39 +5226,53 @@ export const GameModals: React.FC<ModalProps> = ({
             const emoter = getEmoterOfAllProgress(saveData);
             const dumbDeaths = getDumbWaysToDieProgress(saveData);
             const skillDaily = getSkillNoIssueProgress(saveData);
+            const mastery = getMasteryOfTheGreatProgress(saveData);
+            const sorryClosed = getSorryClosedProgress(saveData);
+            const familiarKey = getFamiliarKeyProgress(saveData);
+            const lightning = getStruckByLightningProgress(saveData);
             const bronzeBadges = badges.filter(b => b.tier === 'bronze');
             const silverBadges = badges.filter(b => b.tier === 'silver');
             const goldBadges = badges.filter(b => b.tier === 'gold');
+            const diamondBadges = badges.filter(b => b.tier === 'diamond');
             const unlockedTotal = badges.filter(b => b.unlocked).length;
 
             const renderBadgeCard = (badge: BadgeItem) => {
               const isUnlocked = badge.unlocked;
               const isSilver = badge.tier === 'silver';
               const isGold = badge.tier === 'gold';
+              const isDiamond = badge.tier === 'diamond';
               const cardBorder = isUnlocked
-                ? isGold
-                  ? 'border-yellow-400 bg-yellow-950/35 text-yellow-200 shadow-[0_3px_0_#000000,0_0_16px_rgba(250,204,21,0.18)]'
-                  : isSilver
-                    ? 'border-slate-300 bg-slate-800/60 text-slate-100 shadow-[0_3px_0_#000000]'
-                    : 'border-amber-600 bg-amber-950/35 text-amber-300 shadow-[0_3px_0_#000000]'
-                : isGold
-                  ? 'border-yellow-900/60 bg-slate-950/70 text-slate-300'
-                  : 'border-slate-800 bg-slate-950/65 text-slate-300';
+                ? isDiamond
+                  ? 'border-cyan-300 bg-cyan-950/45 text-cyan-100 shadow-[0_3px_0_#000000,0_0_18px_rgba(34,211,238,0.28)]'
+                  : isGold
+                    ? 'border-yellow-400 bg-yellow-950/35 text-yellow-200 shadow-[0_3px_0_#000000,0_0_16px_rgba(250,204,21,0.18)]'
+                    : isSilver
+                      ? 'border-slate-300 bg-slate-800/60 text-slate-100 shadow-[0_3px_0_#000000]'
+                      : 'border-amber-600 bg-amber-950/35 text-amber-300 shadow-[0_3px_0_#000000]'
+                : isDiamond
+                  ? 'border-cyan-900/70 bg-slate-950/75 text-slate-300'
+                  : isGold
+                    ? 'border-yellow-900/60 bg-slate-950/70 text-slate-300'
+                    : 'border-slate-800 bg-slate-950/65 text-slate-300';
               const iconBorder = isUnlocked
-                ? isGold
-                  ? 'border-yellow-400/90'
-                  : isSilver
-                    ? 'border-slate-300/80'
-                    : 'border-amber-500/80'
+                ? isDiamond
+                  ? 'border-cyan-300'
+                  : isGold
+                    ? 'border-yellow-400/90'
+                    : isSilver
+                      ? 'border-slate-300/80'
+                      : 'border-amber-500/80'
                 : 'border-slate-700';
               const titleColor = isUnlocked
-                ? isGold
-                  ? 'text-yellow-300'
-                  : isSilver
-                    ? 'text-slate-100'
-                    : 'text-amber-300'
+                ? isDiamond
+                  ? 'text-cyan-200'
+                  : isGold
+                    ? 'text-yellow-300'
+                    : isSilver
+                      ? 'text-slate-100'
+                      : 'text-amber-300'
                 : 'text-slate-200';
-              const tierColor = isGold ? 'text-yellow-400' : isSilver ? 'text-slate-300' : 'text-amber-400';
+              const tierColor = isDiamond ? 'text-cyan-300' : isGold ? 'text-yellow-400' : isSilver ? 'text-slate-300' : 'text-amber-400';
 
               let progressMeta: React.ReactNode = null;
               if (badge.id === 'buy_all') {
@@ -5306,14 +5343,38 @@ export const GameModals: React.FC<ModalProps> = ({
                     Daily Quests (3×) {skillDaily.completed3x}/{skillDaily.total}
                   </div>
                 );
+              } else if (badge.id === 'mastery_of_the_great') {
+                progressMeta = (
+                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    Plays {mastery.plays}/{mastery.total}
+                  </div>
+                );
+              } else if (badge.id === 'sorry_closed') {
+                progressMeta = (
+                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    Pressed Closed Shop {sorryClosed.count}/{sorryClosed.total}
+                  </div>
+                );
+              } else if (badge.id === 'familiar_key') {
+                progressMeta = (
+                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    Samples {familiarKey.discovered}/{familiarKey.total}
+                  </div>
+                );
+              } else if (badge.id === 'struck_by_lightning') {
+                progressMeta = (
+                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
+                    Lightning Strikes {lightning.strikes}/{lightning.total}
+                  </div>
+                );
               }
 
               return (
                 <div
                   key={badge.id}
-                  className={`p-3.5 border-2 transition-all flex items-center gap-3.5 ${cardBorder}`}
+                  className={`p-3.5 border-2 transition-all flex items-start gap-3.5 ${cardBorder}`}
                 >
-                  <div className={`w-11 h-11 bg-slate-900/90 border-2 flex items-center justify-center shrink-0 ${iconBorder}`}>
+                  <div className={`w-11 h-11 bg-slate-900/90 border-2 flex items-center justify-center shrink-0 mt-0.5 ${iconBorder}`}>
                     {isUnlocked ? (
                       <PixelQuestIcon name={badge.icon} className="w-6 h-6" />
                     ) : (
@@ -5321,11 +5382,11 @@ export const GameModals: React.FC<ModalProps> = ({
                     )}
                   </div>
                   <div className="text-left flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className={`font-pixel-arcade text-[11px] font-bold truncate ${titleColor}`}>
+                    <div className="flex items-start justify-between gap-2.5">
+                      <h4 className={`font-pixel-arcade font-bold leading-snug whitespace-normal break-words ${badge.title.length > 22 ? 'text-[10.5px]' : 'text-[11px]'} ${titleColor}`}>
                         {badge.title}
                       </h4>
-                      <span className={`text-[8px] font-pixel-arcade uppercase shrink-0 ${tierColor}`}>
+                      <span className={`text-[8px] font-pixel-arcade uppercase shrink-0 pt-0.5 ${tierColor}`}>
                         {badge.tier}
                       </span>
                     </div>
@@ -5385,6 +5446,16 @@ export const GameModals: React.FC<ModalProps> = ({
                     </div>
                     {goldBadges.map(renderBadgeCard)}
                   </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-[8.5px] font-pixel-arcade text-cyan-300 px-1 pt-2 border-t border-cyan-800/70">
+                      <span>DIAMOND BADGES</span>
+                      <span className="tabular-nums">
+                        {diamondBadges.filter(b => b.unlocked).length} / {diamondBadges.length}
+                      </span>
+                    </div>
+                    {diamondBadges.map(renderBadgeCard)}
+                  </div>
                 </div>
                 <TabletScrollButtons containerRef={badgesScrollRef} className="mb-3" />
               </>
@@ -5422,6 +5493,19 @@ export const GameModals: React.FC<ModalProps> = ({
           setShopTab('samples');
           onOpenScreen('SHOP');
         }}
+      />
+    );
+  }
+
+  if (currentScreen === 'EARNINGS') {
+    return wrapWithPopup(
+      <BobbyEarningsModal
+        saveData={saveData}
+        onReturnToMenu={onReturnToMenu}
+        onBuyPellet={(type, mode) => onBuyBobbyPellet ? onBuyBobbyPellet(type, mode) : { bought: 0, reason: 'no_stock' }}
+        onConsumeOwnedPellet={(type) => onConsumeOwnedBobbyPellet ? onConsumeOwnedBobbyPellet(type) : false}
+        onAwardBobbyCoins={(type, coins) => onAwardBobbyCoins?.(type, coins)}
+        onCheckRestock={() => onCheckBobbyRestock ? onCheckBobbyRestock() : false}
       />
     );
   }

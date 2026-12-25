@@ -14,7 +14,7 @@ export interface GameEngineCallbacks {
   onVictory: (totalCoins: number) => void;
   onEvolution: (stage: 'juvenile' | 'teen' | 'adult') => void;
   onStatsUpdate: (health: number, coins: number, stage: PlayerState['stage'], armor?: ArmorType, sword?: SwordType, hasShield?: boolean) => void;
-  onActionStat?: (statType: 'enemiesDefeated' | 'deaths' | 'trapsTriggered' | 'projectilesDeflected' | 'levelsClearedWithoutDamage' | 'visitedCoopEvolved') => void;
+  onActionStat?: (statType: 'enemiesDefeated' | 'deaths' | 'trapsTriggered' | 'projectilesDeflected' | 'levelsClearedWithoutDamage' | 'visitedCoopEvolved' | 'lightningStrikes') => void;
   onSaveDataUpdate?: (patch: Partial<SaveData>) => void;
   onEnemyEncountered?: (enemyId: string) => void;
   onEnemyDefeated?: (enemyId: string) => void;
@@ -194,7 +194,7 @@ export class GameEngine {
       paddleStumpsChopped: 0,
       paddleStumpsTarget: this.level.paddleStumpsTarget || 0,
       paddleStrokePhase: 0,
-      hasBrush: Boolean(saveData.hasBrush || this.level.theme === 'desert'),
+      hasBrush: Boolean(saveData.hasBrush),
       isBrushing: false,
       brushTimer: 0,
       hasSampler: Boolean(saveData.hasSampler || this.level.theme === 'wasteland'),
@@ -492,8 +492,8 @@ export class GameEngine {
       }
     }
 
-    // Hide the Level 1 starting Archaeology Brush once already collected or after Farmer Jed is defeated
-    if (this.level.brushPickup && (this.saveData.hasDefeatedFarmerBoss || this.saveData.hasBrush)) {
+    // Hide the Level 31 Archaeology Brush once already collected
+    if (this.level.brushPickup && this.saveData.hasBrush) {
       this.level.brushPickup = undefined;
     }
 
@@ -2985,6 +2985,7 @@ export class GameEngine {
             this.player.y <= th.targetY + 12
           ) {
             this.takeDamage(2, 0, 'thunder', 'electrocuted');
+            this.callbacks.onActionStat?.('lightningStrikes');
             this.addFloatingText('⚡ BZZZT! ZAP! ⚡', this.player.x + this.player.width / 2, this.player.y - 24, '#fef08a');
           }
           if (th.timer >= th.strikeDuration) {
@@ -7790,7 +7791,7 @@ export class GameEngine {
       }
     });
 
-    // Level 1 Archaeology Brush Pickup
+    // Level 31 Archaeology Brush Pickup
     const brush = this.level.brushPickup;
     if (brush && !brush.taken) {
       const dist = Math.hypot((p.x + p.width / 2) - brush.x, (p.y + p.height) - brush.y);

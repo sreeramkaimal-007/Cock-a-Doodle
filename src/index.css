@@ -474,6 +474,63 @@ canvas {
   animation: retrySparkGlow 0.9s ease-in-out infinite;
 }
 
+@keyframes coinHudBounce {
+  0% {
+    transform: translateY(0) scale(1);
+    border-color: #facc15;
+    box-shadow:
+      inset 2px 2px 0 rgba(254, 249, 195, 0.5),
+      inset -2px -3px 0 rgba(0, 0, 0, 0.65),
+      0 5px 0 rgba(0, 0, 0, 0.72),
+      0 0 12px rgba(250, 204, 21, 0.55);
+  }
+  28% {
+    transform: translateY(-7px) scale(1.16);
+    border-color: #fef08a;
+    box-shadow:
+      inset 2px 2px 0 rgba(255, 255, 255, 0.55),
+      inset -2px -3px 0 rgba(161, 98, 7, 0.55),
+      0 8px 0 rgba(0, 0, 0, 0.6),
+      0 0 18px rgba(254, 240, 138, 0.8);
+  }
+  55% {
+    transform: translateY(2px) scale(0.95);
+    border-color: #facc15;
+  }
+  78% {
+    transform: translateY(-2px) scale(1.05);
+    border-color: #fde047;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes coinHudIconPop {
+  0% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-4px) scale(1.22) rotate(-10deg);
+  }
+  65% {
+    transform: translateY(1px) scale(0.96) rotate(6deg);
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+.coin-hud-bounce {
+  animation: coinHudBounce 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.coin-hud-icon-pop {
+  animation: coinHudIconPop 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .poison-screen-vignette,
   .poison-screen-border,
@@ -481,7 +538,9 @@ canvas {
   .retry-chick-hop,
   .retry-shadow-scale,
   .retry-feather-drift,
-  .retry-spark-glow {
+  .retry-spark-glow,
+  .coin-hud-bounce,
+  .coin-hud-icon-pop {
     animation: none;
   }
   .poison-screen-vignette,

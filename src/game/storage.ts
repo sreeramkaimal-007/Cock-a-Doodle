@@ -4,6 +4,7 @@ import { normalizeDailyChallengesSave } from './dailyChallenges';
 import { isValidCombArmor, UNLOCKABLE_COMB_ARMORS } from './combArmor';
 import { DEFAULT_PROFILE_CUSTOMIZATION, sanitizeProfileCustomization } from './profile';
 import { VALID_BADGE_IDS } from './quests';
+import { createInitialBobbyState, sanitizeBobbyState } from './bobby';
 
 const SAVE_KEY = 'chick_jumpers_save_v1';
 
@@ -43,6 +44,10 @@ const DEFAULT_SAVE: SaveData = {
   deathCausesEncountered: [],
   dailyQuestCompletionCounts: {},
   dailyQuestCompletedDates: {},
+  gamePlayCount: 0,
+  pressedClosedShop: false,
+  lightningStrikeCount: 0,
+  bobbyState: createInitialBobbyState(),
   hasBrush: false,
   hasAxe: false,
   hasSampler: false,
@@ -189,6 +194,16 @@ export function loadSaveData(): SaveData {
                 .filter((entry): entry is [string, string] => typeof entry[0] === 'string' && typeof entry[1] === 'string' && entry[1].length <= 16)
             )
           : {},
+      gamePlayCount:
+        typeof parsed.gamePlayCount === 'number' && Number.isFinite(parsed.gamePlayCount)
+          ? Math.max(0, Math.floor(parsed.gamePlayCount))
+          : 0,
+      pressedClosedShop: Boolean(parsed.pressedClosedShop),
+      lightningStrikeCount:
+        typeof parsed.lightningStrikeCount === 'number' && Number.isFinite(parsed.lightningStrikeCount)
+          ? Math.max(0, Math.floor(parsed.lightningStrikeCount))
+          : 0,
+      bobbyState: sanitizeBobbyState(parsed.bobbyState),
       hasBrush: Boolean(parsed.hasBrush),
       hasAxe: Boolean(parsed.hasAxe),
       hasSampler: Boolean(parsed.hasSampler || effectiveUnlocked >= 47),

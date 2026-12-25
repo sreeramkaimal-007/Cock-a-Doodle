@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GrowthStage, EmoteId } from '../game/types';
 import { EMOTES } from '../game/emotes';
 import {
@@ -226,6 +226,23 @@ export const GameHUD: React.FC<GameHUDProps> = React.memo(({
   const poisonBaseDuration = Math.max(poisonMaxDuration, poisonTimer, 0.1);
   const poisonPercent = isPoisoned ? Math.max(0, Math.min(100, (poisonTimer / poisonBaseDuration) * 100)) : 0;
 
+  const prevCoinsRef = useRef<number>(coins);
+  const [coinBounceKey, setCoinBounceKey] = useState<number>(0);
+  const [isCoinBouncing, setIsCoinBouncing] = useState<boolean>(false);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (coins > prevCoinsRef.current) {
+      setCoinBounceKey(k => k + 1);
+      setIsCoinBouncing(true);
+      timer = setTimeout(() => setIsCoinBouncing(false), 430);
+    }
+    prevCoinsRef.current = coins;
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [coins]);
+
   return (
     <>
       {/* Full-Screen Pulsating Toxic-Green Border & Vignette Overlay while Poisoned */}
@@ -352,9 +369,22 @@ export const GameHUD: React.FC<GameHUDProps> = React.memo(({
                 )}
 
                 {/* Pixel Coins Counter */}
-                <div className="px-panel flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5">
-                  <PixelCoin className="w-4 h-4 sm:w-4.5 sm:h-4.5 shrink-0" />
-                  <span className="font-pixel-arcade text-yellow-300 text-xs sm:text-sm font-bold tabular-nums pixel-text-outline">
+                <div
+                  key={coinBounceKey}
+                  className={`px-panel flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 ${
+                    isCoinBouncing ? 'coin-hud-bounce' : ''
+                  }`}
+                >
+                  <PixelCoin
+                    className={`w-4 h-4 sm:w-4.5 sm:h-4.5 shrink-0 ${
+                      isCoinBouncing ? 'coin-hud-icon-pop' : ''
+                    }`}
+                  />
+                  <span
+                    className={`font-pixel-arcade text-xs sm:text-sm font-bold tabular-nums pixel-text-outline transition-colors duration-150 ${
+                      isCoinBouncing ? 'text-yellow-100' : 'text-yellow-300'
+                    }`}
+                  >
                     {coins}
                   </span>
                 </div>

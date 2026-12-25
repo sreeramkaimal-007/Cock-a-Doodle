@@ -308,10 +308,9 @@ export const LEVELS: LevelConfig[] = [
         animProgress: 0,
       },
     ],
-    brushPickup: { x: 184, y: 480, taken: false },
     checkpoints: [cp('cp1', 600, 420)],
     farmer: farmerMiniBoss('farmer_lvl1', 42, 480, 10, 214),
-    hint: 'Pick up the Archaeology Brush (for the Desert Lands later!), open treasure chests, hop fence gaps, and peck Old Farmer Jed!'
+    hint: 'Open treasure chests, hop fence gaps, and peck Old Farmer Jed!'
   },
   {
     id: 2,
@@ -1797,9 +1796,10 @@ export const LEVELS: LevelConfig[] = [
       sandCats,
       desertBones,
       cacti,
+      ...(spec.id === 31 ? { brushPickup: { x: 185, y: 460, taken: false } } : {}),
       hasShieldSnatchCutscene: spec.hasCutscene,
       hint: spec.hasCutscene
-        ? 'A Falcon snatched your Shield! Hold ▼ Down to CROUCH under Falcons, jump over prickly Cactuses, and brush desert mounds (X)!'
+        ? 'A Falcon snatched your Shield! Grab the Archaeology Brush ahead, hold ▼ Down to CROUCH under Falcons, and brush desert mounds (X)!'
         : 'Hold ▼ Down to crouch under Falcons, leap over prickly Desert Cactuses, and spot Sand Cats roaming by the pyramids!',
     };
   }),

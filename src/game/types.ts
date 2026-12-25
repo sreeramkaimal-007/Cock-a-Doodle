@@ -26,6 +26,7 @@ export type GameScreen =
   | 'SHOP'
   | 'BESTIARY'
   | 'SAMPLE_INDEX'
+  | 'EARNINGS'
   | 'TO_BE_CONTINUED';
 
 export type ArmorType = 'none' | 'iron' | 'gold' | 'diamond' | 'netherite' | 'coral';
@@ -1208,6 +1209,16 @@ export interface DailyChallengesSave {
   bonusClaimed?: boolean;
 }
 
+export type BobbyPelletType = 'regular' | 'exotic' | 'enchanting';
+
+export interface BobbyEarningsState {
+  stock: Record<BobbyPelletType, number>;
+  owned: Record<BobbyPelletType, number>;
+  nextRestockAt: number;
+  totalFed?: number;
+  totalEarned?: number;
+}
+
 export interface SaveData {
   unlockedLevel: number;
   totalCoins: number;
@@ -1259,6 +1270,10 @@ export interface SaveData {
   deathCausesEncountered?: DeathCause[];
   dailyQuestCompletionCounts?: Record<string, number>;
   dailyQuestCompletedDates?: Record<string, string>;
+  gamePlayCount?: number;
+  pressedClosedShop?: boolean;
+  lightningStrikeCount?: number;
+  bobbyState?: BobbyEarningsState;
   hasBrush?: boolean;
   hasAxe?: boolean;
   hasSampler?: boolean;
