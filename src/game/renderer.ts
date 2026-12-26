@@ -13,7 +13,6 @@ import { getSkinPalette } from './skins';
 import { getCombArmorDefinition } from './combArmor';
 import { getSampleById, SampleShape, RARITY_META } from './samples';
 import { audio } from './audio';
-import { isChristmasSeason } from './holidays';
 
 export class GameRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -4892,7 +4891,7 @@ export class GameRenderer {
     ctx.translate(cx, cy);
     ctx.scale(s, s);
 
-    const isSanta = isChristmasSeason();
+    const isSanta = false;
 
     if (isSanta) {
       // Cozy red Santa coat with fluffy white fur trim
@@ -11292,7 +11291,7 @@ export class GameRenderer {
     ctx.save();
     ctx.scale(scale * (facingLeft ? -1 : 1), scale);
 
-    const isSanta = isChristmasSeason();
+    const isSanta = false;
     const isInjured = state === 'injured';
     const isDefeated = state === 'defeated';
     const isLunging = state === 'lunge';
