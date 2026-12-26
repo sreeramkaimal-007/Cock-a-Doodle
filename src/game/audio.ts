@@ -4830,6 +4830,153 @@ class AudioManager {
     osc.stop(now + 0.24);
   }
 
+  public playMushySplat(isBig = false) {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const durScale = isBig ? 1.25 : 1.0;
+
+    // 1. Wet slushy bandpass-filtered squelch noise sweep
+    const noiseDur = 0.28 * durScale;
+    const bufferSize = Math.max(1, Math.floor(this.ctx.sampleRate * noiseDur));
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      // Slightly grainy/bubbly envelope for a mushy feel
+      const env = Math.pow(1 - i / bufferSize, 1.35) * (0.7 + 0.3 * Math.sin(i * 0.045));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.setValueAtTime(3.6, now);
+    bp.frequency.setValueAtTime(isBig ? 980 : 1220, now);
+    bp.frequency.exponentialRampToValueAtTime(isBig ? 210 : 280, now + noiseDur);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(isBig ? 0.42 : 0.34, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + noiseDur);
+    noise.connect(bp);
+    bp.connect(ng);
+    ng.connect(this.sfxGain);
+    noise.start(now);
+    noise.stop(now + noiseDur + 0.02);
+
+    // 2. Squishy wobbling pitch-drop thump
+    const squish = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    squish.type = 'triangle';
+    squish.frequency.setValueAtTime(isBig ? 260 : 320, now);
+    squish.frequency.exponentialRampToValueAtTime(isBig ? 72 : 95, now + 0.14 * durScale);
+    squish.frequency.exponentialRampToValueAtTime(isBig ? 145 : 190, now + 0.19 * durScale);
+    squish.frequency.exponentialRampToValueAtTime(52, now + 0.3 * durScale);
+    sg.gain.setValueAtTime(0.001, now);
+    sg.gain.linearRampToValueAtTime(isBig ? 0.32 : 0.25, now + 0.015);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.32 * durScale);
+    squish.connect(sg);
+    sg.connect(this.sfxGain);
+    squish.start(now);
+    squish.stop(now + 0.34 * durScale);
+
+    // 3. Tiny slushy bubble pops trailing the splat
+    const popOffsets = isBig ? [0.09, 0.16, 0.24] : [0.08, 0.15];
+    popOffsets.forEach((off, idx) => {
+      const pop = this.ctx!.createOscillator();
+      const pg = this.ctx!.createGain();
+      const t = now + off;
+      pop.type = 'sine';
+      const baseF = (isBig ? 210 : 280) + idx * 95;
+      pop.frequency.setValueAtTime(baseF, t);
+      pop.frequency.exponentialRampToValueAtTime(baseF * 1.9, t + 0.055);
+      pg.gain.setValueAtTime(0.001, t);
+      pg.gain.linearRampToValueAtTime(0.14, t + 0.01);
+      pg.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      pop.connect(pg);
+      pg.connect(this.sfxGain!);
+      pop.start(t);
+      pop.stop(t + 0.08);
+    });
+  }
+
+  public playReptilianDeathRoarScreech() {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Deep roaring chest bellow (loud sawtooth + sub square)
+    const roar1 = this.ctx.createOscillator();
+    const roar2 = this.ctx.createOscillator();
+    const rLp = this.ctx.createBiquadFilter();
+    const rg = this.ctx.createGain();
+    roar1.type = 'sawtooth';
+    roar2.type = 'square';
+    roar1.frequency.setValueAtTime(190, now);
+    roar1.frequency.exponentialRampToValueAtTime(125, now + 0.45);
+    roar1.frequency.exponentialRampToValueAtTime(42, now + 1.35);
+    roar2.frequency.setValueAtTime(95, now);
+    roar2.frequency.exponentialRampToValueAtTime(34, now + 1.35);
+    rLp.type = 'lowpass';
+    rLp.frequency.setValueAtTime(1200, now);
+    rLp.frequency.exponentialRampToValueAtTime(240, now + 1.4);
+    rg.gain.setValueAtTime(0.001, now);
+    rg.gain.linearRampToValueAtTime(0.42, now + 0.06);
+    rg.gain.setValueAtTime(0.38, now + 0.72);
+    rg.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
+    roar1.connect(rLp);
+    roar2.connect(rLp);
+    rLp.connect(rg);
+    rg.connect(this.sfxGain);
+    roar1.start(now);
+    roar2.start(now);
+    roar1.stop(now + 1.48);
+    roar2.stop(now + 1.48);
+
+    // 2. Piercing shocked alien screech with fast vibrato
+    const screech = this.ctx.createOscillator();
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    const scg = this.ctx.createGain();
+    screech.type = 'sawtooth';
+    screech.frequency.setValueAtTime(820, now + 0.05);
+    screech.frequency.exponentialRampToValueAtTime(1950, now + 0.38);
+    screech.frequency.exponentialRampToValueAtTime(1420, now + 0.75);
+    screech.frequency.exponentialRampToValueAtTime(420, now + 1.3);
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(28, now);
+    lfoGain.gain.setValueAtTime(95, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(screech.frequency);
+    scg.gain.setValueAtTime(0.001, now + 0.05);
+    scg.gain.linearRampToValueAtTime(0.24, now + 0.16);
+    scg.gain.setValueAtTime(0.2, now + 0.78);
+    scg.gain.exponentialRampToValueAtTime(0.001, now + 1.32);
+    screech.connect(scg);
+    scg.connect(this.sfxGain);
+    lfo.start(now);
+    screech.start(now + 0.05);
+    lfo.stop(now + 1.35);
+    screech.stop(now + 1.35);
+
+    // 3. Delayed atomic plasma detonation boom (~0.88s, matching visual detonation!)
+    const boomT = now + 0.88;
+    const boom = this.ctx.createOscillator();
+    const bg = this.ctx.createGain();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(150, boomT);
+    boom.frequency.exponentialRampToValueAtTime(28, boomT + 1.15);
+    bg.gain.setValueAtTime(0.001, boomT);
+    bg.gain.linearRampToValueAtTime(0.55, boomT + 0.03);
+    bg.gain.exponentialRampToValueAtTime(0.001, boomT + 1.25);
+    boom.connect(bg);
+    bg.connect(this.sfxGain);
+    boom.start(boomT);
+    boom.stop(boomT + 1.3);
+    this.playNoiseBurst(1.1, 780, 'lowpass', 0.36, this.sfxGain, 0.88);
+    this.playNoiseBurst(0.65, 2200, 'bandpass', 0.22, this.sfxGain, 0.9);
+  }
+
   public playZlorpSpit() {
     if (!this.soundEnabled) return;
     this.initContext();

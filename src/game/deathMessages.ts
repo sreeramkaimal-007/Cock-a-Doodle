@@ -47,6 +47,7 @@ export type DeathIconType =
   | 'fall'
   | 'crown'
   | 'shark'
+  | 'alligator'
   | 'farmer';
 
 export interface DeathMessage {
@@ -435,21 +436,26 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
     ],
   },
   alligator: {
-    badge: 'SWAMP ALLIGATOR SNAP',
-    tip: 'Alligators bask on muddy islands before sliding back into the water—strike while they telegraph!',
+    badge: 'ALLIGATOR JAW SNAP',
+    tip: 'Alligators bask on muddy banks before sliding in to lunge or tail-sweep—watch for their ! telegraph and steer clear!',
     accentColor: '#4ade80',
     borderColor: '#15803d',
-    iconType: 'shark',
+    iconType: 'alligator',
     variants: [
       {
         loadingTitle: 'SEE YA LATER, CHICKEN!',
         headline: 'GATOR-BITTEN!',
-        subtitle: 'That resting Alligator woke up hungry right as you drifted past!',
+        subtitle: 'A broad-snouted Swamp Alligator snapped straight out of the murky water and turned you into bayou lunch!',
       },
       {
         loadingTitle: 'CRUNCH IN THE CYPRESS MARSH!',
         headline: 'SNAPPED BY AN ALLIGATOR!',
-        subtitle: 'Broad armored jaws popped straight out of the murky emerald water!',
+        subtitle: 'Those armored green jaws chomped right through your raft voyage!',
+      },
+      {
+        loadingTitle: 'TAIL-WHIPPED BY A GATOR!',
+        headline: 'ALLIGATOR AMBUSH!',
+        subtitle: 'You drifted too close to a hungry Alligator—dodge the swirl or slash before it snaps!',
       },
     ],
   },

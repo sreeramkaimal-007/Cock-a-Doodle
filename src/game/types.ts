@@ -624,6 +624,23 @@ export interface Enemy {
   animTimer: number;
   hurtTimer: number;
   isBossSummon?: boolean;
+  deathTimer?: number;
+  deathDuration?: number;
+  deathSpinDir?: 1 | -1;
+}
+
+export interface BloodSplat {
+  id: string;
+  x: number;
+  y: number;
+  radiusX: number;
+  radiusY: number;
+  life: number;
+  maxLife: number;
+  kind: 'red' | 'zlorp' | 'lizard';
+  scale: number;
+  lobes: { ox: number; oy: number; rx: number; ry: number; rot: number }[];
+  droplets: { ox: number; oy: number; r: number }[];
 }
 
 export interface Particle {
@@ -971,6 +988,8 @@ export interface ZlorpEnemy {
   state: 'patrol' | 'alert' | 'chase' | 'windup' | 'hurt' | 'defeated';
   mouthOpen: number;       // 0..1 opens wide when player is close or spitting
   animTimer: number;
+  deathTimer?: number;
+  deathDuration?: number;
   spitCooldown: number;
   spitWindupTimer: number;
   hurtTimer: number;
@@ -1021,6 +1040,8 @@ export interface SpaceLizardMinion {
   hurtTimer: number;
   animTimer: number;
   jawOpen: number;
+  deathTimer?: number;
+  deathDuration?: number;
   fromBossSummon?: boolean;
   isBomber?: boolean;
   bombCooldown?: number;
@@ -1094,6 +1115,7 @@ export interface ReptilianBoss {
   attackPatternIndex: number;
   attacksSinceTired: number;
   tiredHitLanded?: boolean;
+  stunHitsTaken?: number;
   lastAttackKind?: string;
   countdownText?: string;
   countdownTimer?: number;

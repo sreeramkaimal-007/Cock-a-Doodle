@@ -2293,6 +2293,11 @@ export default function App() {
         // Coins
         engine.level.coins.forEach(c => renderer.renderCoin(c, engine.camera, engine.time));
 
+        // Blood splats (red for enemies, greenish-yellow for Zlorps; fade after 5s)
+        if (engine.bloodSplats.length > 0) {
+          renderer.renderBloodSplats(engine.bloodSplats, engine.camera, engine.time);
+        }
+
         // Enemies (biome-authentic coat variants; Level 30 Cockatrice lair enemies appear infected in red & black)
         if (engine.level.enemies) {
           engine.level.enemies.forEach(e => renderer.renderEnemy(e, engine.camera, engine.level.theme, engine.level.id));

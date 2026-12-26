@@ -1,5 +1,5 @@
 import { 
-  PlayerState, LevelConfig, Camera, Particle, FloatingText, Platform, SaveData, Enemy, TreasureChest, ChickenGender, CockatriceBoss, ArmorType, CombArmorType, SwordType, FarmerMiniBoss, EmoteId, ShieldSnatchCutscene, DeathCause, PlayerHurtEffect, ReptilianBoss, SpaceLizardMinion
+  PlayerState, LevelConfig, Camera, Particle, BloodSplat, FloatingText, Platform, SaveData, Enemy, TreasureChest, ChickenGender, CockatriceBoss, ArmorType, CombArmorType, SwordType, FarmerMiniBoss, EmoteId, ShieldSnatchCutscene, DeathCause, PlayerHurtEffect, ReptilianBoss, SpaceLizardMinion
 } from './types';
 import { getLevelConfig } from './levels';
 import { audio } from './audio';
@@ -26,6 +26,7 @@ export class GameEngine {
   public level: LevelConfig;
   public camera: Camera;
   public particles: Particle[] = [];
+  public bloodSplats: BloodSplat[] = [];
   public floatingTexts: FloatingText[] = [];
   public activeSampleTargetId: string | null = null;
   public coinsEarnedThisLevel = 0;
@@ -54,6 +55,12 @@ export class GameEngine {
   private bossStepTimer = 0;
   private lastBossX: number | null = null;
   private enemyStepTimers = new Map<string, number>();
+  private crocMissedCooldown = new Map<string, number>();
+  private sharkMissedCooldown = new Map<string, number>();
+  private sharkHitPlayer = new Set<string>();
+  private activePredatorAttackerId: string | null = null;
+  private lastPredatorAttackerId: string | null = null;
+  private predatorTurnCooldown = 0;
   private baseCamX = 0;
   private baseCamY = 0;
   private shakeIntensity = 0;
@@ -571,6 +578,7 @@ export class GameEngine {
 
     this.level.enemies = [];
     this.particles = [];
+    this.bloodSplats = [];
     this.floatingTexts = [];
 
     const boss = this.level.cockatrice;
@@ -669,6 +677,7 @@ export class GameEngine {
     }
     this.level.spaceLizards = [];
     this.particles = [];
+    this.bloodSplats = [];
     this.floatingTexts = [];
 
     // Reset The Reptilian directly into arcade countdown inside his realm!
@@ -689,6 +698,7 @@ export class GameEngine {
     rb.attackPatternIndex = 0;
     rb.attacksSinceTired = 0;
     rb.tiredHitLanded = false;
+    rb.stunHitsTaken = 0;
     rb.lastAttackKind = undefined;
     rb.summonTimer = 0;
     rb.summonWaveCount = 0;
@@ -1186,6 +1196,7 @@ export class GameEngine {
           if (falcon.health <= 0) {
             falcon.state = 'defeated';
             this.recordDefeatedWorldEnemy(falcon.id);
+            this.spawnBloodSplat(falcon.x + falcon.width / 2, falcon.y + falcon.height, 'red', 0.95);
             this.addDefeatExplosion(falcon.x + falcon.width / 2, falcon.y + falcon.height / 2);
             this.callbacks.onActionStat?.('enemiesDefeated');
             this.reportEncounter('falcon');
@@ -1274,9 +1285,21 @@ export class GameEngine {
               this.addFloatingText('HIT HIS HEAD!', rb.x + rb.width / 2, rb.y - 18, '#fde047');
             }
           } else if (rb.state === 'stunned' && rb.invulnerableTimer <= 0) {
+            const nextHits = (rb.stunHitsTaken ?? 0) + 1;
+            rb.stunHitsTaken = nextHits;
             this.damageReptilianBoss(rb, 3);
             if (rb.health > 0) {
               rb.attacksSinceTired = 0;
+              if (nextHits >= 2) {
+                rb.state = 'hurt';
+                rb.stateTimer = 0.52;
+                rb.stunHitsTaken = 0;
+                rb.jawOpen = 0.7;
+                rb.spikeGlowColor = null;
+                this.addFloatingText('★ STUN HIT 2/2! -3 DMG! ★', rb.x + rb.width / 2, rb.y - 34, '#fde047');
+              } else {
+                this.addFloatingText(`★ STUN HIT ${nextHits}/2! -3 DMG! ★`, rb.x + rb.width / 2, rb.y - 34, '#fde047');
+              }
             }
           } else if (rb.state !== 'hurt') {
             audio.playRockSmash();
@@ -1415,6 +1438,7 @@ export class GameEngine {
           if (shark.health <= 0) {
             shark.state = 'defeated';
             this.recordDefeatedWorldEnemy(shark.id);
+            this.spawnBloodSplat(shark.x, shark.y + 12, 'red', 1.25);
             this.addDefeatExplosion(shark.x, shark.y);
             this.callbacks.onActionStat?.('enemiesDefeated');
             this.reportEncounter('shark');
@@ -1456,6 +1480,7 @@ export class GameEngine {
           this.addFloatingText(`-1 ❤`, rep.x, rep.y - 26, rep.kind === 'crocodile' ? '#84cc16' : '#4ade80');
           if (rep.health <= 0) {
             this.recordDefeatedWorldEnemy(rep.id);
+            this.spawnBloodSplat(rep.x, rep.y + 12, 'red', 1.25);
             this.addDefeatExplosion(rep.x, rep.y);
             this.callbacks.onActionStat?.('enemiesDefeated');
             this.reportEncounter(rep.kind);
@@ -1497,9 +1522,16 @@ export class GameEngine {
 
     if (enemy.health <= 0) {
       enemy.state = 'defeated';
+      enemy.deathDuration = 0.56;
+      enemy.deathTimer = 0.56;
+      enemy.deathSpinDir = this.player.facing === 'right' ? 1 : -1;
+      enemy.vx = (this.player.facing === 'right' ? 1 : -1) * 1.6;
+      enemy.vy = -135;
       if (!enemy.isBossSummon) {
         this.recordDefeatedWorldEnemy(enemy.id);
       }
+      const splatScale = enemy.type === 'bear' ? 1.32 : enemy.type === 'snake' ? 0.88 : 1.05;
+      this.spawnBloodSplat(enemy.x + enemy.width / 2, enemy.y + enemy.height, 'red', splatScale);
       this.addDefeatExplosion(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2);
       this.callbacks.onActionStat?.('enemiesDefeated');
       this.reportEncounter(enemy.type);
@@ -1584,6 +1616,7 @@ export class GameEngine {
       }
 
       this.updateParticles(delta);
+      this.updateBloodSplats(delta);
       this.updateFloatingTexts(delta);
       this.updateCamera(delta);
 
@@ -1659,6 +1692,7 @@ export class GameEngine {
     this.updateSilkieSam(delta);
     this.updateCollectibles(delta);
     this.updateParticles(delta);
+    this.updateBloodSplats(delta);
     this.updateFloatingTexts(delta);
     this.updateCamera(delta);
     this.checkBestiaryEncounters();
@@ -2352,6 +2386,7 @@ export class GameEngine {
 
     // Timers
     if (p.invulnerableTimer > 0) p.invulnerableTimer -= dt;
+    if (this.predatorTurnCooldown > 0) this.predatorTurnCooldown = Math.max(0, this.predatorTurnCooldown - dt);
     if (p.knockbackTimer > 0) p.knockbackTimer -= dt;
     if (p.attackTimer > 0) {
       p.attackTimer -= dt;
@@ -3071,7 +3106,15 @@ export class GameEngine {
     if (!this.level.enemies) return;
 
     this.level.enemies.forEach(enemy => {
-      if (enemy.state === 'defeated') return;
+      if (enemy.state === 'defeated') {
+        if (enemy.deathTimer && enemy.deathTimer > 0) {
+          enemy.deathTimer = Math.max(0, enemy.deathTimer - dt);
+          enemy.x += enemy.vx * dt * 28;
+          enemy.vy += 420 * dt;
+          enemy.y += enemy.vy * dt * 0.25;
+        }
+        return;
+      }
 
       if (enemy.hurtTimer > 0) enemy.hurtTimer -= dt;
       enemy.animTimer += dt;
@@ -4174,13 +4217,18 @@ export class GameEngine {
       }
     }
 
-    // 5. Watching & Lunging Sea Sharks (sometimes hunt and eat swimming sea fish in Levels 36-40!)
+    // 5. Watching & Lunging Sea Sharks (hunt and eat swimming sea fish & seagulls in Levels 36-40!)
     if (this.level.sharks) {
       const diffMult = this.saveData.difficulty === 'easy' ? 0.8 : this.saveData.difficulty === 'hard' ? 1.2 : 1.0;
       const sharkTargetedFishIds = new Set(
         this.level.sharks
           .filter(s => s.state !== 'defeated' && s.targetFishId)
           .map(s => s.targetFishId as string)
+      );
+      const sharkTargetedGullIds = new Set(
+        this.level.sharks
+          .filter(s => s.state !== 'defeated' && s.targetGullId)
+          .map(s => s.targetGullId as string)
       );
       for (const shark of this.level.sharks) {
         if (shark.state === 'defeated') continue;
@@ -4190,6 +4238,33 @@ export class GameEngine {
         if (shark.hungerTimer > 0 && shark.state === 'stalking') {
           shark.hungerTimer = Math.max(0, shark.hungerTimer - dt);
         }
+
+        const missedCd = Math.max(0, (this.sharkMissedCooldown.get(shark.id) ?? 0) - dt);
+        if (missedCd > 0) {
+          this.sharkMissedCooldown.set(shark.id, missedCd);
+        } else {
+          this.sharkMissedCooldown.delete(shark.id);
+        }
+
+        const spotPlayerAndAmbush = (wasEatingPrey: boolean): boolean => {
+          if (missedCd > 0 || !p.onRaft || !raft || raft.state !== 'sailing') return false;
+          const dx = (raft.x + raft.width / 2) - shark.x;
+          if (Math.abs(dx) >= 195) return false;
+          if (!this.canPredatorTakeTurn(shark.id)) return false;
+          this.activePredatorAttackerId = shark.id;
+          shark.facing = dx >= 0 ? 'right' : 'left';
+          shark.state = 'telegraph';
+          shark.targetGullId = undefined;
+          shark.targetFishId = undefined;
+          this.sharkHitPlayer.delete(shark.id);
+          shark.timer = 0.65;
+          shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 104, raft.y + 18));
+          shark.y = shark.baseY;
+          if (wasEatingPrey) {
+            this.addFloatingText('!', shark.x, shark.y - 28, '#f87171');
+          }
+          return true;
+        };
 
         if (shark.state === 'stalking') {
           shark.timer -= dt;
@@ -4201,33 +4276,48 @@ export class GameEngine {
 
           // 1. Watch player on raft — when close, boil water and prepare lunge!
           let startedAttack = false;
-          if (p.onRaft && raft && raft.state === 'sailing') {
-            const dx = (raft.x + raft.width / 2) - shark.x;
-            if (Math.abs(dx) < 175 && shark.timer <= 0) {
-              shark.facing = dx >= 0 ? 'right' : 'left';
-              shark.state = 'telegraph';
-              shark.targetGullId = undefined;
-              shark.targetFishId = undefined;
-              shark.timer = 0.68;
-              shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 104, raft.y + 18));
-              shark.y = shark.baseY;
-              startedAttack = true;
-            }
+          if (shark.timer <= 0) {
+            startedAttack = spotPlayerAndAmbush(false);
           }
 
-          // 2. Only when HUNGRY (hungerTimer <= 0), spot a nearby fish and begin stalking/chasing it!
-          if (!startedAttack && shark.hungerTimer <= 0 && shark.timer <= 0 && this.level.seaFish) {
-            let bestFish: typeof this.level.seaFish[number] | null = null;
-            let bestDist = 250;
-            for (const f of this.level.seaFish) {
-              if (f.caught || sharkTargetedFishIds.has(f.id)) continue;
-              const fd = Math.hypot(f.x - shark.x, f.y - shark.y);
-              if (fd < bestDist && Math.abs(f.y - shark.y) < 135) {
-                bestDist = fd;
-                bestFish = f;
+          // 2. When HUNGRY (hungerTimer <= 0), spot a nearby fish or seagull and begin stalking/chasing it!
+          if (!startedAttack && shark.hungerTimer <= 0 && shark.timer <= 0) {
+            let bestFish: NonNullable<typeof this.level.seaFish>[number] | null = null;
+            let bestFishDist = 260;
+            if (this.level.seaFish) {
+              for (const f of this.level.seaFish) {
+                if (f.caught || sharkTargetedFishIds.has(f.id)) continue;
+                const fd = Math.hypot(f.x - shark.x, f.y - shark.y);
+                if (fd < bestFishDist && Math.abs(f.y - shark.y) < 135) {
+                  bestFishDist = fd;
+                  bestFish = f;
+                }
               }
             }
-            if (bestFish) {
+
+            let bestGull: NonNullable<typeof this.level.seagulls>[number] | null = null;
+            let bestGullDist = 320;
+            if (this.level.seagulls) {
+              for (const g of this.level.seagulls) {
+                if (g.state === 'eaten' || g.state === 'resting_on_raft' || sharkTargetedGullIds.has(g.id)) continue;
+                if (g.y < waterLevelY - 190) continue;
+                const gd = Math.abs(g.x - shark.x);
+                if (gd < bestGullDist) {
+                  bestGullDist = gd;
+                  bestGull = g;
+                }
+              }
+            }
+
+            const pickGull = bestGull && (!bestFish || Math.random() < 0.45);
+            if (pickGull && bestGull) {
+              shark.facing = bestGull.x >= shark.x ? 'right' : 'left';
+              shark.state = 'hunting_fish';
+              shark.targetFishId = undefined;
+              shark.targetGullId = bestGull.id;
+              sharkTargetedGullIds.add(bestGull.id);
+              shark.timer = 2.8;
+            } else if (bestFish) {
               shark.facing = bestFish.x >= shark.x ? 'right' : 'left';
               shark.state = 'hunting_fish';
               shark.targetGullId = undefined;
@@ -4239,66 +4329,106 @@ export class GameEngine {
           }
         } else if (shark.state === 'hunting_fish') {
           shark.timer -= dt;
+
+          // If the shark sees the player while hunting/eating fish or seagulls, it immediately targets the player instead!
+          if (spotPlayerAndAmbush(true)) continue;
+
           const huntedFish = shark.targetFishId
             ? this.level.seaFish?.find(f => f.id === shark.targetFishId && !f.caught)
             : undefined;
-          if (!huntedFish || shark.timer <= 0) {
+          const huntedGull = shark.targetGullId
+            ? this.level.seagulls?.find(g => g.id === shark.targetGullId && g.state !== 'eaten' && g.state !== 'resting_on_raft')
+            : undefined;
+
+          if ((!huntedFish && !huntedGull) || shark.timer <= 0) {
             shark.targetFishId = undefined;
+            shark.targetGullId = undefined;
             shark.state = 'stalking';
-            shark.timer = 1.6;
-            shark.hungerTimer = 3.5; // Stay hungry soon if prey got away
+            shark.timer = 1.2;
+            shark.hungerTimer = 0; // Resume hunting prey soon if target got away
             continue;
           }
 
-          // If the player sails close while shark is hungry, shark prioritizes defending its territory
-          if (p.onRaft && raft && raft.state === 'sailing') {
-            const raftDx = (raft.x + raft.width / 2) - shark.x;
-            if (Math.abs(raftDx) < 135 && shark.timer < 2.2) {
-              shark.facing = raftDx >= 0 ? 'right' : 'left';
-              shark.state = 'telegraph';
-              shark.targetFishId = undefined;
-              shark.timer = 0.65;
-              shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 104, raft.y + 18));
-              shark.y = shark.baseY;
-              continue;
-            }
-          }
-
-          // Smoothly swim & stalk after the fish instead of instantly snapping it
-          const dx = huntedFish.x - shark.x;
-          const dy = huntedFish.y - shark.y;
-          const dist = Math.hypot(dx, dy);
-          shark.facing = dx >= 0 ? 'right' : 'left';
-          const chaseSpeed = 128 * diffMult;
-          if (dist > 1) {
-            shark.x += (dx / dist) * chaseSpeed * dt;
-            shark.y += (dy / dist) * chaseSpeed * dt;
-          }
-          shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 115, shark.y));
-
-          // Once the shark has visibly chased for >= 0.75s and closed inside strike range, coil to lunge!
           const elapsedChase = 2.8 - shark.timer;
-          if (elapsedChase >= 0.75 && dist < 56) {
-            shark.state = 'telegraph';
-            shark.timer = 0.52;
-            shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 115, huntedFish.y));
-            shark.y = shark.baseY;
+          if (huntedGull) {
+            const targetSurfaceY = Math.max(waterLevelY - 110, Math.min(waterLevelY + 20, huntedGull.y + 45));
+            const dx = huntedGull.x - shark.x;
+            const dy = targetSurfaceY - shark.y;
+            const dist = Math.hypot(dx, dy);
+            shark.facing = dx >= 0 ? 'right' : 'left';
+            const chaseSpeed = 142 * diffMult;
+            if (dist > 1) {
+              shark.x += (dx / dist) * chaseSpeed * dt;
+              shark.y += (dy / dist) * chaseSpeed * dt;
+            }
+            shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 24, shark.y));
+
+            if (elapsedChase >= 0.55 && Math.abs(dx) < 95 && huntedGull.y > waterLevelY - 210) {
+              shark.state = 'telegraph';
+              shark.timer = 0.52;
+              shark.baseY = Math.max(waterLevelY - 96, Math.min(waterLevelY + 20, shark.y));
+              shark.y = shark.baseY;
+            }
+          } else if (huntedFish) {
+            // Smoothly swim & stalk after the fish instead of instantly snapping it
+            const dx = huntedFish.x - shark.x;
+            const dy = huntedFish.y - shark.y;
+            const dist = Math.hypot(dx, dy);
+            shark.facing = dx >= 0 ? 'right' : 'left';
+            const chaseSpeed = 128 * diffMult;
+            if (dist > 1) {
+              shark.x += (dx / dist) * chaseSpeed * dt;
+              shark.y += (dy / dist) * chaseSpeed * dt;
+            }
+            shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 115, shark.y));
+
+            // Once the shark has visibly chased for >= 0.75s and closed inside strike range, coil to lunge!
+            if (elapsedChase >= 0.75 && dist < 56) {
+              shark.state = 'telegraph';
+              shark.timer = 0.52;
+              shark.baseY = Math.max(waterLevelY - 112, Math.min(waterLevelY + 115, huntedFish.y));
+              shark.y = shark.baseY;
+            }
           }
         } else if (shark.state === 'telegraph') {
           shark.timer -= dt;
+          const isPreyHunt = Boolean(shark.targetFishId || shark.targetGullId);
+
+          // If player sails into sight mid-windup for a fish or seagull, switch immediately to the player!
+          if (isPreyHunt && spotPlayerAndAmbush(true)) continue;
+
           const huntedFish = shark.targetFishId
             ? this.level.seaFish?.find(f => f.id === shark.targetFishId && !f.caught)
             : undefined;
+          const huntedGull = shark.targetGullId
+            ? this.level.seagulls?.find(g => g.id === shark.targetGullId && g.state !== 'eaten' && g.state !== 'resting_on_raft')
+            : undefined;
+
           if (huntedFish) {
             shark.facing = huntedFish.x >= shark.x ? 'right' : 'left';
             shark.x += (huntedFish.x - shark.x) * Math.min(1, dt * 3.0);
             shark.y += (huntedFish.y - shark.y) * Math.min(1, dt * 3.4);
             shark.baseY = shark.y;
-          } else if (shark.targetFishId) {
-            // Target fish already caught — resume stalking
+          } else if (huntedGull) {
+            if (huntedGull.y < waterLevelY - 260) {
+              shark.targetGullId = undefined;
+              shark.state = 'stalking';
+              shark.hungerTimer = 0;
+              shark.timer = 0.5;
+              continue;
+            }
+            shark.facing = huntedGull.x >= shark.x ? 'right' : 'left';
+            shark.x += (huntedGull.x - shark.x) * Math.min(1, dt * 3.2);
+            const surfaceY = Math.max(waterLevelY - 96, Math.min(waterLevelY + 24, shark.baseY));
+            shark.y += (surfaceY - shark.y) * Math.min(1, dt * 3.2);
+            shark.baseY = shark.y;
+          } else if (isPreyHunt) {
+            // Target prey already gone — resume hunting quickly
             shark.targetFishId = undefined;
+            shark.targetGullId = undefined;
             shark.state = 'stalking';
-            shark.timer = 1.4;
+            shark.hungerTimer = 0;
+            shark.timer = 0.8;
             continue;
           } else if (raft) {
             // Track raft horizontally slightly while boiling bubbles
@@ -4318,21 +4448,41 @@ export class GameEngine {
           }
           if (shark.timer <= 0) {
             shark.state = 'lunging';
-            shark.vy = (shark.targetFishId ? -175 : -315) * diffMult;
-            shark.timer = shark.targetFishId ? 0.75 : 0.92;
+            if (shark.targetGullId && huntedGull) {
+              const verticalGap = Math.max(60, shark.y - huntedGull.y);
+              shark.vy = Math.min(-210, Math.max(-460, -(verticalGap * 2.5 + 120))) * diffMult;
+              shark.timer = 0.95;
+            } else if (shark.targetFishId) {
+              shark.vy = -175 * diffMult;
+              shark.timer = 0.75;
+            } else {
+              this.sharkHitPlayer.delete(shark.id);
+              shark.vy = -315 * diffMult;
+              shark.timer = 0.92;
+            }
             audio.playSharkLunge();
           }
         } else if (shark.state === 'lunging') {
           shark.timer -= dt;
+          const isPreyHunt = Boolean(shark.targetFishId || shark.targetGullId);
           const huntedFish = shark.targetFishId
             ? this.level.seaFish?.find(f => f.id === shark.targetFishId && !f.caught)
             : undefined;
-          shark.vy += (shark.targetFishId ? 440 : 640) * dt;
+          const huntedGull = shark.targetGullId
+            ? this.level.seagulls?.find(g => g.id === shark.targetGullId && g.state !== 'eaten')
+            : undefined;
+
+          const gravity = shark.targetFishId ? 440 : shark.targetGullId ? 560 : 640;
+          shark.vy += gravity * dt;
           shark.y += shark.vy * dt;
           if (huntedFish) {
             const dxFish = huntedFish.x - shark.x;
             shark.facing = dxFish >= 0 ? 'right' : 'left';
             shark.x += Math.max(-175, Math.min(175, dxFish * 4.2)) * dt;
+          } else if (huntedGull) {
+            const dxGull = huntedGull.x - shark.x;
+            shark.facing = dxGull >= 0 ? 'right' : 'left';
+            shark.x += Math.max(-195, Math.min(195, dxGull * 4.2)) * dt;
           } else {
             shark.x += (shark.facing === 'right' ? 68 : -68) * dt;
           }
@@ -4371,13 +4521,44 @@ export class GameEngine {
                 });
               }
             }
+          } else if (shark.targetGullId && huntedGull) {
+            const gDist = Math.hypot(huntedGull.x - shark.x, huntedGull.y - shark.y);
+            if (gDist < 52) {
+              huntedGull.state = 'eaten';
+              huntedGull.respawnTimer = 10.0 + Math.random() * 5.0;
+              shark.targetFishId = undefined;
+              shark.targetGullId = undefined;
+              shark.hungerTimer = 12.0 + Math.random() * 8.0; // Satisfied for 12–20s!
+              shark.state = 'submerging';
+              shark.vy = 120;
+              audio.playBossBiteCrunch();
+              audio.playSeagullCall();
+              this.addFloatingText('🦈 CHOMP!', huntedGull.x, huntedGull.y - 18, '#f8fafc');
+              for (let gp = 0; gp < 14; gp++) {
+                this.particles.push({
+                  x: huntedGull.x + (Math.random() - 0.5) * 16,
+                  y: huntedGull.y + (Math.random() - 0.5) * 12,
+                  vx: (Math.random() - 0.5) * 155,
+                  vy: -45 - Math.random() * 90,
+                  size: gp % 3 === 0 ? 3.8 : 2.6,
+                  color: gp % 3 === 0 ? '#f8fafc' : gp % 2 === 0 ? '#bae6fd' : '#fb923c',
+                  life: 0.55,
+                  maxLife: 0.55,
+                  gravity: 165,
+                });
+              }
+            }
           }
 
           // Check bite against player on raft!
           const dist = Math.hypot((p.x + p.width / 2) - shark.x, (p.y + p.height / 2) - shark.y);
-          const biteRadius = shark.targetFishId ? 28 : 40;
-          if (dist < biteRadius && p.invulnerableTimer <= 0) {
-            this.takeDamage(1.5, 0, 'shark', 'mauled');
+          const biteRadius = isPreyHunt ? 28 : 40;
+          const canDealTurnDamage = !this.activePredatorAttackerId || this.activePredatorAttackerId === shark.id;
+          if (dist < biteRadius && p.invulnerableTimer <= 0 && canDealTurnDamage) {
+            this.sharkHitPlayer.add(shark.id);
+            this.sharkMissedCooldown.delete(shark.id);
+            this.takeDamage(3, 0, 'shark', 'mauled');
+            this.releasePredatorTurn(shark.id, true);
             shark.targetGullId = undefined;
             shark.targetFishId = undefined;
             shark.state = 'submerging';
@@ -4385,6 +4566,20 @@ export class GameEngine {
           }
 
           if (shark.y >= shark.baseY + 24 && shark.vy > 0) {
+            const hitPlayer = this.sharkHitPlayer.has(shark.id);
+            // If it failed to catch the player, go right back to eating fish and seagulls!
+            if (!isPreyHunt && !hitPlayer) {
+              shark.hungerTimer = 0;
+              this.sharkMissedCooldown.set(shark.id, 3.0);
+              this.releasePredatorTurn(shark.id, false);
+            } else if (isPreyHunt) {
+              // Missed the fish or seagull — stay hungry and try again right away
+              shark.hungerTimer = 0;
+              if (this.activePredatorAttackerId === shark.id) {
+                this.releasePredatorTurn(shark.id, false);
+              }
+            }
+            this.sharkHitPlayer.delete(shark.id);
             shark.targetGullId = undefined;
             shark.targetFishId = undefined;
             shark.state = 'submerging';
@@ -4395,7 +4590,7 @@ export class GameEngine {
             shark.state = 'stalking';
             shark.targetGullId = undefined;
             shark.targetFishId = undefined;
-            shark.timer = 2.0 + Math.random() * 1.2;
+            shark.timer = (shark.hungerTimer ?? 1) <= 0 ? 0.2 : 2.0 + Math.random() * 1.2;
           }
         }
       }
@@ -4783,6 +4978,73 @@ export class GameEngine {
     }
   }
 
+  private validateActivePredator(): void {
+    const id = this.activePredatorAttackerId;
+    if (!id) return;
+    const shark = this.level.sharks?.find(s => s.id === id);
+    if (shark) {
+      const attackingPlayer =
+        shark.state !== 'defeated' &&
+        (shark.state === 'telegraph' || shark.state === 'lunging') &&
+        !shark.targetFishId &&
+        !shark.targetGullId;
+      if (!attackingPlayer) this.activePredatorAttackerId = null;
+      return;
+    }
+    const rep = this.level.swampReptiles?.find(r => r.id === id);
+    if (rep) {
+      const attackingPlayer =
+        rep.state !== 'defeated' &&
+        (rep.state === 'telegraph' || rep.state === 'lunging' || rep.state === 'tail_sweep') &&
+        !rep.targetFishId &&
+        !rep.targetFrogId;
+      if (!attackingPlayer) this.activePredatorAttackerId = null;
+      return;
+    }
+    this.activePredatorAttackerId = null;
+  }
+
+  private canPredatorTakeTurn(id: string): boolean {
+    this.validateActivePredator();
+    if (this.predatorTurnCooldown > 0 || this.player.invulnerableTimer > 0) return false;
+    if (this.activePredatorAttackerId && this.activePredatorAttackerId !== id) return false;
+
+    const raft = this.level.raft;
+    if (this.lastPredatorAttackerId === id && raft && raft.state === 'sailing') {
+      const raftCenterX = raft.x + raft.width * 0.5;
+      const hasOtherShark = Boolean(
+        this.level.sharks?.some(s =>
+          s.id !== id &&
+          s.state !== 'defeated' &&
+          s.state !== 'submerging' &&
+          (this.sharkMissedCooldown.get(s.id) ?? 0) <= 0 &&
+          Math.abs(raftCenterX - s.x) < 210
+        )
+      );
+      const hasOtherReptile = Boolean(
+        this.level.swampReptiles?.some(r => {
+          if (r.id === id || r.state === 'defeated' || r.state === 'submerging') return false;
+          if (r.state === 'resting_on_land' || r.state === 'climbing_to_land' || r.state === 'returning_to_water') return false;
+          if ((this.crocMissedCooldown.get(r.id) ?? 0) > 0) return false;
+          const range = r.kind === 'alligator' ? 205 : 230;
+          return Math.abs(raftCenterX - r.x) < range;
+        })
+      );
+      if (hasOtherShark || hasOtherReptile) return false;
+    }
+    return true;
+  }
+
+  private releasePredatorTurn(id: string, didHitPlayer: boolean): void {
+    if (this.activePredatorAttackerId === id) {
+      this.activePredatorAttackerId = null;
+    }
+    if (didHitPlayer) {
+      this.lastPredatorAttackerId = id;
+      this.predatorTurnCooldown = Math.max(0.45, this.player.invulnerableTimer + 0.12);
+    }
+  }
+
   // --- World 9: The Swamp Lands (Amphibious Crocodiles & Alligators walking to mudbanks, resting, & returning to hunt!) ---
 
   private updateSwampReptiles(dt: number) {
@@ -4812,6 +5074,45 @@ export class GameEngine {
 
       const isGator = rep.kind === 'alligator';
       const swimSpeed = (isGator ? 62 : 76) * diffMult;
+      const sightRange = isGator ? 195 : 220;
+      const missedCd = Math.max(0, (this.crocMissedCooldown.get(rep.id) ?? 0) - dt);
+      if (missedCd > 0) {
+        this.crocMissedCooldown.set(rep.id, missedCd);
+      } else {
+        this.crocMissedCooldown.delete(rep.id);
+      }
+
+      const spotPlayerAndAmbush = (wasEatingPrey: boolean): boolean => {
+        if (missedCd > 0 || !p.onRaft || !raft || raft.state !== 'sailing') return false;
+        const dx = (raft.x + raft.width * 0.5) - rep.x;
+        const absDx = Math.abs(dx);
+        if (absDx >= sightRange) return false;
+        if (!this.canPredatorTakeTurn(rep.id)) return false;
+        this.activePredatorAttackerId = rep.id;
+
+        rep.facing = dx >= 0 ? 'right' : 'left';
+        const closeForSweep = absDx < (isGator ? 132 : 122);
+        const sweepChance = closeForSweep ? (isGator ? 0.62 : 0.38) : (isGator ? 0.25 : 0.14);
+        const chosenAttack: 'lunge' | 'tail_sweep' = Math.random() < sweepChance ? 'tail_sweep' : 'lunge';
+        const telegraphDur = chosenAttack === 'tail_sweep'
+          ? (isGator ? 0.82 : 0.72)
+          : (isGator ? 0.85 : 0.75);
+        rep.state = 'telegraph';
+        rep.attackType = chosenAttack;
+        rep.telegraphDuration = telegraphDur;
+        rep.attackPhase = 0;
+        rep.hasDealtAttackDamage = false;
+        rep.targetFishId = undefined;
+        rep.targetFrogId = undefined;
+        rep.timer = telegraphDur;
+        rep.baseY = Math.max(waterLevelY - 108, Math.min(waterLevelY + 102, raft.y + 18));
+        rep.y = rep.baseY;
+        audio.playCrocBellow(rep.kind);
+        if (wasEatingPrey) {
+          this.addFloatingText('!', rep.x, rep.y - 30, '#f87171');
+        }
+        return true;
+      };
 
       // Subtle distance-attenuated bayou swim ripple SFX while sneaking/patrolling/hunting
       if (
@@ -4849,30 +5150,8 @@ export class GameEngine {
 
         // 1. Ambush the passing player raft with either a Lunge out of water or a heavy Tail Sweep!
         let triggered = false;
-        if (p.onRaft && raft && raft.state === 'sailing') {
-          const dx = (raft.x + raft.width * 0.5) - rep.x;
-          const absDx = Math.abs(dx);
-          if (absDx < (isGator ? 168 : 192) && rep.timer <= 0) {
-            rep.facing = dx >= 0 ? 'right' : 'left';
-            const closeForSweep = absDx < (isGator ? 132 : 122);
-            const sweepChance = closeForSweep ? (isGator ? 0.62 : 0.38) : (isGator ? 0.25 : 0.14);
-            const chosenAttack: 'lunge' | 'tail_sweep' = Math.random() < sweepChance ? 'tail_sweep' : 'lunge';
-            const telegraphDur = chosenAttack === 'tail_sweep'
-              ? (isGator ? 0.82 : 0.72)
-              : (isGator ? 0.85 : 0.75);
-            rep.state = 'telegraph';
-            rep.attackType = chosenAttack;
-            rep.telegraphDuration = telegraphDur;
-            rep.attackPhase = 0;
-            rep.hasDealtAttackDamage = false;
-            rep.targetFishId = undefined;
-            rep.targetFrogId = undefined;
-            rep.timer = telegraphDur;
-            rep.baseY = Math.max(waterLevelY - 108, Math.min(waterLevelY + 102, raft.y + 18));
-            rep.y = rep.baseY;
-            audio.playCrocBellow(rep.kind);
-            triggered = true;
-          }
+        if (rep.timer <= 0) {
+          triggered = spotPlayerAndAmbush(false);
         }
 
         // 2. When tired of patrolling, haul up onto the muddy resting bank to sunbathe & nap!
@@ -5024,6 +5303,8 @@ export class GameEngine {
           rep.timer = 0.85; // Slip back hungry to snack!
         }
       } else if (rep.state === 'hunting_fish') {
+        // Stop eating/chasing fish immediately if the croc/gator spots the player!
+        if (spotPlayerAndAmbush(true)) continue;
         rep.timer -= dt;
         const huntedFish = rep.targetFishId
           ? this.level.seaFish?.find(f => f.id === rep.targetFishId && !f.caught)
@@ -5057,6 +5338,8 @@ export class GameEngine {
           rep.y = huntedFish.y;
         }
       } else if (rep.state === 'hunting_frog') {
+        // Stop eating/chasing frogs immediately if the croc/gator spots the player!
+        if (spotPlayerAndAmbush(true)) continue;
         rep.timer -= dt;
         const huntedFrog = rep.targetFrogId
           ? this.level.swampFrogs?.find(fr => fr.id === rep.targetFrogId && !fr.eaten)
@@ -5090,6 +5373,9 @@ export class GameEngine {
           rep.y = rep.baseY;
         }
       } else if (rep.state === 'telegraph') {
+        const wasPreyHunt = Boolean(rep.targetFishId || rep.targetFrogId);
+        // Even mid-windup on a frog or fish, abandon prey immediately upon spotting the player!
+        if (wasPreyHunt && spotPlayerAndAmbush(true)) continue;
         rep.timer -= dt;
         const totalDur = rep.telegraphDuration || (isGator ? 0.82 : 0.72);
         const progress = Math.max(0, Math.min(1, 1 - rep.timer / totalDur));
@@ -5272,9 +5558,11 @@ export class GameEngine {
         }
 
         const distPlayer = Math.hypot((p.x + p.width / 2) - rep.x, (p.y + p.height / 2) - rep.y);
-        if (!rep.hasDealtAttackDamage && distPlayer < (isPreyHunt ? 28 : 44) && p.invulnerableTimer <= 0) {
+        const canDealTurnDamage = !this.activePredatorAttackerId || this.activePredatorAttackerId === rep.id;
+        if (!rep.hasDealtAttackDamage && distPlayer < (isPreyHunt ? 28 : 44) && p.invulnerableTimer <= 0 && canDealTurnDamage) {
           rep.hasDealtAttackDamage = true;
-          this.takeDamage(1.5, 0, rep.kind, 'mauled');
+          this.takeDamage(3, 0, rep.kind, 'mauled');
+          this.releasePredatorTurn(rep.id, true);
           rep.targetFishId = undefined;
           rep.targetFrogId = undefined;
           rep.state = 'submerging';
@@ -5284,6 +5572,14 @@ export class GameEngine {
         }
 
         if (rep.y >= rep.baseY + 26 && rep.vy > 0) {
+          // If it failed to catch the player, go right back to eating frogs and fish!
+          if (!isPreyHunt && !rep.hasDealtAttackDamage) {
+            rep.hungerTimer = 0;
+            this.crocMissedCooldown.set(rep.id, 3.0);
+            this.releasePredatorTurn(rep.id, false);
+          } else if (isPreyHunt && this.activePredatorAttackerId === rep.id) {
+            this.releasePredatorTurn(rep.id, false);
+          }
           rep.targetFishId = undefined;
           rep.targetFrogId = undefined;
           rep.state = 'submerging';
@@ -5321,19 +5617,27 @@ export class GameEngine {
         }
 
         // Active tail-sweep hitbox across the whipping crescent
-        if (!rep.hasDealtAttackDamage && phase >= 0.25 && phase <= 0.72 && p.invulnerableTimer <= 0) {
+        const canDealSweepDamage = !this.activePredatorAttackerId || this.activePredatorAttackerId === rep.id;
+        if (!rep.hasDealtAttackDamage && phase >= 0.25 && phase <= 0.72 && p.invulnerableTimer <= 0 && canDealSweepDamage) {
           const pcx = p.x + p.width / 2;
           const pcy = p.y + p.height / 2;
           const relX = pcx - rep.x;
           const relY = Math.abs(pcy - (rep.baseY - 12));
           if (Math.abs(relX) < 98 && relY < 54) {
             rep.hasDealtAttackDamage = true;
-            this.takeDamage(1, relX >= 0 ? 1 : -1, rep.kind, 'mauled');
+            this.takeDamage(3, relX >= 0 ? 1 : -1, rep.kind, 'mauled');
+            this.releasePredatorTurn(rep.id, true);
             this.triggerScreenShake(4.8, 0.2);
           }
         }
 
         if (rep.timer <= 0) {
+          // If tail sweep missed the player, head right back to hunting frogs and fish!
+          if (!rep.hasDealtAttackDamage) {
+            rep.hungerTimer = 0;
+            this.crocMissedCooldown.set(rep.id, 3.0);
+            this.releasePredatorTurn(rep.id, false);
+          }
           rep.state = 'submerging';
           rep.attackType = undefined;
           rep.attackPhase = 0;
@@ -5349,7 +5653,7 @@ export class GameEngine {
           rep.attackType = undefined;
           rep.attackPhase = 0;
           rep.hasDealtAttackDamage = false;
-          rep.timer = 1.9 + Math.random() * 1.2;
+          rep.timer = (rep.hungerTimer ?? 1) <= 0 ? 0.2 : (1.9 + Math.random() * 1.2);
         }
       }
       rep.x = Math.max(48, Math.min(this.level.worldWidth - 64, rep.x));
@@ -8058,7 +8362,7 @@ export class GameEngine {
     const isDig = Boolean(chest.isDigSite);
     const isSwamp = this.level.theme === 'swamp';
     const isCoast = !isSwamp && (this.level.theme === 'coast' || Boolean(chest.isRockChest));
-    const isDesert = this.level.theme === 'desert';
+    const isDesert = this.level.theme === 'desert' && !isDig;
     const isJungle = this.level.theme === 'jungle';
     const isArctic = this.level.theme === 'storm' || this.level.theme === 'snowy';
     const isRoostria = this.level.theme === 'roostria' || this.level.theme === 'wasteland';
@@ -8432,8 +8736,22 @@ export class GameEngine {
       actualDamage = Math.min(actualDamage, maxDamage);
     }
 
+    // Crocs, gators, and sharks still take a full 3 hearts even with the Phoenix Feather upgrade
+    const isApexWaterPredator = cause === 'shark' || cause === 'crocodile' || cause === 'alligator';
+    if (isApexWaterPredator && this.saveData.upgrades?.reviveToken) {
+      actualDamage = 3;
+    }
+
     this.tookDamageThisLevel = true;
     this.player.health -= actualDamage;
+    if (isApexWaterPredator && actualDamage > 0) {
+      this.addFloatingText(
+        `-${actualDamage} ❤`,
+        this.player.x + this.player.width / 2,
+        this.player.y - 18,
+        '#f43f5e'
+      );
+    }
     const combGraceBonus = this.combArmorType === 'copper_crest' ? 0.25 : 0;
     this.player.invulnerableTimer = (difficulty === 'easy' ? 1.7 : (difficulty === 'hard' ? 0.9 : 1.2)) + combGraceBonus;
     this.player.knockbackTimer = hurtEffect === 'electrocuted' ? 0.38 : 0.22;
@@ -8722,14 +9040,14 @@ export class GameEngine {
     }
   }
 
-  private damageZlorp(z: import('./types').ZlorpEnemy, amount: number) {
+  private damageZlorp(z: import('./types').ZlorpEnemy, amount: number, fromStomp = false) {
     if (z.state === 'defeated') return;
     z.health -= amount;
     z.hurtTimer = 0.25;
     z.vx = (this.player.facing === 'right' ? 1 : -1) * 125;
     z.mouthOpen = 1;
     audio.playZlorpSquelch();
-    this.addFloatingText(`-${amount} ❤`, z.x + z.width / 2, z.y - 12, z.color === 'blue' ? '#38bdf8' : '#4ade80');
+    this.addFloatingText(`-${amount} ❤`, z.x + z.width / 2, z.y - 12, z.color === 'blue' ? '#38bdf8' : '#a3e635');
     for (let i = 0; i < 8; i++) {
       this.particles.push({
         x: z.x + z.width / 2,
@@ -8737,7 +9055,7 @@ export class GameEngine {
         vx: (Math.random() - 0.5) * 140,
         vy: -50 - Math.random() * 90,
         size: 3 + Math.random() * 2.5,
-        color: z.color === 'blue' ? '#38bdf8' : '#4ade80',
+        color: i % 2 === 0 ? '#bef264' : z.color === 'blue' ? '#38bdf8' : '#84cc16',
         life: 0.4,
         maxLife: 0.4,
         gravity: 260,
@@ -8745,19 +9063,27 @@ export class GameEngine {
     }
     if (z.health <= 0) {
       z.state = 'defeated';
+      z.deathDuration = 0.52;
+      z.deathTimer = 0.52;
       if (!z.fromBossSummon) {
         this.recordDefeatedWorldEnemy(z.id);
       }
-      this.addDefeatExplosion(z.x + z.width / 2, z.y + z.height / 2);
+      // Mushy, slushy greenish-yellow blood splat (bigger for evolved spitting Zlorps!)
+      const splatScale = z.isSpitter ? 1.48 : 1.0;
+      audio.playMushySplat(z.isSpitter);
+      this.spawnBloodSplat(z.x + z.width / 2, z.y + z.height, 'zlorp', splatScale);
       const bonus = z.isSpitter ? 18 : 10;
       this.coinsEarnedThisLevel += bonus;
+      if (fromStomp) {
+        this.addFloatingText(z.isSpitter ? 'BIG SPLAT!' : 'SPLAT!', z.x + z.width / 2, z.y - 42, '#d9f99d');
+      }
       this.addFloatingText(`+${bonus} 🪙`, z.x + z.width / 2, z.y - 26, '#fde047');
       this.callbacks.onActionStat?.('enemiesDefeated');
       const entryId = z.isSpitter ? 'zlorp_spitter' : 'zlorp';
       this.reportEncounter(entryId);
       this.callbacks.onEnemyDefeated?.(entryId);
       this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
-      this.triggerScreenShake(4.5, 0.16);
+      this.triggerScreenShake(z.isSpitter ? 6.0 : 4.5, 0.18);
     }
   }
 
@@ -8804,7 +9130,12 @@ export class GameEngine {
         }
       }
 
-      if (z.state === 'defeated') continue;
+      if (z.state === 'defeated') {
+        if (z.deathTimer && z.deathTimer > 0) {
+          z.deathTimer = Math.max(0, z.deathTimer - dt);
+        }
+        continue;
+      }
 
       const zCx = z.x + z.width / 2;
       const zCy = z.y + z.height / 2;
@@ -8905,11 +9236,11 @@ export class GameEngine {
         p.y < z.y + z.height &&
         p.y + p.height > z.y
       ) {
-        const stompMargin = 14;
+        const stompMargin = Math.max(18, z.height * 0.45);
         if (p.vy > 0 && p.y + p.height < z.y + stompMargin) {
           p.vy = -380;
           if (z.hurtTimer <= 0) {
-            this.damageZlorp(z, 1);
+            this.damageZlorp(z, 1, true);
           }
         } else if (p.invulnerableTimer <= 0) {
           this.takeDamage(1, z.facing === 'right' ? 1 : -1, 'zlorp', 'mauled');
@@ -8986,9 +9317,15 @@ export class GameEngine {
     }
     if (liz.health <= 0) {
       liz.state = 'defeated';
+      liz.deathDuration = 0.6;
+      liz.deathTimer = 0.6;
       if (!liz.fromBossSummon) {
         this.recordDefeatedWorldEnemy(liz.id);
       }
+      const splatScale = liz.isBomber || liz.isSpitter ? 1.15 : 0.98;
+      audio.playMushySplat(liz.isBomber || liz.isSpitter);
+      this.spawnBloodSplat(cx, liz.y + liz.height, 'lizard', splatScale);
+      this.addDefeatExplosion(cx, cy);
       this.callbacks.onEnemyDefeated?.('space_lizard');
       const defeatedLabel = liz.isBomber
         ? 'BOMBER DEFEATED!'
@@ -9133,7 +9470,12 @@ export class GameEngine {
         }
       }
 
-      if (liz.state === 'defeated') continue;
+      if (liz.state === 'defeated') {
+        if (liz.deathTimer && liz.deathTimer > 0) {
+          liz.deathTimer = Math.max(0, liz.deathTimer - dt);
+        }
+        continue;
+      }
       liz.animTimer += dt;
       if (liz.hurtTimer > 0) liz.hurtTimer = Math.max(0, liz.hurtTimer - dt);
       if (liz.biteCooldown > 0) liz.biteCooldown = Math.max(0, liz.biteCooldown - dt);
@@ -9382,10 +9724,24 @@ export class GameEngine {
       this.player.poisonTickTimer = 0;
       this.player.poisonDrainRemaining = 0;
       this.player.poisonKind = 'venom';
-      audio.playBossDefeat();
-      audio.playReptilianRoar();
+      audio.playReptilianDeathRoarScreech();
       audio.playMusic('victory', 1.15);
-      this.triggerScreenShake(12, 0.7);
+      this.triggerScreenShake(18, 1.4);
+      // Initial energy surge sparks around the shocked roaring boss
+      for (let i = 0; i < 22; i++) {
+        const ang = (Math.PI * 2 * i) / 22 + Math.random() * 0.2;
+        const spd = 90 + Math.random() * 140;
+        this.particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 40,
+          size: 4 + Math.random() * 3,
+          color: i % 3 === 0 ? '#38bdf8' : i % 3 === 1 ? '#4ade80' : '#a855f7',
+          life: 0.85,
+          maxLife: 0.85,
+        });
+      }
       // Clear any leftover summoned minions & bombs on boss defeat
       if (this.level.zlorps) {
         this.level.zlorps.forEach(z => {
@@ -9640,9 +9996,42 @@ export class GameEngine {
     }
 
     if (rb.state === 'defeated') {
+      const prevDef = rb.defeatTimer;
       rb.defeatTimer += dt;
       rb.spikeGlowColor = null;
       rb.atomicBeamAlpha = 0;
+      // At 0.88s trigger the massive blue-greenish-purple atomic detonation burst!
+      if (prevDef < 0.88 && rb.defeatTimer >= 0.88) {
+        this.triggerScreenShake(22, 0.85);
+        const atomicColors = ['#38bdf8', '#22d3ee', '#34d399', '#4ade80', '#a855f7', '#c084fc', '#e0f2fe'];
+        for (let i = 0; i < 42; i++) {
+          const ang = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.2;
+          const spd = 110 + Math.random() * 260;
+          this.particles.push({
+            x: rbCx,
+            y: rb.y + rb.height * 0.45,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 85,
+            size: 5 + Math.random() * 5,
+            color: atomicColors[i % atomicColors.length],
+            life: 0.95 + Math.random() * 0.55,
+            maxLife: 1.5,
+            gravity: 110,
+          });
+        }
+      } else if (rb.defeatTimer >= 0.88 && rb.defeatTimer < 2.2 && Math.random() < 0.55) {
+        const atomicColors = ['#38bdf8', '#2dd4bf', '#4ade80', '#a855f7', '#d8b4fe'];
+        this.particles.push({
+          x: rbCx + (Math.random() - 0.5) * 140,
+          y: rb.y + rb.height * (0.25 + Math.random() * 0.6),
+          vx: (Math.random() - 0.5) * 120,
+          vy: -70 - Math.random() * 140,
+          size: 4 + Math.random() * 5,
+          color: atomicColors[Math.floor(Math.random() * atomicColors.length)],
+          life: 0.75 + Math.random() * 0.35,
+          maxLife: 1.1,
+        });
+      }
       return;
     }
 
@@ -10144,10 +10533,11 @@ export class GameEngine {
         rb.summonTimer -= dt;
         if (remaining <= 0) {
           rb.state = 'stunned';
-          rb.stateTimer = 4.2;
+          rb.stateTimer = 4.6;
+          rb.stunHitsTaken = 0;
           audio.playBossStunKnockdown();
           this.triggerScreenShake(7, 0.3);
-          this.addFloatingText('★ CHARGE BROKEN! PECK HIM! (3 DMG) ★', rbCx, rb.y - 26, '#fde047');
+          this.addFloatingText('★ STUNNED! HIT HIM 2 TIMES! (3 DMG) ★', rbCx, rb.y - 26, '#fde047');
         } else if (rb.summonTimer <= 0) {
           rb.state = 'summon_doom_blast';
           rb.stateTimer = 1.0;
@@ -10618,6 +11008,82 @@ export class GameEngine {
     });
   }
 
+  private spawnBloodSplat(x: number, y: number, kind: 'red' | 'zlorp' | 'lizard', scale = 1.0) {
+    const lobeCount = kind === 'red' ? 6 : 7;
+    const lobes: BloodSplat['lobes'] = [];
+    for (let i = 0; i < lobeCount; i++) {
+      const ang = (Math.PI * 2 * i) / lobeCount + (Math.random() - 0.5) * 0.45;
+      const dist = (6 + Math.random() * 14) * scale;
+      lobes.push({
+        ox: Math.cos(ang) * dist,
+        oy: Math.sin(ang) * dist * 0.34,
+        rx: (7 + Math.random() * 7) * scale,
+        ry: (3 + Math.random() * 2.5) * scale,
+        rot: (Math.random() - 0.5) * 0.4,
+      });
+    }
+    const dropCount = kind === 'red' ? 6 : Math.round(8 * scale);
+    const droplets: BloodSplat['droplets'] = [];
+    for (let i = 0; i < dropCount; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = (18 + Math.random() * 22) * scale;
+      droplets.push({
+        ox: Math.cos(ang) * dist,
+        oy: Math.sin(ang) * dist * 0.34,
+        r: (2 + Math.random() * 2.6) * scale,
+      });
+    }
+    this.bloodSplats.push({
+      id: `splat_${Math.random().toString(36).slice(2, 9)}`,
+      x,
+      y: y + 1,
+      radiusX: 20 * scale,
+      radiusY: 7 * scale,
+      life: 5.0,
+      maxLife: 5.0,
+      kind,
+      scale,
+      lobes,
+      droplets,
+    });
+    if (this.bloodSplats.length > 32) {
+      this.bloodSplats = this.bloodSplats.slice(this.bloodSplats.length - 32);
+    }
+
+    // Wet splattering droplet burst right at impact!
+    const splashColors = kind === 'zlorp'
+      ? ['#d9f99d', '#bef264', '#a3e635', '#65a30d', '#facc15']
+      : kind === 'lizard'
+        ? ['#22c55e', '#4ade80', '#16a34a', '#fde047', '#facc15']
+        : ['#ef4444', '#dc2626', '#b91c1c', '#7f1d1d', '#fca5a5'];
+    const count = kind === 'red' ? 14 : Math.round(18 * scale);
+    for (let i = 0; i < count; i++) {
+      const spd = (65 + Math.random() * 145) * Math.min(1.35, scale);
+      const ang = -Math.PI * (0.1 + Math.random() * 0.8);
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 14 * scale,
+        y: y - 10 - Math.random() * 12,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        size: (2.8 + Math.random() * 3.4) * Math.min(1.3, scale),
+        color: splashColors[i % splashColors.length],
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7,
+        gravity: 340,
+      });
+    }
+  }
+
+  private updateBloodSplats(dt: number) {
+    if (this.bloodSplats.length === 0) return;
+    for (let i = this.bloodSplats.length - 1; i >= 0; i--) {
+      this.bloodSplats[i].life -= dt;
+      if (this.bloodSplats[i].life <= 0) {
+        this.bloodSplats.splice(i, 1);
+      }
+    }
+  }
+
   private updateParticles(dt: number) {
     this.particles.forEach(p => {
       if (p.gravity) p.vy += p.gravity * dt;
@@ -10626,8 +11092,8 @@ export class GameEngine {
       p.life -= dt;
     });
     this.particles = this.particles.filter(p => p.life > 0);
-    if (this.particles.length > 160) {
-      this.particles = this.particles.slice(this.particles.length - 160);
+    if (this.particles.length > 180) {
+      this.particles = this.particles.slice(this.particles.length - 180);
     }
   }
 

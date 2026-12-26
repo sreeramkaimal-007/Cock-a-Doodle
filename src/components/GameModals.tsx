@@ -222,6 +222,23 @@ const DeathCauseEmblem: React.FC<{ iconType: DeathIconType; accentColor: string 
           <rect x="7" y="9" width="1" height="1" fill="#ffffff" />
         </svg>
       );
+    case 'alligator':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="2" y="3" width="4" height="2" fill="#15803d" />
+          <rect x="1" y="5" width="10" height="2" fill="#22c55e" />
+          <rect x="2" y="4" width="2" height="1" fill="#4ade80" />
+          <rect x="4" y="4" width="1" height="1" fill="#facc15" />
+          <rect x="9" y="5" width="1" height="1" fill="#14532d" />
+          <rect x="2" y="7" width="8" height="1" fill="#14532d" />
+          <rect x="3" y="7" width="1" height="1" fill="#ffffff" />
+          <rect x="5" y="7" width="1" height="1" fill="#ffffff" />
+          <rect x="7" y="7" width="1" height="1" fill="#ffffff" />
+          <rect x="9" y="7" width="1" height="1" fill="#ffffff" />
+          <rect x="2" y="8" width="8" height="2" fill="#15803d" />
+          <rect x="2" y="9" width="7" height="1" fill="#bbf7d0" />
+        </svg>
+      );
     case 'farmer':
       return (
         <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
@@ -5335,6 +5352,11 @@ export const GameModals: React.FC<ModalProps> = ({
                 progressMeta = (
                   <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
                     Ways to Die {dumbDeaths.count}/{dumbDeaths.total}
+                    {dumbDeaths.hasPhoenixFeather && (
+                      <span className="block text-[7.5px] text-amber-300/90 mt-0.5">
+                        Excludes crocs, gators &amp; sharks (Phoenix Feather)
+                      </span>
+                    )}
                   </div>
                 );
               } else if (badge.id === 'skill_no_issue') {

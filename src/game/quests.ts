@@ -236,7 +236,7 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
   {
     id: 'dumb_ways_to_die',
     title: 'Dumb Ways to Die',
-    description: 'Die in every single way possible across all enemies, hazards, and bosses.',
+    description: 'Die in all 25 ways (22 with Phoenix Feather, excluding crocs, gators, and sharks).',
     icon: 'skull',
     tier: 'gold',
   },
@@ -428,6 +428,16 @@ export const DUMB_WAYS_TO_DIE_CAUSES: DeathCause[] = [
   'space_lizard',
 ];
 
+export const DUMB_WAYS_EXCLUDED_WITH_PHOENIX: DeathCause[] = [
+  'shark',
+  'crocodile',
+  'alligator',
+];
+
+const DUMB_WAYS_WITHOUT_PHOENIX_PREDATORS: DeathCause[] = DUMB_WAYS_TO_DIE_CAUSES.filter(
+  c => !DUMB_WAYS_EXCLUDED_WITH_PHOENIX.includes(c)
+);
+
 export const EMOTER_OF_ALL_USES_PER_EMOTE = 3;
 export const SKILL_NO_ISSUE_RUNS_PER_QUEST = 3;
 
@@ -462,12 +472,17 @@ export function getEmoterOfAllProgress(saveData: SaveData) {
 }
 
 export function getDumbWaysToDieProgress(saveData: SaveData) {
+  const hasPhoenixFeather = Boolean(saveData.upgrades?.reviveToken);
+  const activeCauses = hasPhoenixFeather
+    ? DUMB_WAYS_WITHOUT_PHOENIX_PREDATORS
+    : DUMB_WAYS_TO_DIE_CAUSES;
   const seenSet = new Set<string>(saveData.deathCausesEncountered || []);
-  const count = DUMB_WAYS_TO_DIE_CAUSES.filter(c => seenSet.has(c)).length;
-  const total = DUMB_WAYS_TO_DIE_CAUSES.length;
+  const count = activeCauses.filter(c => seenSet.has(c)).length;
+  const total = activeCauses.length;
   return {
     count,
     total,
+    hasPhoenixFeather,
     allComplete: count >= total,
   };
 }

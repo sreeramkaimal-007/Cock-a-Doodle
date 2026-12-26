@@ -1761,6 +1761,7 @@ export const LEVELS: LevelConfig[] = [
       platforms,
       coins,
       chests: [
+        // Standalone Dune Chests sitting openly on elevated sandstone mesas (no brush needed!)
         {
           id: `ch_d${spec.id}_1`,
           x: 1085,
@@ -1771,7 +1772,7 @@ export const LEVELS: LevelConfig[] = [
           rewardType: idx % 2 === 0 ? 'coins' : 'heart',
           rewardAmount: idx % 2 === 0 ? 55 : 1,
           animProgress: 0,
-          isDigSite: true,
+          isDigSite: false,
           digProgress: 0,
         },
         {
@@ -1783,6 +1784,33 @@ export const LEVELS: LevelConfig[] = [
           opened: false,
           rewardType: 'coins',
           rewardAmount: idx === 2 || idx === 4 ? 85 : 65,
+          animProgress: 0,
+          isDigSite: false,
+          digProgress: 0,
+        },
+        // Separate Buried Dig Spots on open desert ground (excavated with the Archaeology Brush!)
+        {
+          id: `dig_d${spec.id}_1`,
+          x: 1195,
+          y: 428,
+          width: 36,
+          height: 32,
+          opened: false,
+          rewardType: idx % 2 === 0 ? 'coins' : 'heart',
+          rewardAmount: idx % 2 === 0 ? 45 : 1,
+          animProgress: 0,
+          isDigSite: true,
+          digProgress: 0,
+        },
+        {
+          id: `dig_d${spec.id}_2`,
+          x: 1800,
+          y: 428,
+          width: 36,
+          height: 32,
+          opened: false,
+          rewardType: 'coins',
+          rewardAmount: idx === 2 || idx === 4 ? 75 : 55,
           animProgress: 0,
           isDigSite: true,
           digProgress: 0,
@@ -1937,6 +1965,7 @@ export const LEVELS: LevelConfig[] = [
         { left: 1880, right: 2400 },
         { left: 2460, right: 2980 },
         { left: 2960, right: 3380 },
+        { left: 3260, right: 3680 },
       ],
       seagullCount: 6,
     },

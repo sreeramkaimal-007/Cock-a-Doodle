@@ -1,6 +1,6 @@
 import { 
   PlayerState, Platform, Coin, TreasureChest, BrushPickup, Checkpoint,
-  VolcanoHazard, BoulderHazard, ThundercloudHazard, Enemy, Particle, FloatingText, Camera, LevelConfig,
+  VolcanoHazard, BoulderHazard, ThundercloudHazard, Enemy, Particle, BloodSplat, FloatingText, Camera, LevelConfig,
   ChickenGender, ArmorType, CombArmorType, SwordType, GrowthStage, CockatriceBoss, BossFireProjectile, SilkieSamFriend, FarmerMiniBoss,
   DesertFalcon, DesertBonePile, SandCatWildlife, DesertCactus, ShieldSnatchCutscene,
   AxeStump, ChoppableTree, WoodLogPickup, CoastalRaft, SeaRock, SeafloorCrab, SeaShark, CoastalSeagull, SeaFish, SeaFishSpecies,
@@ -6629,7 +6629,7 @@ export class GameRenderer {
 
     if (sx < -70 || sx > this.canvas.width + 70) return;
 
-    // 1. BURIED DIG SITE — DESERT LANDS "DUNE CHEST" (Excavated with Archaeology Brush!)
+    // 1. BURIED DIG SPOT — Pure Sand Excavation Mound (Brushed with Archaeology Brush; NO Dune Chest inside!)
     if (chest.isDigSite) {
       const progress = chest.opened ? 1 : (chest.digProgress ?? 0);
       const isDesert = levelTheme === 'desert';
@@ -6638,143 +6638,113 @@ export class GameRenderer {
 
       ctx.save();
       if (chest.opened) {
-        // Neatly brushed hollow excavation crater with the opened Dune Chest inside!
+        // Neatly brushed hollow excavation crater after digging out the treasure!
         ctx.fillStyle = isDesert ? '#92400e' : '#451a03';
         ctx.beginPath();
-        ctx.ellipse(baseX, groundY - 2, 23, 6.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(baseX, groundY - 2, 24, 7, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = isDesert ? '#d97706' : '#78350f';
+        ctx.fillStyle = isDesert ? '#78350f' : '#291003';
         ctx.beginPath();
-        ctx.ellipse(baseX, groundY - 3, 18, 4.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(baseX, groundY - 2.5, 17, 4.5, 0, 0, Math.PI * 2);
         ctx.fill();
-
-        if (isDesert) {
-          // Opened sandstone & gold Dune Chest sitting neatly in the excavated crater
-          ctx.fillStyle = '#451a03';
-          ctx.fillRect(sx - 1, sy + 9, chest.width + 2, chest.height - 9);
-          ctx.fillStyle = '#b45309';
-          ctx.fillRect(sx + 1, sy + 11, chest.width - 2, chest.height - 12);
-          ctx.fillStyle = '#d97706';
-          ctx.fillRect(sx + 2, sy + 12, chest.width - 4, 5);
-          // Pharaoh gold bands & lapis-blue accents
-          ctx.fillStyle = '#facc15';
-          ctx.fillRect(sx + 4, sy + 11, 4, chest.height - 12);
-          ctx.fillRect(sx + chest.width - 8, sy + 11, 4, chest.height - 12);
-          ctx.fillStyle = '#1d4ed8';
-          ctx.fillRect(sx + 1, sy + chest.height - 4, chest.width - 2, 3);
-          // Opened sandstone lid
-          ctx.fillStyle = '#451a03';
-          ctx.beginPath();
-          ctx.moveTo(sx - 1, sy + 10);
-          ctx.lineTo(sx - 5, sy - 6);
-          ctx.lineTo(sx + chest.width + 5, sy - 6);
-          ctx.lineTo(sx + chest.width + 1, sy + 10);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = '#f59e0b';
-          ctx.beginPath();
-          ctx.moveTo(sx + 1, sy + 9);
-          ctx.lineTo(sx - 3, sy - 4);
-          ctx.lineTo(sx + chest.width + 3, sy - 4);
-          ctx.lineTo(sx + chest.width - 1, sy + 9);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = '#38bdf8';
-          ctx.fillRect(sx + 2, sy - 3, chest.width - 4, 2);
-          // Warm golden desert sunbeam rising out
-          ctx.globalAlpha = 0.45 + Math.sin(time * 6) * 0.2;
-          ctx.fillStyle = '#fef08a';
-          ctx.beginPath();
-          ctx.moveTo(sx + 4, sy + 10);
-          ctx.lineTo(sx - 9, sy - 26);
-          ctx.lineTo(sx + chest.width + 9, sy - 26);
-          ctx.lineTo(sx + chest.width - 4, sy + 10);
-          ctx.closePath();
-          ctx.fill();
-        }
+        // Scattered brushed sand pebbles around crater rim
+        ctx.fillStyle = isDesert ? '#f59e0b' : '#a16207';
+        ctx.fillRect(Math.round(baseX - 24), Math.round(groundY - 5), 4, 2);
+        ctx.fillRect(Math.round(baseX + 20), Math.round(groundY - 4), 4, 2);
+        ctx.fillRect(Math.round(baseX - 18), Math.round(groundY - 8), 3, 2);
+        ctx.fillRect(Math.round(baseX + 15), Math.round(groundY - 7), 3, 2);
+        ctx.fillStyle = isDesert ? '#fef08a' : '#d6b48c';
+        ctx.fillRect(Math.round(baseX - 8), Math.round(groundY - 4), 3, 2);
+        ctx.fillRect(Math.round(baseX + 6), Math.round(groundY - 3), 2, 2);
         ctx.restore();
         return;
       }
 
-      // Mound height shrinks smoothly as the player brushes layers away!
-      const moundH = Math.max(8, 22 * (1 - progress * 0.55));
+      // Mound height shrinks smoothly as the player brushes sand layers away!
+      const moundH = Math.max(7, 20 * (1 - progress * 0.58));
       const moundW = 24;
 
-      // Subtle golden/amethyst aura for Netherite Armor buried sites
+      // Subtle glowing aura hinting at buried treasure below
       const isNetheriteSite = chest.rewardType === 'netherite_armor';
       if (isNetheriteSite) {
         const pulse = 0.25 + Math.sin(time * 5) * 0.14;
-        const grad = ctx.createRadialGradient(baseX, groundY - 10, 4, baseX, groundY - 10, 34);
+        const grad = ctx.createRadialGradient(baseX, groundY - 8, 4, baseX, groundY - 8, 32);
         grad.addColorStop(0, `rgba(192, 132, 252, ${pulse + 0.2})`);
         grad.addColorStop(0.6, `rgba(245, 158, 11, ${pulse})`);
         grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(baseX, groundY - 10, 34, 0, Math.PI * 2);
+        ctx.arc(baseX, groundY - 8, 32, 0, Math.PI * 2);
         ctx.fill();
       } else if (isDesert) {
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.15)';
         ctx.beginPath();
-        ctx.arc(baseX, groundY - 12, 29 + Math.sin(time * 3.1) * 2, 0, Math.PI * 2);
+        ctx.arc(baseX, groundY - 10, 26 + Math.sin(time * 3.2) * 2, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Emerging sandstone, lapis & gold Dune Chest revealed inside the sand mound!
-      const peekH = 7 + progress * 15;
-      const chestTopY = Math.round(groundY - 5 - peekH);
-      ctx.fillStyle = '#451a03';
-      ctx.fillRect(Math.round(baseX - 13), chestTopY - 2, 26, Math.round(peekH + 6));
-      ctx.fillStyle = isNetheriteSite ? '#1c1917' : '#b45309';
-      ctx.fillRect(Math.round(baseX - 11), chestTopY, 22, Math.round(peekH + 3));
-      // Sandstone lid bevel & lapis-blue pharaoh stripe
-      ctx.fillStyle = isNetheriteSite ? '#c084fc' : '#f59e0b';
-      ctx.fillRect(Math.round(baseX - 11), chestTopY, 22, 5);
-      ctx.fillStyle = isNetheriteSite ? '#e879f9' : '#1d4ed8';
-      ctx.fillRect(Math.round(baseX - 11), chestTopY + 5, 22, 2);
-      // Gold corner bands
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(Math.round(baseX - 8), chestTopY, 3, Math.round(peekH + 3));
-      ctx.fillRect(Math.round(baseX + 5), chestTopY, 3, Math.round(peekH + 3));
-      // Turquoise scarab clasp
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(Math.round(baseX - 3), chestTopY + 4, 6, 5);
-      ctx.fillStyle = isNetheriteSite ? '#c084fc' : '#2dd4bf';
-      ctx.fillRect(Math.round(baseX - 1.5), chestTopY + 5.5, 3, 2);
+      // Tiny wooden archaeology stake marker beside the dig spot
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(Math.round(baseX - 21), Math.round(groundY - 18), 3, 18);
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(Math.round(baseX - 18), Math.round(groundY - 18));
+      ctx.lineTo(Math.round(baseX - 10), Math.round(groundY - 15));
+      ctx.lineTo(Math.round(baseX - 18), Math.round(groundY - 12));
+      ctx.closePath();
+      ctx.fill();
 
-      // Front golden sand dune mound partially burying the Dune Chest
+      // Golden sand dune mound
       ctx.fillStyle = isDesert ? '#b45309' : '#713f12';
       ctx.beginPath();
       ctx.moveTo(baseX - moundW, groundY);
-      ctx.quadraticCurveTo(baseX, groundY - moundH * 1.15, baseX + moundW, groundY);
+      ctx.quadraticCurveTo(baseX, groundY - moundH * 1.18, baseX + moundW, groundY);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = '#09090b';
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Sunlit upper crust of suspicious golden dune sand
+      // Sunlit upper sand crust
       ctx.fillStyle = isDesert ? '#f59e0b' : '#a16207';
       ctx.beginPath();
       ctx.moveTo(baseX - moundW + 4, groundY - 1);
-      ctx.quadraticCurveTo(baseX, groundY - moundH * 1.0, baseX + moundW - 5, groundY - 1);
+      ctx.quadraticCurveTo(baseX, groundY - moundH * 1.02, baseX + moundW - 5, groundY - 1);
       ctx.closePath();
       ctx.fill();
+
+      // Tiny buried coin / relic edge peeking out more as the player brushes away sand!
+      const peekLift = Math.round(progress * 6);
+      ctx.fillStyle = isNetheriteSite ? '#c084fc' : '#facc15';
+      ctx.beginPath();
+      ctx.arc(Math.round(baseX + 2), Math.round(groundY - moundH * 0.58 - peekLift), 3 + progress * 2.5, Math.PI, 0);
+      ctx.fill();
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Little buried fossil bone tip peeking on left side as brushing progresses
+      if (progress > 0.15) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(Math.round(baseX - 9), Math.round(groundY - moundH * 0.48 - progress * 3), 6, 3);
+      }
 
       // Sand grains & wind-swept highlights
       ctx.fillStyle = isDesert ? '#fef08a' : '#d6b48c';
       ctx.fillRect(Math.round(baseX - 13), Math.round(groundY - 5), 3, 2);
       ctx.fillRect(Math.round(baseX + 8), Math.round(groundY - 7), 3, 2);
-      ctx.fillRect(Math.round(baseX - 3), Math.round(groundY - moundH * 0.55), 5, 2);
+      ctx.fillRect(Math.round(baseX - 3), Math.round(groundY - moundH * 0.52), 5, 2);
 
-      // Twinkling golden sand glint
-      const glint = Math.sin(time * 7 + chest.x) > 0.2;
+      // Twinkling golden sand glint inviting the player to brush here
+      const glint = Math.sin(time * 7 + chest.x) > 0.15;
       if (glint) {
+        const gy = Math.round(groundY - moundH - 4 - peekLift);
         ctx.fillStyle = isNetheriteSite ? '#e879f9' : '#fef9c3';
-        ctx.fillRect(Math.round(baseX + 7), Math.round(chestTopY - 6), 2, 7);
-        ctx.fillRect(Math.round(baseX + 4.5), Math.round(chestTopY - 3.5), 7, 2);
+        ctx.fillRect(Math.round(baseX + 6), gy - 3, 2, 7);
+        ctx.fillRect(Math.round(baseX + 3.5), gy - 0.5, 7, 2);
       }
 
-      // Progress bar when partially brushed, or crisp DUNE CHEST prompt
+      // Progress bar when partially brushed, or crisp DIG SPOT prompt
       if (progress > 0.02) {
         const bw = 42;
         ctx.fillStyle = 'rgba(28, 17, 7, 0.9)';
@@ -6783,16 +6753,16 @@ export class GameRenderer {
         ctx.fillRect(Math.round(baseX - bw / 2), Math.round(sy - 13), Math.round(bw * progress), 5);
       } else {
         const bobTag = Math.sin(time * 5) * 2;
-        const tagW = isNetheriteSite ? 76 : 84;
+        const tagW = isNetheriteSite ? 76 : 72;
         ctx.fillStyle = 'rgba(28, 17, 7, 0.92)';
         ctx.fillRect(Math.round(baseX - tagW / 2), Math.round(sy - 24 + bobTag), tagW, 15);
-        ctx.strokeStyle = isNetheriteSite ? '#c084fc' : '#f59e0b';
+        ctx.strokeStyle = isNetheriteSite ? '#c084fc' : '#fde047';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(Math.round(baseX - tagW / 2), Math.round(sy - 24 + bobTag), tagW, 15);
-        ctx.fillStyle = isNetheriteSite ? '#e9d5ff' : '#fde68a';
+        ctx.fillStyle = isNetheriteSite ? '#e9d5ff' : '#fef08a';
         ctx.font = '700 7.5px "Silkscreen", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(isNetheriteSite ? 'DIG RELIC!' : 'DUNE CHEST', baseX, sy - 13.5 + bobTag);
+        ctx.fillText(isNetheriteSite ? 'DIG RELIC!' : 'DIG SPOT', baseX, sy - 13.5 + bobTag);
       }
       ctx.restore();
       return;
@@ -7619,7 +7589,7 @@ export class GameRenderer {
       return;
     }
 
-    // 6. DESERT LANDS (Fallback non-buried chest): DUNE CHEST
+    // 6. DESERT LANDS (Standalone chest separate from dig spots): DUNE CHEST
     if (!isShieldChest && levelTheme === 'desert') {
       const cx = sx + chest.width / 2;
       const groundY = sy + chest.height;
@@ -11173,7 +11143,8 @@ export class GameRenderer {
   // --- Enemies (Wolf, Fox, Snake, Bear): Render in-combat on platforms ---
 
   public renderEnemy(enemy: Enemy, camera: Camera, levelTheme?: LevelConfig['theme'], levelId?: number) {
-    if (enemy.state === 'defeated') return;
+    const isDyingAnim = enemy.state === 'defeated' && (enemy.deathTimer ?? 0) > 0;
+    if (enemy.state === 'defeated' && !isDyingAnim) return;
     const ctx = this.ctx;
     const sx = enemy.x - camera.x;
     const sy = enemy.y - camera.y;
@@ -11184,13 +11155,22 @@ export class GameRenderer {
 
     ctx.save();
 
-    if (enemy.hurtTimer > 0) {
+    const isLeft = enemy.facing === 'left';
+    ctx.translate(sx + enemy.width / 2, sy + enemy.height / 2);
+
+    if (isDyingAnim) {
+      const dur = enemy.deathDuration || 0.56;
+      const p = Math.max(0, Math.min(1, 1 - (enemy.deathTimer ?? 0) / dur));
+      const spinDir = enemy.deathSpinDir ?? 1;
+      ctx.globalAlpha = Math.max(0, (1 - p) * (Math.floor(p * 18) % 2 === 0 ? 1 : 0.65));
+      ctx.rotate(spinDir * p * Math.PI * 1.15);
+      const scaleX = 1 + Math.sin(p * Math.PI) * 0.25 - p * 0.35;
+      const scaleY = Math.max(0.28, 1 - p * 0.72);
+      ctx.scale(scaleX, scaleY);
+    } else if (enemy.hurtTimer > 0) {
       // Subtle hurt blink/alpha so the creature texture and detail are never replaced or lost
       ctx.globalAlpha = 0.75;
     }
-
-    const isLeft = enemy.facing === 'left';
-    ctx.translate(sx + enemy.width / 2, sy + enemy.height / 2);
 
     const halfW = enemy.width / 2;
     const halfH = enemy.height / 2;
@@ -18534,6 +18514,94 @@ export class GameRenderer {
   }
 
   // --- Particles & Floating Text ---
+
+  public renderBloodSplats(splats: BloodSplat[], camera: Camera, time: number) {
+    if (!splats || splats.length === 0) return;
+    const ctx = this.ctx;
+    for (const s of splats) {
+      const sx = s.x - camera.x;
+      const sy = s.y - camera.y;
+      if (sx < -120 || sx > this.canvas.width + 120) continue;
+
+      const age = s.maxLife - s.life;
+      // Quick wet splash pop-in during first 0.14s, full opacity until 4.0s, smooth fade over final 1.0s
+      const pop = age < 0.14 ? 0.45 + (age / 0.14) * 0.55 : 1;
+      const alpha = s.life < 1.0 ? Math.max(0, s.life / 1.0) : 1;
+
+      const isZlorp = s.kind === 'zlorp';
+      const isLizard = s.kind === 'lizard';
+      const rimColor = isZlorp ? '#365314' : isLizard ? '#14532d' : '#450a0a';
+      const baseColor = isZlorp ? '#84cc16' : isLizard ? '#16a34a' : '#b91c1c';
+      const brightColor = isZlorp ? '#d9f99d' : isLizard ? '#facc15' : '#dc2626';
+      const sheenColor = isZlorp ? '#fef08a' : isLizard ? '#fde047' : '#fca5a5';
+
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.94;
+      ctx.translate(sx, sy);
+      ctx.scale(pop, pop);
+
+      // 1. Dark wet rim underneath lobes + central pool
+      ctx.fillStyle = rimColor;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, s.radiusX + 2.2 * s.scale, s.radiusY + 1.5 * s.scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const l of s.lobes) {
+        ctx.beginPath();
+        ctx.ellipse(l.ox, l.oy, l.rx + 1.6 * s.scale, l.ry + 1.1 * s.scale, l.rot, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Rich main liquid pool & lobes
+      ctx.fillStyle = baseColor;
+      ctx.beginPath();
+      ctx.ellipse(0, -0.4, s.radiusX, s.radiusY, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (const l of s.lobes) {
+        ctx.beginPath();
+        ctx.ellipse(l.ox, l.oy - 0.3, l.rx, l.ry, l.rot, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. Bright mid-tone layer for depth & gooey texture
+      ctx.fillStyle = brightColor;
+      ctx.globalAlpha = alpha * 0.78;
+      ctx.beginPath();
+      ctx.ellipse(-2 * s.scale, -0.8, s.radiusX * 0.72, s.radiusY * 0.68, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4. Glossy specular highlight + scattered outer droplets
+      ctx.globalAlpha = alpha * 0.88;
+      ctx.fillStyle = sheenColor;
+      ctx.beginPath();
+      ctx.ellipse(-s.radiusX * 0.28, -s.radiusY * 0.32, s.radiusX * 0.26, Math.max(1.5, s.radiusY * 0.24), -0.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Scattered droplets with dark rim
+      s.droplets.forEach((d, idx) => {
+        ctx.fillStyle = rimColor;
+        ctx.beginPath();
+        ctx.ellipse(d.ox, d.oy, d.r + 0.9, (d.r + 0.9) * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = isLizard ? (idx % 2 === 0 ? '#facc15' : '#4ade80') : baseColor;
+        ctx.beginPath();
+        ctx.ellipse(d.ox, d.oy - 0.2, d.r, d.r * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 5. Extra bubbling ooze shimmer for Zlorp & Space Lizard splats!
+      if (isZlorp || isLizard) {
+        ctx.fillStyle = isLizard ? '#fef08a' : '#fef08a';
+        const bub1 = 1.6 + Math.abs(Math.sin(time * 5.2 + s.x)) * 1.8 * s.scale;
+        const bub2 = 1.3 + Math.abs(Math.cos(time * 4.4 + s.x * 0.5)) * 1.5 * s.scale;
+        ctx.beginPath();
+        ctx.arc(s.radiusX * 0.26, -1.6, bub1, 0, Math.PI * 2);
+        ctx.arc(-s.radiusX * 0.16, 0.8, bub2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
 
   public renderParticles(particles: Particle[], camera: Camera) {
     if (particles.length === 0) return;
@@ -26858,12 +26926,34 @@ export class GameRenderer {
   public renderZlorps(zlorps: ZlorpEnemy[], camera: Camera, time: number) {
     const ctx = this.ctx;
     for (const z of zlorps) {
-      if (z.state === 'defeated') continue;
+      const isDyingAnim = z.state === 'defeated' && (z.deathTimer ?? 0) > 0;
+      if (z.state === 'defeated' && !isDyingAnim) continue;
       const sx = z.x + z.width / 2 - camera.x;
       const sy = z.y + z.height - 13 - camera.y;
       if (sx < -80 || sx > this.canvas.width + 80) continue;
 
       ctx.save();
+      if (isDyingAnim) {
+        const dur = z.deathDuration || 0.52;
+        const p = Math.max(0, Math.min(1, 1 - (z.deathTimer ?? 0) / dur));
+        ctx.globalAlpha = Math.max(0, 1 - p * 0.92);
+        ctx.translate(Math.round(sx), Math.round(z.y + z.height - camera.y));
+        const squashX = 1 + p * 0.78;
+        const squashY = Math.max(0.16, 1 - p * 0.84);
+        ctx.scale(squashX, squashY);
+        ctx.translate(0, -13);
+        this.drawZlorpSprite(
+          ctx,
+          z.color,
+          z.isSpitter,
+          1,
+          time + z.animTimer,
+          z.isSpitter ? 1.15 : 1.0,
+          z.facing === 'left'
+        );
+        ctx.restore();
+        continue;
+      }
       if (z.hurtTimer > 0 && Math.floor(z.hurtTimer * 20) % 2 === 0) {
         ctx.globalAlpha = 0.6;
       }
@@ -27426,6 +27516,7 @@ export class GameRenderer {
       isCharging?: boolean;
       isTired?: boolean;
       isStunned?: boolean;
+      isShocked?: boolean;
       facing?: 'left' | 'right';
       scale?: number;
       phase?: 1 | 2 | 3;
@@ -27437,6 +27528,9 @@ export class GameRenderer {
     const facing = opts.facing ?? 'left';
     const scale = opts.scale ?? 1;
     const isTired = Boolean(opts.isTired);
+    const isStunned = Boolean(opts.isStunned);
+    const isShocked = Boolean(opts.isShocked);
+    const isEnraged = opts.phase === 2;
     const isMaxRage = opts.phase === 3;
     const breathe = isTired ? Math.sin(t * 7.2) * 4.5 : Math.sin(t * (isMaxRage ? 5.6 : 3.8)) * (isMaxRage ? 3.2 : 2.5);
     const tailWag = opts.tailWhipAngle ?? Math.sin(t * (isMaxRage ? 6.2 : 4.5)) * (isMaxRage ? 0.16 : 0.12);
@@ -27864,40 +27958,107 @@ export class GameRenderer {
       ctx.fill();
     }
 
-    // Fierce layered alien slit eye!
+    // Fierce layered alien slit eye — wide spinning eyes when STUNNED (keeping yellow-red gradient in enraged/max rage!) & shocked wide eyes on defeat!
+    const useYellowRedGradient = isMaxRage || isEnraged;
+    const eyeRx = isShocked ? 10.6 : isStunned ? 10.0 : isMaxRage ? 8.2 : 7.5;
+    const eyeRy = isShocked ? 9.4 : isStunned ? 8.8 : isMaxRage ? 6.0 : 5.5;
     ctx.fillStyle = '#020617';
     ctx.beginPath();
-    ctx.ellipse(8, -10, isMaxRage ? 8.2 : 7.5, isMaxRage ? 6.0 : 5.5, 0.12, 0, Math.PI * 2);
+    ctx.ellipse(8.2, -10.5, eyeRx, eyeRy, isStunned || isShocked ? 0 : 0.12, 0, Math.PI * 2);
     ctx.fill();
-    if (isMaxRage) {
-      const eyeGlow = ctx.createRadialGradient(8.5, -10, 0.8, 8.5, -10, 7.2);
-      eyeGlow.addColorStop(0, '#fde047');
-      eyeGlow.addColorStop(0.45, '#f97316');
-      eyeGlow.addColorStop(1, '#dc2626');
-      ctx.fillStyle = eyeGlow;
+
+    if (isShocked) {
+      // Shocked wide white eye with glowing yellow-red enraged rim when angered!
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.ellipse(8.5, -10, 6.4, 4.3, 0.12, 0, Math.PI * 2);
+      ctx.ellipse(8.4, -10.5, 8.8, 7.6, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.55 + Math.sin(t * 16) * 0.25).toFixed(2)})`;
-      ctx.lineWidth = 1.6;
+      if (useYellowRedGradient) {
+        ctx.strokeStyle = isMaxRage ? '#dc2626' : '#f97316';
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      }
+      // Tiny terrified jittering black pupil
+      const jx = Math.sin(t * 48) * 1.4;
+      const jy = Math.cos(t * 53) * 1.2;
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.arc(9.4 + jx, -10.5 + jy, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+      // Startled raised brow ridge
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -21);
+      ctx.quadraticCurveTo(8.5, -24.5, 16.5, -19.5);
+      ctx.stroke();
+    } else if (isStunned) {
+      // Wide dizzy eye — keeps the vivid yellow-and-red gradient in enraged/max rage stages too!
+      if (useYellowRedGradient) {
+        const stunGrad = ctx.createRadialGradient(8.4, -10.5, 1.0, 8.4, -10.5, 8.8);
+        stunGrad.addColorStop(0, '#fef08a');
+        stunGrad.addColorStop(0.5, '#f97316');
+        stunGrad.addColorStop(1, '#dc2626');
+        ctx.fillStyle = stunGrad;
+      } else {
+        ctx.fillStyle = '#fde047';
+      }
+      ctx.beginPath();
+      ctx.ellipse(8.4, -10.5, 8.2, 7.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = useYellowRedGradient ? '#fde047' : '#fef9c3';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // Black pupil spinning round and round inside the wide eye!
+      const spinAng = t * 9.5;
+      const px = 8.4 + Math.cos(spinAng) * 4.2;
+      const py = -10.5 + Math.sin(spinAng) * 3.4;
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.arc(px, py, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(px - 0.8, py - 0.8, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      // Slightly raised wobbly brow ridge
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -18.5 + Math.sin(t * 10) * 1.1);
+      ctx.lineTo(16.5, -17.5 - Math.sin(t * 10) * 1.1);
       ctx.stroke();
     } else {
-      ctx.fillStyle = spikeGlow === 'blue' ? '#38bdf8' : spikeGlow === 'green' ? '#4ade80' : isTired ? '#f8fafc' : '#fde047';
+      if (useYellowRedGradient) {
+        const eyeGlow = ctx.createRadialGradient(8.5, -10, 0.8, 8.5, -10, 7.2);
+        eyeGlow.addColorStop(0, '#fde047');
+        eyeGlow.addColorStop(0.45, '#f97316');
+        eyeGlow.addColorStop(1, '#dc2626');
+        ctx.fillStyle = eyeGlow;
+        ctx.beginPath();
+        ctx.ellipse(8.5, -10, 6.4, 4.3, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${(0.55 + Math.sin(t * 16) * 0.25).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = spikeGlow === 'blue' ? '#38bdf8' : spikeGlow === 'green' ? '#4ade80' : isTired ? '#f8fafc' : '#fde047';
+        ctx.beginPath();
+        ctx.ellipse(8.5, -10, 5.8, 3.8, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#020617';
       ctx.beginPath();
-      ctx.ellipse(8.5, -10, 5.8, 3.8, 0.12, 0, Math.PI * 2);
+      ctx.ellipse(9.5, -10, 1.3, useYellowRedGradient ? 4.0 : 3.6, 0, 0, Math.PI * 2);
       ctx.fill();
+      // Armored angular brow ridge
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(16, -12.5);
+      ctx.stroke();
     }
-    ctx.fillStyle = '#020617';
-    ctx.beginPath();
-    ctx.ellipse(9.5, -10, 1.3, isMaxRage ? 4.0 : 3.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Armored angular brow ridge
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.moveTo(0, -15);
-    ctx.lineTo(16, -12.5);
-    ctx.stroke();
 
     // Exhausted blue sweat drops when TIRED!
     if (isTired) {
@@ -28038,19 +28199,110 @@ export class GameRenderer {
     const mouthY = footY - Math.round(86 * bossScale);
 
     if (boss.state === 'defeated') {
-      if (boss.defeatTimer < 1.2) {
-        const fade = Math.max(0, 1 - boss.defeatTimer / 1.2);
+      const dtDef = boss.defeatTimer;
+      const blastX = cx;
+      const blastY = footY - 96;
+
+      // Phase 1 (0s - 0.88s): Shocked wide-eyed roaring rumble with building blue-green-purple atomic aura!
+      if (dtDef < 0.92) {
+        const swell = dtDef / 0.88;
+        const jx = (Math.random() - 0.5) * (4 + swell * 12);
+        const jy = (Math.random() - 0.5) * (3 + swell * 9);
         ctx.save();
-        ctx.globalAlpha = fade;
-        ctx.translate(cx, footY);
+        // Swelling cyan-emerald-purple core glow behind the shocked boss
+        const chargeR = 72 + swell * 85;
+        const cg = ctx.createRadialGradient(blastX, blastY, 12, blastX, blastY, chargeR);
+        cg.addColorStop(0, `rgba(255, 255, 255, ${(0.25 + swell * 0.55).toFixed(2)})`);
+        cg.addColorStop(0.32, `rgba(56, 189, 248, ${(0.35 + swell * 0.45).toFixed(2)})`);
+        cg.addColorStop(0.65, `rgba(74, 222, 128, ${(0.30 + swell * 0.42).toFixed(2)})`);
+        cg.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(blastX, blastY, chargeR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.translate(cx + jx, footY + jy);
         GameRenderer.drawReptilianSprite(ctx, {
           time,
           jawOpen: 1,
-          isHurt: Math.floor(time * 24) % 2 === 0,
+          isHurt: Math.floor(time * 22) % 2 === 0,
+          isShocked: true,
+          spikeGlowColor: Math.floor(time * 16) % 2 === 0 ? 'blue' : 'green',
           facing: boss.facing,
-          scale: bossScale + boss.defeatTimer * 0.18,
+          scale: bossScale + swell * 0.16,
           phase: boss.phase,
         });
+        ctx.restore();
+      }
+
+      // Phase 2 (0.88s - 2.65s): Colossal blue-greenish-purple atomic explosion!
+      if (dtDef >= 0.88 && dtDef < 2.65) {
+        const ep = Math.min(1, (dtDef - 0.88) / 1.75);
+        const fade = Math.max(0, 1 - ep);
+        const inv = Math.pow(fade, 1.35);
+
+        ctx.save();
+        // 1. Expanding triple shockwave rings (blue, emerald green, purple)
+        const rings: [number, string, number][] = [
+          [55 + ep * 360, 'rgba(56, 189, 248,', 10],
+          [38 + ep * 290, 'rgba(74, 222, 128,', 8],
+          [22 + ep * 220, 'rgba(168, 85, 247,', 7],
+        ];
+        for (const [r, col, w] of rings) {
+          ctx.strokeStyle = `${col} ${(inv * 0.88).toFixed(2)})`;
+          ctx.lineWidth = Math.max(1.5, w * inv);
+          ctx.beginPath();
+          ctx.ellipse(blastX, blastY + 26, r, r * 0.56, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 2. Rising atomic mushroom stem (blue -> green -> purple gradient)
+        const plumeH = 90 + ep * 185;
+        const stemGrad = ctx.createLinearGradient(blastX, footY, blastX, footY - plumeH);
+        stemGrad.addColorStop(0, `rgba(56, 189, 248, ${(inv * 0.88).toFixed(2)})`);
+        stemGrad.addColorStop(0.5, `rgba(52, 211, 153, ${(inv * 0.84).toFixed(2)})`);
+        stemGrad.addColorStop(1, `rgba(168, 85, 247, ${(inv * 0.86).toFixed(2)})`);
+        ctx.fillStyle = stemGrad;
+        const stemW = 48 + Math.sin(ep * Math.PI) * 28;
+        ctx.beginPath();
+        ctx.moveTo(blastX - stemW * 1.15, footY + 6);
+        ctx.quadraticCurveTo(blastX - stemW * 0.55, footY - plumeH * 0.5, blastX - stemW * 0.72, footY - plumeH * 0.85);
+        ctx.lineTo(blastX + stemW * 0.72, footY - plumeH * 0.85);
+        ctx.quadraticCurveTo(blastX + stemW * 0.55, footY - plumeH * 0.5, blastX + stemW * 1.15, footY + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // 3. Towering mushroom cap (violet outer, teal-green mid, electric cyan & white hot core)
+        const capY = footY - plumeH * 0.88;
+        const capRx = 72 + ep * 150;
+        const capRy = 42 + ep * 78;
+        const capGrad = ctx.createRadialGradient(blastX, capY, 12, blastX, capY, capRx);
+        capGrad.addColorStop(0, `rgba(255, 255, 255, ${(inv * 0.96).toFixed(2)})`);
+        capGrad.addColorStop(0.26, `rgba(56, 189, 248, ${(inv * 0.92).toFixed(2)})`);
+        capGrad.addColorStop(0.58, `rgba(52, 211, 153, ${(inv * 0.88).toFixed(2)})`);
+        capGrad.addColorStop(0.84, `rgba(168, 85, 247, ${(inv * 0.84).toFixed(2)})`);
+        capGrad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+        ctx.fillStyle = capGrad;
+        ctx.beginPath();
+        ctx.ellipse(blastX, capY, capRx, capRy, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4. Ground base blast wave oval
+        const baseGrad = ctx.createRadialGradient(blastX, footY, 10, blastX, footY, 90 + ep * 210);
+        baseGrad.addColorStop(0, `rgba(224, 242, 254, ${(inv * 0.9).toFixed(2)})`);
+        baseGrad.addColorStop(0.45, `rgba(74, 222, 128, ${(inv * 0.72).toFixed(2)})`);
+        baseGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = baseGrad;
+        ctx.beginPath();
+        ctx.ellipse(blastX, footY + 4, 90 + ep * 210, 26 + ep * 32, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 5. Initial blinding cyan-purple-white detonation flash!
+        if (ep < 0.28) {
+          const flashAlpha = (1 - ep / 0.28) * 0.72;
+          ctx.fillStyle = `rgba(224, 242, 254, ${flashAlpha.toFixed(2)})`;
+          ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        }
         ctx.restore();
       }
       return;
@@ -28865,12 +29117,38 @@ export class GameRenderer {
         }
       }
 
-      if (liz.state === 'defeated') continue;
+      const isDyingAnim = liz.state === 'defeated' && (liz.deathTimer ?? 0) > 0;
+      if (liz.state === 'defeated' && !isDyingAnim) continue;
       const sx = liz.x + liz.width / 2 - camera.x;
       const sy = liz.y + liz.height - camera.y;
       if (sx < -60 || sx > this.canvas.width + 60) continue;
 
       ctx.save();
+      if (isDyingAnim) {
+        const dur = liz.deathDuration || 0.6;
+        const p = Math.max(0, Math.min(1, 1 - (liz.deathTimer ?? 0) / dur));
+        const hopY = Math.sin(Math.min(1, p * 1.3) * Math.PI) * 24;
+        const squashX = p > 0.6 ? 1 + (p - 0.6) * 1.1 : 1;
+        const squashY = p > 0.6 ? Math.max(0.22, 1 - (p - 0.6) * 1.95) : 1;
+        const dir = liz.facing === 'right' ? 1 : -1;
+        ctx.globalAlpha = Math.max(0, p > 0.55 ? 1 - (p - 0.55) / 0.45 : 1);
+        ctx.translate(sx + dir * p * 12, sy - hopY);
+        ctx.rotate(dir * Math.min(1, p * 1.35) * Math.PI);
+        ctx.scale(squashX, squashY);
+        GameRenderer.drawSpaceLizardSprite(ctx, {
+          time: liz.animTimer,
+          jawOpen: 1,
+          isHurt: Math.floor(p * 18) % 2 === 0,
+          facing: liz.facing,
+          scale: 1,
+          isBomber: liz.isBomber,
+          holdingBomb: false,
+          isSpitter: liz.isSpitter,
+          spittingVenom: false,
+        });
+        ctx.restore();
+        continue;
+      }
       ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
       ctx.beginPath();
       ctx.ellipse(sx, sy + 1, 15, 4.2, 0, 0, Math.PI * 2);
