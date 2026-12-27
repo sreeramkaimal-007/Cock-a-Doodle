@@ -17,6 +17,7 @@ export type DeathCause =
   | 'volcano'
   | 'boulder'
   | 'ocean_rock'
+  | 'raft_drown'
   | 'pit'
   | 'zlorp'
   | 'toxic_waste'
@@ -48,6 +49,7 @@ export type DeathIconType =
   | 'crown'
   | 'shark'
   | 'alligator'
+  | 'drown'
   | 'farmer';
 
 export interface DeathMessage {
@@ -199,6 +201,30 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
         loadingTitle: 'ABANDON RAFT!',
         headline: 'ROCKED AT SEA!',
         subtitle: 'Rough waves drove your raft straight into coastal boulders!',
+      },
+    ],
+  },
+  raft_drown: {
+    badge: 'RAFT SHATTERED · DROWNED',
+    tip: 'Protect your wooden raft from rocks and predators — once it breaks, you sink and drown!',
+    accentColor: '#38bdf8',
+    borderColor: '#0284c7',
+    iconType: 'drown',
+    variants: [
+      {
+        loadingTitle: 'BLUB... BLUB... BLUB...',
+        headline: 'DROWNED AT SEA!',
+        subtitle: 'Your raft splintered apart and the deep waves pulled you under!',
+      },
+      {
+        loadingTitle: 'RAFT SUNK! NO LIFEJACKET!',
+        headline: 'SLEPT WITH THE FISHES!',
+        subtitle: 'Without a working raft, soggy feathers sink like a stone!',
+      },
+      {
+        loadingTitle: 'GLUG! GLUG! SPLASH!',
+        headline: 'SUNK TO THE BOTTOM!',
+        subtitle: 'Your broken raft left you stranded in the swirling waves!',
       },
     ],
   },
@@ -589,6 +615,18 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
   },
 };
 
+export function getDeathCauseMeta(cause: DeathCause) {
+  const entry = DEATH_CATALOG[cause] || DEATH_CATALOG.generic;
+  return {
+    cause,
+    badge: entry.badge,
+    tip: entry.tip,
+    accentColor: entry.accentColor,
+    borderColor: entry.borderColor,
+    iconType: entry.iconType,
+  };
+}
+
 export function pickDeathMessage(cause: DeathCause = 'generic'): DeathMessage {
   const entry = DEATH_CATALOG[cause] || DEATH_CATALOG.generic;
   const variant = entry.variants[Math.floor(Math.random() * entry.variants.length)] || entry.variants[0];
@@ -604,3 +642,4 @@ export function pickDeathMessage(cause: DeathCause = 'generic'): DeathMessage {
     iconType: entry.iconType,
   };
 }
+

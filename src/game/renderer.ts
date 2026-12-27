@@ -19110,6 +19110,66 @@ export class GameRenderer {
       if (sx < -120 || sx > this.canvas.width + 120) continue;
 
       const age = s.maxLife - s.life;
+      if (s.isDrip) {
+        // Glossy falling liquid blood teardrop streaming down from the sky!
+        const alpha = s.life < 0.6 ? Math.max(0, s.life / 0.6) : 1;
+        const r = Math.max(2.6, 5.2 * s.scale);
+        const tailLen = Math.max(r * 2.2, s.dripLength || r * 3.2);
+        const wobble = Math.sin(time * 22 + s.x) * 0.6;
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.94;
+        ctx.translate(sx, sy);
+
+        // Trailing micro-droplets falling just behind the main liquid glob
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath();
+        ctx.ellipse(wobble * 0.4, -tailLen - r * 1.1, r * 0.36, r * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.ellipse(wobble * 0.4, -tailLen - r * 1.15, r * 0.24, r * 0.36, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath();
+        ctx.ellipse(-wobble * 0.3, -tailLen - r * 2.6, r * 0.24, r * 0.32, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dark outer contour of stretched teardrop
+        ctx.fillStyle = '#450a0a';
+        ctx.beginPath();
+        ctx.moveTo(wobble * 0.3, -tailLen - 1.2);
+        ctx.bezierCurveTo(r * 0.7, -tailLen * 0.45, r + 1.1, -r * 0.3, r + 1.0, r * 0.15);
+        ctx.arc(0, r * 0.15, r + 1.0, 0, Math.PI, false);
+        ctx.bezierCurveTo(-r - 1.1, -r * 0.3, -r * 0.7, -tailLen * 0.45, wobble * 0.3, -tailLen - 1.2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Deep liquid crimson body
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath();
+        ctx.moveTo(wobble * 0.3, -tailLen + 0.5);
+        ctx.bezierCurveTo(r * 0.52, -tailLen * 0.42, r * 0.92, -r * 0.22, r * 0.88, r * 0.12);
+        ctx.arc(0, r * 0.12, r * 0.88, 0, Math.PI, false);
+        ctx.bezierCurveTo(-r * 0.92, -r * 0.22, -r * 0.52, -tailLen * 0.42, wobble * 0.3, -tailLen + 0.5);
+        ctx.closePath();
+        ctx.fill();
+
+        // Bright fresh arterial highlight core
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.14, -r * 0.25, r * 0.46, r * 0.72, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glossy wet specular gleam
+        ctx.fillStyle = '#fca5a5';
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.28, -r * 0.15, r * 0.2, r * 0.42, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+        continue;
+      }
       // Quick wet splash pop-in during first 0.14s, full opacity until 4.0s, smooth fade over final 1.0s
       const pop = age < 0.14 ? 0.45 + (age / 0.14) * 0.55 : 1;
       const alpha = s.life < 1.0 ? Math.max(0, s.life / 1.0) : 1;
@@ -22628,6 +22688,43 @@ export class GameRenderer {
       ctx.font = '700 9px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       ctx.fillText('BUILDING RAFT...', sx + raft.width / 2, sy - 30);
+      ctx.restore();
+      return;
+    }
+
+    if (raft.state === 'broken') {
+      // Splintered floating raft planks bobbing in foaming waves with rising drowning bubbles
+      ctx.save();
+      const waveY = sy + Math.sin(time * 6) * 2.5;
+      const planks = [
+        { ox: -18, oy: 4, w: 28, h: 7, rot: -0.28 + Math.sin(time * 5) * 0.08 },
+        { ox: 14, oy: 8, w: 24, h: 6, rot: 0.35 + Math.cos(time * 4.5) * 0.1 },
+        { ox: 42, oy: 2, w: 22, h: 7, rot: -0.18 + Math.sin(time * 5.8 + 1) * 0.09 },
+      ];
+      for (const pl of planks) {
+        ctx.save();
+        ctx.translate(sx + raft.width * 0.3 + pl.ox, waveY + pl.oy);
+        ctx.rotate(pl.rot);
+        ctx.fillStyle = '#78350f';
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(-pl.w / 2, -pl.h / 2, pl.w, pl.h);
+        ctx.strokeRect(-pl.w / 2, -pl.h / 2, pl.w, pl.h);
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(-pl.w / 2 + 2, -pl.h / 2 + 1, pl.w - 4, 2.5);
+        ctx.restore();
+      }
+      for (let b = 0; b < 5; b++) {
+        const bx = sx + raft.width * 0.35 + (b - 2) * 14 + Math.sin(time * 6 + b * 2) * 3;
+        const by = waveY - ((time * 28 + b * 9) % 24);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.2 + (b % 2), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
       return;
     }

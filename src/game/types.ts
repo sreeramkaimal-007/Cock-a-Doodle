@@ -641,6 +641,11 @@ export interface BloodSplat {
   scale: number;
   lobes: { ox: number; oy: number; rx: number; ry: number; rot: number }[];
   droplets: { ox: number; oy: number; r: number }[];
+  isDrip?: boolean;
+  vx?: number;
+  vy?: number;
+  targetY?: number | null;
+  dripLength?: number;
 }
 
 export interface Particle {

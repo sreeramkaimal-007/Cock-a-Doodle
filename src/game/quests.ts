@@ -236,7 +236,7 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
   {
     id: 'dumb_ways_to_die',
     title: 'Dumb Ways to Die',
-    description: 'Die in all 25 ways (22 with Phoenix Feather, excluding crocs, gators, and sharks).',
+    description: 'Die in all 23 ways (20 with Phoenix Feather, excluding crocs, gators, and sharks).',
     icon: 'skull',
     tier: 'gold',
   },
@@ -404,7 +404,6 @@ export const DUMB_WAYS_TO_DIE_CAUSES: DeathCause[] = [
   'wolf',
   'fox',
   'bear',
-  'snake',
   'poison',
   'falcon',
   'shark',
@@ -415,10 +414,9 @@ export const DUMB_WAYS_TO_DIE_CAUSES: DeathCause[] = [
   'cockatrice_fire',
   'thunder',
   'cactus',
-  'spikes',
   'volcano',
   'boulder',
-  'ocean_rock',
+  'raft_drown',
   'pit',
   'zlorp',
   'toxic_waste',
@@ -480,6 +478,35 @@ export function getDumbWaysToDieProgress(saveData: SaveData) {
   const count = activeCauses.filter(c => seenSet.has(c)).length;
   const total = activeCauses.length;
   return {
+    count,
+    total,
+    hasPhoenixFeather,
+    allComplete: count >= total,
+  };
+}
+
+export interface DumbWaysToDieIndexEntry {
+  cause: DeathCause;
+  collected: boolean;
+  excluded: boolean;
+}
+
+export function getDumbWaysToDieIndex(saveData: SaveData) {
+  const hasPhoenixFeather = Boolean(saveData.upgrades?.reviveToken);
+  const seenSet = new Set<string>(saveData.deathCausesEncountered || []);
+  const excludedSet = hasPhoenixFeather
+    ? new Set<DeathCause>(DUMB_WAYS_EXCLUDED_WITH_PHOENIX)
+    : new Set<DeathCause>();
+  const entries: DumbWaysToDieIndexEntry[] = DUMB_WAYS_TO_DIE_CAUSES.map(cause => ({
+    cause,
+    collected: seenSet.has(cause),
+    excluded: excludedSet.has(cause),
+  }));
+  const activeEntries = entries.filter(e => !e.excluded);
+  const count = activeEntries.filter(e => e.collected).length;
+  const total = activeEntries.length;
+  return {
+    entries,
     count,
     total,
     hasPhoenixFeather,

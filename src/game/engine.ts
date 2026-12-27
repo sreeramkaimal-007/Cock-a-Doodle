@@ -1,5 +1,5 @@
 import { 
-  PlayerState, LevelConfig, Camera, Particle, BloodSplat, FloatingText, Platform, SaveData, Enemy, TreasureChest, ChickenGender, CockatriceBoss, ArmorType, CombArmorType, SwordType, FarmerMiniBoss, EmoteId, ShieldSnatchCutscene, DeathCause, PlayerHurtEffect, ReptilianBoss, SpaceLizardMinion
+  PlayerState, LevelConfig, Camera, Particle, BloodSplat, FloatingText, Platform, SaveData, Enemy, TreasureChest, ChickenGender, CockatriceBoss, ArmorType, CombArmorType, SwordType, FarmerMiniBoss, EmoteId, ShieldSnatchCutscene, DeathCause, PlayerHurtEffect, ReptilianBoss, SpaceLizardMinion, CoastalRaft
 } from './types';
 import { getLevelConfig } from './levels';
 import { audio } from './audio';
@@ -1204,10 +1204,21 @@ export class GameEngine {
           audio.playFalconScreech();
           this.addFloatingText(`-1 ❤`, falcon.x + falcon.width / 2, falcon.y - 10, '#f87171');
           if (falcon.health <= 0) {
+            const wasPerched = falcon.state === 'perched';
+            const fx = falcon.x + falcon.width / 2;
+            const fy = falcon.y + falcon.height;
             falcon.state = 'defeated';
             this.recordDefeatedWorldEnemy(falcon.id);
-            this.spawnBloodSplat(falcon.x + falcon.width / 2, falcon.y + falcon.height, 'red', 0.95);
-            this.addDefeatExplosion(falcon.x + falcon.width / 2, falcon.y + falcon.height / 2);
+            const surfaceY = this.findSurfaceBelow(fx, fy - 4);
+            const isResting = wasPerched || (surfaceY !== null && surfaceY - fy <= 10);
+            if (isResting) {
+              // Resting/sitting falcon: blood stays flat right where it sat, no dripping
+              this.spawnBloodSplat(fx, surfaceY !== null && wasPerched ? surfaceY : fy, 'red', 0.95);
+            } else {
+              // Airborne falcon: liquid blood drips and rains down from the sky and splatters on ground below
+              this.spawnAirborneFalconBlood(fx, falcon.y + falcon.height * 0.55);
+            }
+            this.addDefeatExplosion(fx, falcon.y + falcon.height / 2);
             this.callbacks.onActionStat?.('enemiesDefeated');
             this.reportEncounter('falcon');
             this.callbacks.onEnemyDefeated?.('falcon');
@@ -4064,33 +4075,7 @@ export class GameEngine {
                       raft.health = Math.max(0, raft.health - 1);
                       raft.invulnTimer = 1.25;
                       if (raft.health <= 0) {
-                        this.takeDamage(1, 0, 'ocean_rock', 'squashed');
-                        if (this.player.health > 0) {
-                          if (this.level.id === 36) {
-                            raft.x = waterStartX - 110;
-                            raft.y = 438;
-                            raft.laneOffsetY = 0;
-                            raft.vx = 0;
-                            raft.vy = 0;
-                            raft.health = raft.maxHealth;
-                            raft.state = 'built_on_shore';
-                            p.onRaft = false;
-                            p.x = raft.x - p.width - 14;
-                            p.y = 460 - p.height;
-                          } else {
-                            raft.x = Math.max(90, raft.x - 160);
-                            raft.laneOffsetY = 0;
-                            raft.y = waterLevelY;
-                            raft.vx = 60;
-                            raft.vy = 0;
-                            raft.health = raft.maxHealth;
-                            raft.invulnTimer = 2.0;
-                            raft.state = 'sailing';
-                            p.onRaft = true;
-                            p.x = raft.x + raft.width * 0.36;
-                            p.y = raft.y - p.height + 6;
-                          }
-                        }
+                        this.handleRaftBreakDrown(raft, waterLevelY);
                       }
                     }
                   }
@@ -4183,34 +4168,7 @@ export class GameEngine {
                 }
 
                 if (raft.health <= 0) {
-                  // Raft broke apart! Lose 1 heart and recover cleanly (shore launch on Level 36, open sea repair on Levels 37-40)
-                  this.takeDamage(1, 0, 'ocean_rock', 'squashed');
-                  if (this.player.health > 0) {
-                    if (this.level.id === 36) {
-                      raft.x = waterStartX - 110;
-                      raft.y = 438;
-                      raft.laneOffsetY = 0;
-                      raft.vx = 0;
-                      raft.vy = 0;
-                      raft.health = raft.maxHealth;
-                      raft.state = 'built_on_shore';
-                      p.onRaft = false;
-                      p.x = raft.x - p.width - 14;
-                      p.y = 460 - p.height;
-                    } else {
-                      raft.x = Math.max(90, raft.x - 160);
-                      raft.laneOffsetY = 0;
-                      raft.y = waterLevelY;
-                      raft.vx = 60;
-                      raft.vy = 0;
-                      raft.health = raft.maxHealth;
-                      raft.invulnTimer = 2.0;
-                      raft.state = 'sailing';
-                      p.onRaft = true;
-                      p.x = raft.x + raft.width * 0.36;
-                      p.y = raft.y - p.height + 6;
-                    }
-                  }
+                  this.handleRaftBreakDrown(raft, waterLevelY);
                 }
               }
             }
@@ -8753,6 +8711,55 @@ export class GameEngine {
     this.spawnHurtEffectParticles(hurtEffect, dir);
   }
 
+  private handleRaftBreakDrown(raft: CoastalRaft, waterLevelY: number) {
+    if (this.player.isDying) return;
+    raft.health = 0;
+    raft.state = 'broken';
+    raft.vx = 0;
+    raft.vy = 0;
+    this.player.onRaft = false;
+    this.tookDamageThisLevel = true;
+    this.player.health = 0;
+
+    const cx = raft.x + raft.width * 0.5;
+    const cy = Math.max(raft.y, waterLevelY);
+
+    // Shattering wooden raft splinters + foaming wave splash + rising drowning air bubbles
+    for (let i = 0; i < 16; i++) {
+      this.particles.push({
+        x: cx + (Math.random() - 0.5) * raft.width * 0.9,
+        y: cy + (Math.random() - 0.5) * 10,
+        vx: (Math.random() - 0.5) * 180,
+        vy: -70 - Math.random() * 120,
+        size: 3.5 + Math.random() * 3.5,
+        color: i % 3 === 0 ? '#78350f' : i % 3 === 1 ? '#b45309' : '#fcd34d',
+        life: 0.72,
+        maxLife: 0.72,
+        gravity: 310,
+      });
+    }
+    for (let i = 0; i < 20; i++) {
+      const isBubble = i >= 12;
+      this.particles.push({
+        x: this.player.x + this.player.width * 0.5 + (Math.random() - 0.5) * 44,
+        y: cy + 4 + Math.random() * 10,
+        vx: (Math.random() - 0.5) * (isBubble ? 42 : 175),
+        vy: isBubble ? (-55 - Math.random() * 65) : (-95 - Math.random() * 115),
+        size: isBubble ? (2.5 + Math.random() * 3) : (3.5 + Math.random() * 3),
+        color: isBubble ? '#bae6fd' : (i % 2 === 0 ? '#ffffff' : '#38bdf8'),
+        life: isBubble ? 0.95 : 0.55,
+        maxLife: isBubble ? 0.95 : 0.55,
+        gravity: isBubble ? -35 : 290,
+      });
+    }
+
+    audio.playHurt();
+    this.triggerScreenShake(9.5, 0.36);
+    this.addFloatingText('RAFT SHATTERED! DROWNING!', cx, cy - 34, '#38bdf8');
+    this.callbacks.onStatsUpdate(0, this.coinsEarnedThisLevel, this.player.stage);
+    this.startDeathAnimation('raft_drown', 'falling', 0);
+  }
+
   public takeDamage(
     amount: number,
     dir: number,
@@ -11072,7 +11079,71 @@ export class GameEngine {
     });
   }
 
-  private spawnBloodSplat(x: number, y: number, kind: 'red' | 'zlorp' | 'lizard', scale = 1.0) {
+  private findSurfaceBelow(x: number, y: number): number | null {
+    let bestY: number | null = null;
+    for (const p of this.level.platforms) {
+      if (x >= p.x && x <= p.x + p.width && p.y >= y) {
+        if (bestY === null || p.y < bestY) {
+          bestY = p.y;
+        }
+      }
+    }
+    return bestY;
+  }
+
+  private spawnAirborneFalconBlood(x: number, y: number) {
+    if (this.saveData.disableGore) return;
+    const dropCount = 15;
+    for (let i = 0; i < dropCount; i++) {
+      const spreadX = (Math.random() - 0.5) * 34;
+      const spreadY = (Math.random() - 0.5) * 14;
+      const dx = x + spreadX;
+      const dy = y + spreadY;
+      const scale = i < 4 ? (0.85 + Math.random() * 0.3) : (0.42 + Math.random() * 0.42);
+      const targetY = this.findSurfaceBelow(dx, dy);
+      this.bloodSplats.push({
+        id: `drip_${Math.random().toString(36).slice(2, 9)}`,
+        x: dx,
+        y: dy,
+        radiusX: 4.5 * scale,
+        radiusY: 9.5 * scale,
+        life: 3.6,
+        maxLife: 3.6,
+        kind: 'red',
+        scale,
+        lobes: [],
+        droplets: [],
+        isDrip: true,
+        vx: (Math.random() - 0.5) * 24,
+        vy: 15 + Math.random() * 115 + i * 6,
+        targetY,
+        dripLength: 14 * scale + Math.random() * 12,
+      });
+    }
+    if (this.bloodSplats.length > 48) {
+      this.bloodSplats = this.bloodSplats.slice(this.bloodSplats.length - 48);
+    }
+
+    // Fine liquid crimson droplets dripping downward from mid-air impact
+    const splashColors = ['#ef4444', '#dc2626', '#b91c1c', '#991b1b', '#fca5a5'];
+    for (let i = 0; i < 16; i++) {
+      const spdX = (Math.random() - 0.5) * 65;
+      const spdY = 20 + Math.random() * 95;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 26,
+        y: y + (Math.random() - 0.5) * 12,
+        vx: spdX,
+        vy: spdY,
+        size: 2.2 + Math.random() * 3.0,
+        color: splashColors[i % splashColors.length],
+        life: 0.75 + Math.random() * 0.45,
+        maxLife: 1.2,
+        gravity: 440,
+      });
+    }
+  }
+
+  private spawnBloodSplat(x: number, y: number, kind: 'red' | 'zlorp' | 'lizard', scale = 1.0, withParticles = true) {
     if (this.saveData.disableGore) return;
     const lobeCount = kind === 'red' ? 6 : 7;
     const lobes: BloodSplat['lobes'] = [];
@@ -11111,9 +11182,11 @@ export class GameEngine {
       lobes,
       droplets,
     });
-    if (this.bloodSplats.length > 32) {
-      this.bloodSplats = this.bloodSplats.slice(this.bloodSplats.length - 32);
+    if (this.bloodSplats.length > 48) {
+      this.bloodSplats = this.bloodSplats.slice(this.bloodSplats.length - 48);
     }
+
+    if (!withParticles) return;
 
     // Wet splattering droplet burst right at impact!
     const splashColors = kind === 'zlorp'
@@ -11141,10 +11214,42 @@ export class GameEngine {
 
   private updateBloodSplats(dt: number) {
     if (this.bloodSplats.length === 0) return;
+    const toConvert: { x: number; y: number; scale: number }[] = [];
     for (let i = this.bloodSplats.length - 1; i >= 0; i--) {
-      this.bloodSplats[i].life -= dt;
-      if (this.bloodSplats[i].life <= 0) {
+      const s = this.bloodSplats[i];
+      if (s.isDrip) {
+        s.vy = Math.min(540, (s.vy || 0) + 520 * dt);
+        s.x += (s.vx || 0) * dt;
+        s.vx = (s.vx || 0) * 0.96;
+        s.y += s.vy * dt;
+        s.dripLength = Math.min(34 * s.scale, Math.max(10 * s.scale, (s.vy || 0) * 0.068 * Math.max(0.65, s.scale)));
+        const landingY = this.findSurfaceBelow(s.x, s.y - s.vy * dt - 2);
+        if (landingY !== null && s.y >= landingY) {
+          if (s.scale >= 0.72) {
+            toConvert.push({ x: s.x, y: landingY, scale: Math.max(0.55, s.scale * 0.85) });
+          } else {
+            // Smaller drops still splash gently onto the surface
+            toConvert.push({ x: s.x, y: landingY, scale: 0.42 });
+          }
+          this.bloodSplats.splice(i, 1);
+          continue;
+        }
+        if (s.y > this.level.worldHeight + 120) {
+          this.bloodSplats.splice(i, 1);
+          continue;
+        }
+      }
+      s.life -= dt;
+      if (s.life <= 0) {
         this.bloodSplats.splice(i, 1);
+      }
+    }
+    for (const hit of toConvert) {
+      if (hit.scale >= 0.6) {
+        this.spawnBloodSplat(hit.x, hit.y, 'red', hit.scale, true);
+      } else {
+        // Smaller rain drops softly add tiny wet crimson puddles without heavy particle bursts
+        this.spawnBloodSplat(hit.x, hit.y, 'red', 0.45, false);
       }
     }
   }

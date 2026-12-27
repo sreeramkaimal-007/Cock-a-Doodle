@@ -20,6 +20,7 @@ import {
   getSlayerProgress,
   getEmoterOfAllProgress,
   getDumbWaysToDieProgress,
+  getDumbWaysToDieIndex,
   getSkillNoIssueProgress,
   getMasteryOfTheGreatProgress,
   getSorryClosedProgress,
@@ -55,7 +56,7 @@ import { CockADoodleSignLogo } from './CockADoodleSignLogo';
 import { MenuIntroOverlay } from './MenuIntroOverlay';
 import { PixelAvatarDisplay } from './ProfileCustomizerModal';
 import { getNameStyleMeta, getBannerThemeMeta } from '../game/profile';
-import { DeathMessage, DeathIconType, pickDeathMessage } from '../game/deathMessages';
+import { DeathMessage, DeathIconType, getDeathCauseMeta, pickDeathMessage } from '../game/deathMessages';
 
 interface ModalProps {
   currentScreen: GameScreen;
@@ -238,6 +239,20 @@ const DeathCauseEmblem: React.FC<{ iconType: DeathIconType; accentColor: string 
           <rect x="9" y="7" width="1" height="1" fill="#ffffff" />
           <rect x="2" y="8" width="8" height="2" fill="#15803d" />
           <rect x="2" y="9" width="7" height="1" fill="#bbf7d0" />
+        </svg>
+      );
+    case 'drown':
+      return (
+        <svg viewBox="0 0 12 12" className="w-7 h-7" style={{ shapeRendering: 'crispEdges' }}>
+          <rect x="4" y="1" width="2" height="2" fill="#bae6fd" />
+          <rect x="7" y="2" width="1" height="1" fill="#e0f2fe" />
+          <rect x="3" y="4" width="1" height="1" fill="#e0f2fe" />
+          <rect x="2" y="5" width="4" height="2" fill="#92400e" />
+          <rect x="7" y="6" width="3" height="1" fill="#b45309" />
+          <rect x="0" y="7" width="12" height="2" fill="#0284c7" />
+          <rect x="1" y="7" width="3" height="1" fill="#38bdf8" />
+          <rect x="6" y="7" width="4" height="1" fill="#38bdf8" />
+          <rect x="0" y="9" width="12" height="3" fill="#0369a1" />
         </svg>
       );
     case 'farmer':
@@ -1251,6 +1266,8 @@ export const GameModals: React.FC<ModalProps> = ({
   const [selectedGender, setSelectedGender] = useState<ChickenGender>(saveData.gender || 'rooster');
   const [previewStage, setPreviewStage] = useState<GrowthStage>('adult');
   const [questTab, setQuestTab] = useState<'daily' | 'quests' | 'badges'>('daily');
+  const [showDumbWaysIndex, setShowDumbWaysIndex] = useState(false);
+  const [dumbWaysFilter, setDumbWaysFilter] = useState<'all' | 'collected' | 'missing'>('all');
   
   // Real-time clock for 2-hour shop cooldown (only ticks while MENU/SHOP is visible and cooldown is active)
   const [nowTime, setNowTime] = useState<number>(Date.now());
@@ -1393,6 +1410,7 @@ export const GameModals: React.FC<ModalProps> = ({
   const menuScrollRef = useRef<HTMLDivElement>(null);
   const questsScrollRef = useRef<HTMLDivElement>(null);
   const badgesScrollRef = useRef<HTMLDivElement>(null);
+  const dumbWaysIndexScrollRef = useRef<HTMLDivElement>(null);
   const levelScrollRef = useRef<HTMLDivElement>(null);
   const settingsScrollRef = useRef<HTMLDivElement>(null);
   const howToPlayScrollRef = useRef<HTMLDivElement>(null);
@@ -5375,13 +5393,26 @@ export const GameModals: React.FC<ModalProps> = ({
                 );
               } else if (badge.id === 'dumb_ways_to_die') {
                 progressMeta = (
-                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
-                    Ways to Die {dumbDeaths.count}/{dumbDeaths.total}
-                    {dumbDeaths.hasPhoenixFeather && (
-                      <span className="block text-[7.5px] text-amber-300/90 mt-0.5">
-                        Excludes crocs, gators &amp; sharks (Phoenix Feather)
-                      </span>
-                    )}
+                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums space-y-1.5">
+                    <div>
+                      Ways to Die {dumbDeaths.count}/{dumbDeaths.total}
+                      {dumbDeaths.hasPhoenixFeather && (
+                        <span className="block text-[7.5px] text-amber-300/90 mt-0.5">
+                          Excludes crocs, gators &amp; sharks (Phoenix Feather)
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDumbWaysFilter('all');
+                        setShowDumbWaysIndex(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900/90 border border-rose-400/70 text-rose-200 font-pixel-arcade text-[8px] font-bold tracking-wide shadow-[0_2px_0_#4c0519] active:translate-y-0.5 transition-all cursor-pointer"
+                    >
+                      <BookOpen className="w-3 h-3 shrink-0" />
+                      <span>DEATH INDEX ({dumbDeaths.count}/{dumbDeaths.total})</span>
+                    </button>
                   </div>
                 );
               } else if (badge.id === 'skill_no_issue') {
@@ -5516,6 +5547,200 @@ export const GameModals: React.FC<ModalProps> = ({
           >
             ← RETURN TO MAIN MENU
           </button>
+
+          {/* Dumb Ways to Die Death Index Overlay */}
+          {showDumbWaysIndex && questTab === 'badges' && (() => {
+            const indexData = getDumbWaysToDieIndex(saveData);
+            const activeCount = indexData.total;
+            const collectedCount = indexData.count;
+            const missingCount = Math.max(0, activeCount - collectedCount);
+            const progressPct = activeCount > 0 ? Math.min(100, Math.round((collectedCount / activeCount) * 100)) : 0;
+            const indexedEntries = indexData.entries.map((entry, idx) => ({
+              ...entry,
+              num: idx + 1,
+            }));
+            const filteredEntries = indexedEntries.filter(entry => {
+              if (dumbWaysFilter === 'collected') return entry.collected && !entry.excluded;
+              if (dumbWaysFilter === 'missing') return !entry.collected && !entry.excluded;
+              return true;
+            });
+
+            return (
+              <div
+                className="fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+                onClick={() => setShowDumbWaysIndex(false)}
+              >
+                <div
+                  className="w-full max-w-2xl bg-gradient-to-b from-rose-950/90 via-slate-900 to-slate-950 border-2 border-rose-400/90 rounded-3xl p-4 sm:p-5 shadow-[0_0_50px_rgba(244,63,94,0.3)] flex flex-col max-h-[90vh]"
+                  onClick={e => e.stopPropagation()}
+                >
+                  {/* Header */}
+                  <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-rose-500/40 mb-3">
+                    <div className="min-w-0">
+                      <h3 className="font-pixel-arcade text-sm sm:text-base text-rose-200 font-bold flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-rose-300 shrink-0" />
+                        <span>DUMB WAYS TO DIE INDEX</span>
+                      </h3>
+                      <p className="text-[9px] text-slate-300 font-pixel mt-1 tabular-nums">
+                        {collectedCount} / {activeCount} COLLECTED ({progressPct}%) · {missingCount} MISSING
+                      </p>
+                      {indexData.hasPhoenixFeather && (
+                        <p className="text-[8px] text-amber-300 font-pixel mt-0.5">
+                          Phoenix Feather owned: sharks, crocs &amp; gators are excluded.
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowDumbWaysIndex(false)}
+                      aria-label="Close Death Index"
+                      className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 cursor-pointer shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="h-2.5 w-full bg-slate-950 border border-rose-500/50 rounded-full overflow-hidden mb-3 shrink-0">
+                    <div
+                      className="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-300"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+
+                  {/* Filter Tabs */}
+                  <div className="flex flex-wrap items-center gap-1.5 mb-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setDumbWaysFilter('all')}
+                      className={`px-2.5 py-1.5 rounded-lg font-pixel-arcade text-[8.5px] font-bold border transition-all cursor-pointer tabular-nums ${
+                        dumbWaysFilter === 'all'
+                          ? 'bg-rose-400 text-slate-950 border-rose-200 shadow-[0_2px_0_#881337]'
+                          : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-rose-400/60'
+                      }`}
+                    >
+                      ALL ({indexData.entries.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDumbWaysFilter('collected')}
+                      className={`px-2.5 py-1.5 rounded-lg font-pixel-arcade text-[8.5px] font-bold border transition-all cursor-pointer tabular-nums ${
+                        dumbWaysFilter === 'collected'
+                          ? 'bg-emerald-400 text-slate-950 border-emerald-200 shadow-[0_2px_0_#064e3b]'
+                          : 'bg-slate-900 text-emerald-300 border-emerald-800/70 hover:border-emerald-400/60'
+                      }`}
+                    >
+                      COLLECTED ({collectedCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDumbWaysFilter('missing')}
+                      className={`px-2.5 py-1.5 rounded-lg font-pixel-arcade text-[8.5px] font-bold border transition-all cursor-pointer tabular-nums ${
+                        dumbWaysFilter === 'missing'
+                          ? 'bg-amber-400 text-slate-950 border-amber-200 shadow-[0_2px_0_#78350f]'
+                          : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-amber-400/60'
+                      }`}
+                    >
+                      NOT YET ({missingCount})
+                    </button>
+                  </div>
+
+                  {/* Deaths Grid */}
+                  <div
+                    ref={dumbWaysIndexScrollRef}
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto pr-1 mb-2 touch-pan-y scrollbar-thin flex-1 min-h-0"
+                  >
+                    {filteredEntries.length === 0 ? (
+                      <div className="col-span-full py-8 text-center border border-dashed border-slate-700 rounded-2xl bg-slate-950/60">
+                        <p className="font-pixel-arcade text-[10px] text-slate-300">
+                          {dumbWaysFilter === 'missing'
+                            ? '🎉 ALL REQUIRED DEATHS COLLECTED!'
+                            : 'NO DEATHS COLLECTED YET — KEEP EXPLORING!'}
+                        </p>
+                      </div>
+                    ) : (
+                      filteredEntries.map(entry => {
+                        const meta = getDeathCauseMeta(entry.cause);
+                        const isCollected = entry.collected;
+                        const isExcluded = entry.excluded;
+                        const cardClasses = isExcluded
+                          ? 'border-amber-700/60 bg-amber-950/20'
+                          : isCollected
+                            ? 'border-emerald-400/80 bg-emerald-950/30 shadow-[0_2px_0_#022c22]'
+                            : 'border-dashed border-slate-700 bg-slate-950/75';
+                        return (
+                          <div
+                            key={entry.cause}
+                            className={`p-2.5 rounded-xl border-2 flex items-start gap-2.5 transition-all ${cardClasses}`}
+                          >
+                            <div
+                              className={`w-9 h-9 rounded-lg bg-slate-900/90 border flex items-center justify-center shrink-0 mt-0.5 ${
+                                isExcluded
+                                  ? 'border-amber-600/60 opacity-75'
+                                  : isCollected
+                                    ? 'border-emerald-400/80'
+                                    : 'border-slate-700 opacity-45 grayscale'
+                              }`}
+                            >
+                              <DeathCauseEmblem iconType={meta.iconType} accentColor={meta.accentColor} />
+                            </div>
+                            <div className="min-w-0 flex-1 text-left">
+                              <div className="flex items-start justify-between gap-1.5">
+                                <h4
+                                  className={`font-pixel-arcade text-[8.5px] font-bold leading-snug break-words ${
+                                    isExcluded
+                                      ? 'text-amber-200/85'
+                                      : isCollected
+                                        ? 'text-emerald-200'
+                                        : 'text-slate-300'
+                                  }`}
+                                >
+                                  <span className="text-slate-500 mr-1 tabular-nums">#{entry.num}</span>
+                                  {meta.badge}
+                                </h4>
+                                {isExcluded ? (
+                                  <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-900/70 border border-amber-500/60 text-amber-200 font-pixel-arcade text-[7px] font-bold">
+                                    {isCollected ? 'EXCL · SEEN' : 'EXCLUDED'}
+                                  </span>
+                                ) : isCollected ? (
+                                  <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-900/80 border border-emerald-400/70 text-emerald-200 font-pixel-arcade text-[7px] font-bold">
+                                    <Check className="w-2.5 h-2.5" />
+                                    <span>DONE</span>
+                                  </span>
+                                ) : (
+                                  <span className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-600/80 text-slate-400 font-pixel-arcade text-[7px] font-bold">
+                                    <Lock className="w-2.5 h-2.5" />
+                                    <span>NOT YET</span>
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[8.5px] text-slate-400 font-body leading-snug mt-0.5">
+                                {isExcluded
+                                  ? 'Skipped while you own the Phoenix Feather.'
+                                  : isCollected
+                                    ? 'Collected for Dumb Ways to Die.'
+                                    : meta.tip}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <TabletScrollButtons containerRef={dumbWaysIndexScrollRef} className="mb-2" />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowDumbWaysIndex(false)}
+                    className="w-full py-2 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-slate-950 font-pixel-arcade font-bold text-[10px] border-2 border-rose-200 shadow-[0_3px_0_#4c0519] active:translate-y-0.5 transition-all cursor-pointer shrink-0"
+                  >
+                    CLOSE INDEX
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
     );
