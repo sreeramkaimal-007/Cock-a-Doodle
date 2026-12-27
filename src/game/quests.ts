@@ -235,7 +235,7 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
   {
     id: 'dumb_ways_to_die',
     title: 'Dumb Ways to Die',
-    description: 'Die in all 23 ways (20 with Phoenix Feather, excluding crocs, gators, and sharks).',
+    description: 'Die in all 25 ways (22 with Phoenix Feather, excluding crocs, gators, and sharks).',
     icon: 'skull',
     tier: 'gold',
   },
@@ -420,7 +420,9 @@ export const DUMB_WAYS_TO_DIE_CAUSES: DeathCause[] = [
   'volcano',
   'boulder',
   'raft_drown',
+  'raft_crash',
   'pit',
+  'roostria_void',
   'zlorp',
   'toxic_waste',
   'geyser',

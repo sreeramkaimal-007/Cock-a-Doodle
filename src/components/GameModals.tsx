@@ -1302,32 +1302,68 @@ export const GameModals: React.FC<ModalProps> = ({
   const [showSecretSkinModal, setShowSecretSkinModal] = useState<boolean>(false);
   const [isClaimingBadge, setIsClaimingBadge] = useState<boolean>(false);
   const badgeClaimTimerRef = useRef<number | null>(null);
+  const badgeAutoHideTimerRef = useRef<number | null>(null);
+  const onDismissFoundBadgeRef = useRef(onDismissFoundBadge);
+  onDismissFoundBadgeRef.current = onDismissFoundBadge;
   const prefersReducedMotion = useReducedMotion();
-
-  useEffect(() => {
-    setIsClaimingBadge(false);
-    return () => {
-      if (badgeClaimTimerRef.current) {
-        clearTimeout(badgeClaimTimerRef.current);
-        badgeClaimTimerRef.current = null;
-      }
-    };
-  }, [foundBadge?.id]);
 
   const handleClaimBadgeClick = useCallback(() => {
     if (isClaimingBadge) return;
-    audio.playCoin();
+    if (badgeAutoHideTimerRef.current) {
+      clearTimeout(badgeAutoHideTimerRef.current);
+      badgeAutoHideTimerRef.current = null;
+    }
     if (prefersReducedMotion) {
-      onDismissFoundBadge?.();
+      onDismissFoundBadgeRef.current?.();
       return;
     }
     setIsClaimingBadge(true);
     if (badgeClaimTimerRef.current) clearTimeout(badgeClaimTimerRef.current);
     badgeClaimTimerRef.current = window.setTimeout(() => {
       setIsClaimingBadge(false);
-      onDismissFoundBadge?.();
-    }, 240);
-  }, [isClaimingBadge, prefersReducedMotion, onDismissFoundBadge]);
+      onDismissFoundBadgeRef.current?.();
+    }, 400);
+  }, [isClaimingBadge, prefersReducedMotion]);
+
+  useEffect(() => {
+    setIsClaimingBadge(false);
+    if (badgeAutoHideTimerRef.current) {
+      clearTimeout(badgeAutoHideTimerRef.current);
+      badgeAutoHideTimerRef.current = null;
+    }
+    if (badgeClaimTimerRef.current) {
+      clearTimeout(badgeClaimTimerRef.current);
+      badgeClaimTimerRef.current = null;
+    }
+
+    if (foundBadge?.id) {
+      // Slide in (~0.38s), stay visible for 3 full seconds (3000ms), then slide back out right (~0.40s)
+      const slideInMs = prefersReducedMotion ? 0 : 380;
+      const holdMs = 3000;
+      badgeAutoHideTimerRef.current = window.setTimeout(() => {
+        if (prefersReducedMotion) {
+          onDismissFoundBadgeRef.current?.();
+          return;
+        }
+        setIsClaimingBadge(true);
+        badgeClaimTimerRef.current = window.setTimeout(() => {
+          setIsClaimingBadge(false);
+          onDismissFoundBadgeRef.current?.();
+        }, 400);
+      }, slideInMs + holdMs);
+    }
+
+    return () => {
+      if (badgeAutoHideTimerRef.current) {
+        clearTimeout(badgeAutoHideTimerRef.current);
+        badgeAutoHideTimerRef.current = null;
+      }
+      if (badgeClaimTimerRef.current) {
+        clearTimeout(badgeClaimTimerRef.current);
+        badgeClaimTimerRef.current = null;
+      }
+    };
+  }, [foundBadge?.id, prefersReducedMotion]);
 
   // 1% -> 100% Next-World Loading Screen State (Tap button stays hidden until 100%)
   const [worldLoadPercent, setWorldLoadPercent] = useState<number>(1);
@@ -1529,119 +1565,93 @@ export const GameModals: React.FC<ModalProps> = ({
     }
   }, [currentScreen, saveData.shopClosedUntil, saveData.hasVisitedShop, saveData.hasCompletedGame, saveData.hasClaimedBossReward, saveData.unlockedSkins, onMarkShopVisited, onClaimBossReward, speakDialogue, onUnlockSkin]);
 
-  // --- Badge Found Celebration Popup Modal ---
+  // --- Badge Found Bottom-Right Slide-In Toast (slides left in -> holds 3s -> slides right out) ---
   const renderBadgeFoundPopup = () => {
     if (!foundBadge) return null;
     const isSecret = Boolean((foundBadge as any).isSecret);
     const tierColor = isSecret
-      ? 'text-purple-300 drop-shadow-[0_0_12px_rgba(192,132,252,0.8)]'
+      ? 'text-purple-300'
       : foundBadge.tier === 'diamond'
-      ? 'text-cyan-300 drop-shadow-[0_0_10px_rgba(34,211,238,0.7)]'
+      ? 'text-cyan-300'
       : foundBadge.tier === 'gold'
-      ? 'text-yellow-400 drop-shadow-[0_0_10px_rgba(250,204,21,0.7)]'
+      ? 'text-yellow-300'
       : foundBadge.tier === 'silver'
-      ? 'text-slate-200 drop-shadow-[0_0_8px_rgba(226,232,240,0.6)]'
-      : 'text-amber-500 drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]';
+      ? 'text-slate-200'
+      : 'text-amber-400';
 
     const tierBorder = isSecret
-      ? 'border-purple-500 bg-purple-950/95 shadow-[0_0_50px_rgba(168,85,247,0.45)]'
+      ? 'border-purple-400 bg-purple-950/95 shadow-[0_8px_32px_rgba(168,85,247,0.45)]'
       : foundBadge.tier === 'diamond'
-      ? 'border-cyan-400 bg-slate-900/95 shadow-[0_0_40px_rgba(34,211,238,0.4)]'
+      ? 'border-cyan-400 bg-slate-900/95 shadow-[0_8px_30px_rgba(34,211,238,0.4)]'
       : foundBadge.tier === 'gold'
-      ? 'border-yellow-400 bg-slate-900/95 shadow-[0_0_40px_rgba(250,204,21,0.4)]'
-      : 'border-yellow-500/80 bg-slate-900/95 shadow-[0_0_35px_rgba(245,158,11,0.35)]';
+      ? 'border-yellow-400 bg-slate-900/95 shadow-[0_8px_30px_rgba(250,204,21,0.4)]'
+      : foundBadge.tier === 'silver'
+      ? 'border-slate-300 bg-slate-900/95 shadow-[0_8px_28px_rgba(226,232,240,0.3)]'
+      : 'border-amber-500 bg-slate-900/95 shadow-[0_8px_28px_rgba(245,158,11,0.35)]';
+
+    const progressColor = isSecret
+      ? 'bg-purple-400'
+      : foundBadge.tier === 'diamond'
+      ? 'bg-cyan-400'
+      : foundBadge.tier === 'gold'
+      ? 'bg-yellow-400'
+      : foundBadge.tier === 'silver'
+      ? 'bg-slate-200'
+      : 'bg-amber-400';
 
     return (
-      <motion.div
-        key={`badge-overlay-${foundBadge.id}`}
-        initial={prefersReducedMotion ? false : { opacity: 0 }}
-        animate={{ opacity: isClaimingBadge ? 0 : 1 }}
-        transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="fixed inset-0 z-[90] bg-slate-950/92 flex items-center justify-center p-4 pointer-events-auto"
-      >
-        <motion.div
-          key={`badge-card-${foundBadge.id}`}
-          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.84, y: 20 }}
+      <div className="fixed bottom-4 right-4 z-[90] pointer-events-none max-w-[calc(100vw-2rem)]">
+        <motion.button
+          key={`badge-toast-${foundBadge.id}`}
+          type="button"
+          onClick={handleClaimBadgeClick}
+          initial={prefersReducedMotion ? { opacity: 0 } : { x: '118%', opacity: 0 }}
           animate={
-            isClaimingBadge
-              ? { opacity: 0, scale: 1.06, y: -14 }
-              : { opacity: 1, scale: 1, y: 0 }
+            prefersReducedMotion
+              ? { opacity: isClaimingBadge ? 0 : 1 }
+              : isClaimingBadge
+              ? { x: '118%', opacity: 0 }
+              : { x: 0, opacity: 1 }
           }
-          transition={{ duration: prefersReducedMotion ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
-          className={`w-full max-w-md ${tierBorder} border-[3px] p-5 sm:p-6 flex flex-col items-center text-center relative overflow-hidden select-none will-change-transform`}
+          transition={{ duration: prefersReducedMotion ? 0.1 : 0.38, ease: [0.16, 1, 0.3, 1] }}
+          className={`pointer-events-auto w-[290px] sm:w-[330px] ${tierBorder} border-[3px] px-3.5 py-3 flex items-center gap-3 text-left relative overflow-hidden select-none cursor-pointer will-change-transform`}
+          title="Click to dismiss"
         >
-          {/* Header Tag */}
-          <div className="flex items-center gap-2 text-[9px] font-pixel-arcade text-yellow-300 mb-3.5">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
-            <span>
-              {isSecret
-                ? 'SUPER SECRET BADGE DISCOVERED!'
-                : 'HERO BADGE UNLOCKED!'}
-            </span>
-            <Sparkles className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
+          {/* Icon box */}
+          <div className="w-12 h-12 shrink-0 border-2 border-yellow-400/80 bg-gradient-to-b from-yellow-500/20 to-slate-950 flex items-center justify-center shadow-[0_0_16px_rgba(250,204,21,0.28)]">
+            <PixelQuestIcon name={foundBadge.icon} className="w-8 h-8" />
           </div>
 
-          {/* Pixel Icon Showcase with Celebratory Pop & Claim Burst Animation */}
-          <motion.div
-            initial={prefersReducedMotion ? false : { scale: 0.35, rotate: -14, opacity: 0 }}
-            animate={
-              isClaimingBadge
-                ? { scale: 1.28, rotate: 6, y: -10, opacity: 0 }
-                : { scale: 1, rotate: 0, y: 0, opacity: 1 }
-            }
-            transition={
-              prefersReducedMotion
-                ? { duration: 0 }
-                : isClaimingBadge
-                ? { duration: 0.22, ease: [0.16, 1, 0.3, 1] }
-                : { type: 'spring', stiffness: 360, damping: 18, delay: 0.08 }
-            }
-            className="w-20 h-20 border-2 flex items-center justify-center mb-3 relative will-change-transform bg-gradient-to-b from-yellow-500/25 to-slate-950 border-yellow-400 shadow-[0_0_25px_rgba(250,204,21,0.35)]"
-          >
-            <PixelQuestIcon name={foundBadge.icon} className="w-12 h-12" />
-          </motion.div>
-
-          {/* User Requested Format: "You found the...badge!" where ... shows badge name with details and color */}
-          <motion.h3
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.24, delay: prefersReducedMotion ? 0 : 0.12 }}
-            className="font-pixel-arcade text-sm sm:text-base md:text-lg text-yellow-300 leading-snug drop-shadow-[0_2px_0_#3b1302] mb-2"
-          >
-            You found the{' '}
-            <span className={`${tierColor} font-bold underline decoration-2 underline-offset-4`}>
+          {/* Copy */}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-[7.5px] font-pixel-arcade text-yellow-300/95 mb-1">
+              <Sparkles className="w-3 h-3 text-yellow-400 shrink-0" />
+              <span className="truncate">
+                {isSecret ? 'SECRET BADGE UNLOCKED!' : `${foundBadge.tier.toUpperCase()} BADGE UNLOCKED!`}
+              </span>
+            </div>
+            <div className={`font-pixel-arcade text-[11px] sm:text-xs font-bold leading-snug truncate ${tierColor}`}>
               {foundBadge.title}
-            </span>{' '}
-            badge!
-          </motion.h3>
-
-          {/* Tier Label */}
-          <div className="mb-2.5 text-[8.5px] font-pixel-arcade uppercase tracking-wider text-slate-300">
-            {isSecret
-              ? 'SUPER SECRET TIER'
-              : `${foundBadge.tier.toUpperCase()} TIER`}
-          </div>
-
-          {/* Details Box */}
-          <div className="w-full bg-slate-950/80 border border-yellow-500/40 p-3 mb-4 text-left">
-            <div className="text-[8px] font-pixel-arcade text-yellow-400/80 mb-1">BADGE DETAILS:</div>
-            <p className="text-[10px] sm:text-[11px] text-yellow-100 font-pixel-arcade leading-relaxed">
+            </div>
+            <p className="text-[7.5px] sm:text-[8px] font-pixel-arcade text-slate-200/90 leading-relaxed line-clamp-2 mt-0.5">
               {foundBadge.description}
             </p>
           </div>
 
-          {/* Claim & Dismiss button */}
-          <button
-            type="button"
-            disabled={isClaimingBadge}
-            onClick={handleClaimBadgeClick}
-            className="w-full min-h-[44px] py-3 px-4 bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 active:from-yellow-300 active:to-yellow-400 text-slate-950 font-pixel-arcade text-xs font-bold border-2 border-amber-600 shadow-[0_4px_0_#78350f,0_0_20px_rgba(245,158,11,0.4)] active:translate-y-1 active:shadow-[0_1px_0_#78350f] transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-80"
-          >
-            <Award className="w-4 h-4 text-slate-950 stroke-[2.5] shrink-0" />
-            <span>{isClaimingBadge ? 'CLAIMED!' : 'CLAIM & CONTINUE'}</span>
-          </button>
-        </motion.div>
-      </motion.div>
+          {/* 3-second hold countdown bar */}
+          <motion.div
+            key={`badge-timer-${foundBadge.id}`}
+            initial={{ scaleX: 1 }}
+            animate={{ scaleX: 0 }}
+            transition={{
+              duration: prefersReducedMotion ? 3 : 3.38,
+              ease: 'linear',
+            }}
+            style={{ transformOrigin: 'left center' }}
+            className={`absolute bottom-0 left-0 right-0 h-[3px] ${progressColor}`}
+          />
+        </motion.button>
+      </div>
     );
   };
 
@@ -2796,8 +2806,8 @@ export const GameModals: React.FC<ModalProps> = ({
               );
             })()}
 
-            {/* Coop Shop 2-Hour Cooldown Status & Toggle */}
-            {onToggleShopStatus && (() => {
+            {/* Coop Shop 2-Hour Cooldown Status */}
+            {(() => {
               const isShopClosed = !saveData.hasCompletedGame && Boolean(saveData.shopClosedUntil && nowTime < saveData.shopClosedUntil);
               const remainingSec = isShopClosed ? Math.max(0, Math.floor((saveData.shopClosedUntil! - nowTime) / 1000)) : 0;
               const hours = Math.floor(remainingSec / 3600);
@@ -2816,19 +2826,16 @@ export const GameModals: React.FC<ModalProps> = ({
                       </span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={onToggleShopStatus}
-                    className={`px-2.5 py-1.5 rounded-lg text-[9px] font-pixel-arcade font-bold border-[2px] border-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                  <span
+                    className={`px-2.5 py-1.5 rounded-lg text-[9px] font-pixel-arcade font-bold border-[2px] border-black flex items-center gap-1.5 ${
                       isShopClosed
-                        ? 'bg-rose-950 border-rose-500 text-rose-300 shadow-[0_2px_0_#000000]'
-                        : 'bg-emerald-500 text-slate-950 shadow-[0_2px_0_#000000]'
+                        ? 'bg-rose-950 border-rose-500 text-rose-300'
+                        : 'bg-emerald-500 text-slate-950'
                     }`}
-                    title="Toggle shop status for testing"
                   >
                     <PixelBell className="w-3 h-3" />
-                    <span>{isShopClosed ? 'CLOSED (TAP TO OPEN)' : 'OPEN (TAP TO CLOSE)'}</span>
-                  </button>
+                    <span>{isShopClosed ? 'CLOSED' : 'OPEN'}</span>
+                  </span>
                 </div>
               );
             })()}
@@ -5470,7 +5477,7 @@ export const GameModals: React.FC<ModalProps> = ({
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-fuchsia-950/90 hover:bg-fuchsia-900 border border-fuchsia-300/80 text-fuchsia-100 font-pixel-arcade text-[8px] font-bold tracking-wide shadow-[0_2px_0_#4a044e] active:translate-y-0.5 transition-all cursor-pointer"
                     >
                       <Play className="w-3 h-3 shrink-0" />
-                      <span>PLAY OLD v0.1</span>
+                      <span>VIEW OLD SNAPSHOTS</span>
                     </button>
                   </div>
                 );

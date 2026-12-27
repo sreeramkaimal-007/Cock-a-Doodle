@@ -122,7 +122,7 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
   const bobbyState: BobbyEarningsState = saveData.bobbyState || {
     stock: { regular: 5, exotic: 3, enchanting: 0 },
     owned: { regular: 0, exotic: 0, enchanting: 0 },
-    nextRestockAt: Date.now() + 5 * 60 * 1000,
+    nextRestockAt: Date.now() + 2 * 60 * 60 * 1000,
     totalFed: 0,
     totalEarned: 0,
   };
@@ -1387,7 +1387,7 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
               {chairPhase === 'away'
                 ? `Bobby is taking a break — back in ${countdownText}`
                 : chairPhase === 'leaving'
-                  ? 'All sold out! Bobby is heading out for 5 minutes...'
+                  ? 'All sold out! Bobby is heading out for 2 hours...'
                   : chairPhase === 'returning'
                     ? 'Fresh pellets arrived — Bobby is waddling back!'
                     : "Drag any owned bag onto Bobby's bowl to feed him"}

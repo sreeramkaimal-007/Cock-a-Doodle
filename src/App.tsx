@@ -1407,7 +1407,7 @@ export default function App() {
     setScreen('PLAYING');
   }, [initLevelEngine, updateSaveData]);
 
-  // Bobby's Earnings: atomic pellet shop, bag consumption, payout, and 5-minute restock
+  // Bobby's Earnings: atomic pellet shop, bag consumption, payout, and 2-hour restock
   const handleCheckBobbyRestock = useCallback((): boolean => {
     const cur = saveDataRef.current.bobbyState || createInitialBobbyState();
     const res = refreshBobbyRestock(cur, Date.now());
@@ -2245,7 +2245,7 @@ export default function App() {
             engine.time
           );
           if (engine.level.seaFish) {
-            renderer.renderSeaFish(engine.level.seaFish, engine.camera, engine.time);
+            renderer.renderSeaFish(engine.level.seaFish, engine.camera, engine.time, true);
           }
           if (engine.level.swampPlants) {
             renderer.renderSwampPlants(engine.level.swampPlants, engine.camera, engine.time, 'water');

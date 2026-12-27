@@ -18,7 +18,9 @@ export type DeathCause =
   | 'boulder'
   | 'ocean_rock'
   | 'raft_drown'
+  | 'raft_crash'
   | 'pit'
+  | 'roostria_void'
   | 'zlorp'
   | 'toxic_waste'
   | 'geyser'
@@ -225,6 +227,30 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
         loadingTitle: 'GLUG! GLUG! SPLASH!',
         headline: 'SUNK TO THE BOTTOM!',
         subtitle: 'Your broken raft left you stranded in the swirling waves!',
+      },
+    ],
+  },
+  raft_crash: {
+    badge: 'MANGROVE BANK CRASH',
+    tip: 'Keep your raft inside the wide bayou channel — crashing into the mangrove land destroys your raft instantly, even with the Phoenix Feather!',
+    accentColor: '#84cc16',
+    borderColor: '#4d7c0f',
+    iconType: 'drown',
+    variants: [
+      {
+        loadingTitle: 'CRUNCH! MANGROVE WRECK!',
+        headline: 'CRASHED INTO THE BANK!',
+        subtitle: 'Your raft slammed straight into the tangled mangrove mudbank and shattered!',
+      },
+      {
+        loadingTitle: 'TIMBER! SWAMP WIPEOUT!',
+        headline: 'SMASHED ON THE MUDBANK!',
+        subtitle: 'Roots, mud, and splinters ended your swamp voyage on the spot!',
+      },
+      {
+        loadingTitle: 'BAYOU SPLINTERS!',
+        headline: 'WRECKED ON THE SHORE!',
+        subtitle: 'Even the Phoenix Feather could not save a raft smashed against the mangroves!',
       },
     ],
   },
@@ -439,6 +465,30 @@ const DEATH_CATALOG: Record<DeathCause, DeathCauseCatalogEntry> = {
         loadingTitle: 'SQUAAAWK! GRAVITY WINS!',
         headline: 'TUMBLED TO YOUR DOOM!',
         subtitle: 'One missed platform sent you spiraling into the void!',
+      },
+    ],
+  },
+  roostria_void: {
+    badge: 'FELL INTO THE VOID',
+    tip: 'Time your jumps carefully across The Roostria Planet’s ledges and use the Fluffy Glider across wide gaps!',
+    accentColor: '#818cf8',
+    borderColor: '#4f46e5',
+    iconType: 'fall',
+    variants: [
+      {
+        loadingTitle: 'LOST IN THE COSMIC VOID...',
+        headline: 'FELL INTO THE VOID!',
+        subtitle: 'You slipped past the edge of The Roostria Planet into endless dark space!',
+      },
+      {
+        loadingTitle: 'FLOATING AWAY FOREVER...',
+        headline: 'SWALLOWED BY THE VOID!',
+        subtitle: 'No ground below, no stars to catch you — just the quiet Roostria void!',
+      },
+      {
+        loadingTitle: 'NO GROUND BELOW...',
+        headline: 'VANISHED INTO THE VOID!',
+        subtitle: 'Your feathers drifted downward into the bottomless Roostria abyss!',
       },
     ],
   },

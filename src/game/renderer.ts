@@ -3512,9 +3512,9 @@ export class GameRenderer {
     }
 
     // --- Pasture Animals & Level 10 Wolf Chase ---
-    // On The Roostria Planet (theme === 'roostria'), the background has ONLY trees and flowers — no sheep or animals!
+    // On Level 46 (theme === 'roostria'), the background has regular Worlds 1-3 trees and flowers — no sheep or animals!
     if (theme === 'roostria') {
-      // Intentionally empty: peaceful trees & wildflowers only!
+      // Intentionally empty: peaceful Worlds 1-3 trees & wildflowers only!
     } else if (levelId === 10 && !isBossDefeated) {
       // Level 10: Panicked sheep fleeing from ravenous wolves in the background!
       this.renderLevel10SheepWolfChase(w, h, camera, time);
@@ -7574,8 +7574,9 @@ export class GameRenderer {
     }
 
     const isShieldChest = chest.rewardType === 'shield';
+    const isRegularLevel46Chest = chest.id === 'ch_r46_1';
     const isRoostriaSciFi =
-      !isShieldChest && (levelTheme === 'roostria' || levelTheme === 'wasteland');
+      !isShieldChest && !isRegularLevel46Chest && (levelTheme === 'roostria' || levelTheme === 'wasteland');
 
     // 3. WORLD 10 (THE ROOSTRIA PLANET): FUTURISTIC SCI-FI CHEST
     if (isRoostriaSciFi) {
@@ -21140,23 +21141,34 @@ export class GameRenderer {
       if (p.kind === 'lily_pad') {
         const bob = Math.sin(time * 2.0 + p.variant) * 1.8;
         ctx.translate(0, bob);
-        // Lily pad shadow
-        ctx.fillStyle = 'rgba(7, 26, 20, 0.45)';
+        // Deep underwater drop shadow so swimming fish clearly pass beneath the pad
+        ctx.fillStyle = 'rgba(4, 22, 16, 0.58)';
         ctx.beginPath();
-        ctx.ellipse(2, 3, 18 * sc, 9 * sc, 0, 0.25, Math.PI * 2 - 0.15);
-        ctx.lineTo(2, 3);
+        ctx.ellipse(2.5, 4.5, 19.5 * sc, 10 * sc, 0, 0.22, Math.PI * 2 - 0.14);
+        ctx.lineTo(2.5, 4.5);
         ctx.closePath();
         ctx.fill();
-        // Rich green notched lily pad
+        // Faint murky ripple ring resting on the water surface
+        ctx.strokeStyle = 'rgba(190, 242, 100, 0.22)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(0, 1, (19 + Math.sin(time * 2.1 + p.variant) * 1.4) * sc, (9.5 + Math.sin(time * 2.1 + p.variant) * 0.7) * sc, 0, 0.15, Math.PI * 2 - 0.1);
+        ctx.stroke();
+        // Rich green notched lily pad (fully opaque above submerged fish)
         ctx.fillStyle = p.variant % 2 === 0 ? '#15803d' : '#16a34a';
         ctx.strokeStyle = '#09090b';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 17 * sc, 8.5 * sc, 0, 0.22, Math.PI * 2 - 0.18);
+        ctx.ellipse(0, 0, 17.5 * sc, 8.8 * sc, 0, 0.22, Math.PI * 2 - 0.18);
         ctx.lineTo(0, 0);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+        // Soft sunlit top highlight crescent so lily pad floats crisply above the water
+        ctx.fillStyle = 'rgba(134, 239, 172, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(-3 * sc, -2 * sc, 11 * sc, 4.2 * sc, -0.15, Math.PI * 0.9, Math.PI * 2.1);
+        ctx.fill();
         // Radial vein highlights
         ctx.strokeStyle = 'rgba(190, 242, 100, 0.55)';
         ctx.lineWidth = 1;
@@ -24443,7 +24455,7 @@ export class GameRenderer {
     );
   }
 
-  public renderSeaFish(fishList: SeaFish[], camera: Camera, time: number) {
+  public renderSeaFish(fishList: SeaFish[], camera: Camera, time: number, inSwamp: boolean = false) {
     const ctx = this.ctx;
     fishList.forEach(fish => {
       if (fish.caught) return;
@@ -24452,10 +24464,14 @@ export class GameRenderer {
       if (sx < -60 || sx > this.canvas.width + 60) return;
 
       ctx.save();
+      if (inSwamp) {
+        // Submerged depth fade so swamp fish clearly swim underneath floating lily pads & water surface
+        ctx.globalAlpha = 0.72;
+      }
       // Subtle underwater shimmer trail bubbles behind swimming fish
       const bubbleX = sx + (fish.facing === 'right' ? -15 : 15);
       const bubbleBob = Math.sin(time * 5 + fish.swimPhase) * 3;
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
+      ctx.fillStyle = inSwamp ? 'rgba(187, 247, 208, 0.36)' : 'rgba(224, 242, 254, 0.55)';
       ctx.fillRect(Math.round(bubbleX - 2), Math.round(sy - 4 + bubbleBob), 4, 4);
       ctx.fillRect(Math.round(bubbleX + (fish.facing === 'right' ? -7 : 5)), Math.round(sy - 7 - bubbleBob * 0.5), 3, 3);
 
@@ -26742,37 +26758,161 @@ export class GameRenderer {
       }
     }
 
-    // 2. Retro Steel Rocket Cockpit Bulkhead & Window Frame
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(0, 0, w, Math.round(h * 0.08));
-    ctx.fillRect(0, 0, Math.round(w * 0.12), h);
-    ctx.fillRect(Math.round(w * 0.88), 0, Math.round(w * 0.12), h);
-    ctx.strokeStyle = '#09090b';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(Math.round(w * 0.12), Math.round(h * 0.08), Math.round(w * 0.76), Math.round(h * 0.52));
+    // 2. Detailed Colorful Rocket Cockpit Bulkhead, Cabin Panels, Pipes & Rivets
+    const winLeft = Math.round(w * 0.11);
+    const winTop = Math.round(h * 0.085);
+    const winW = Math.round(w * 0.78);
+    const winH = Math.round(h * 0.50);
+    const consoleTop = Math.round(h * 0.56);
 
-    // Red flashing cockpit alarm beacons during countdown
-    if (rocket.state === 'countdown' || rocket.state === 'blastoff') {
-      const alarmOn = Math.sin(time * (rocket.state === 'blastoff' ? 20 : 10)) > 0;
-      if (alarmOn) {
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
-        ctx.fillRect(0, 0, w, h);
-      }
-      ctx.fillStyle = alarmOn ? '#ef4444' : '#7f1d1d';
+    // Subtle sky glare / curved glass sheen across the cockpit viewport
+    const glassGrad = ctx.createLinearGradient(winLeft, winTop, winLeft + winW * 0.45, winTop + winH);
+    glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+    glassGrad.addColorStop(0.28, 'rgba(255, 255, 255, 0.03)');
+    glassGrad.addColorStop(1, 'rgba(56, 189, 248, 0.06)');
+    ctx.fillStyle = glassGrad;
+    ctx.fillRect(winLeft, winTop, winW, winH);
+
+    // Diagonal glass reflection streaks
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.beginPath();
+    ctx.moveTo(winLeft + winW * 0.08, winTop);
+    ctx.lineTo(winLeft + winW * 0.16, winTop);
+    ctx.lineTo(winLeft + winW * 0.05, winTop + winH);
+    ctx.lineTo(winLeft - 4, winTop + winH);
+    ctx.closePath();
+    ctx.fill();
+
+    // Rich metallic teal-slate upper bulkhead & angled side walls
+    const wallGrad = ctx.createLinearGradient(0, 0, w, 0);
+    wallGrad.addColorStop(0, '#1e3a5f');
+    wallGrad.addColorStop(0.14, '#334155');
+    wallGrad.addColorStop(0.86, '#334155');
+    wallGrad.addColorStop(1, '#1e3a5f');
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, w, winTop);
+    ctx.fillRect(0, 0, winLeft, h);
+    ctx.fillRect(winLeft + winW, 0, w - (winLeft + winW), h);
+
+    // Bright accent stripes along left & right interior cabin pillars (retro-space NASA orange & cream)
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(winLeft - 14, winTop, 6, consoleTop - winTop);
+    ctx.fillRect(winLeft + winW + 8, winTop, 6, consoleTop - winTop);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(winLeft - 22, winTop + 14, 4, consoleTop - winTop - 28);
+    ctx.fillRect(winLeft + winW + 18, winTop + 14, 4, consoleTop - winTop - 28);
+
+    // Overhead copper/gold cable conduits & rivets across ceiling beam
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(16, 12, w - 32, 6);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(16, 13, w - 32, 2);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(24, 22, w - 48, 5);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(24, 23, w - 48, 2);
+
+    // Warm overhead cockpit dome lights
+    for (const lx of [w * 0.32, w * 0.5, w * 0.68]) {
+      const ly = winTop - 10;
+      const glowAlpha = rocket.state === 'blastoff' ? 0.32 : 0.2;
+      const lightColor = rocket.state === 'countdown' ? '251, 191, 36' : rocket.state === 'blastoff' ? '249, 115, 22' : '56, 189, 248';
+      ctx.fillStyle = `rgba(${lightColor}, ${glowAlpha})`;
       ctx.beginPath();
-      ctx.arc(w * 0.18, h * 0.14, 12, 0, Math.PI * 2);
-      ctx.arc(w * 0.82, h * 0.14, 12, 0, Math.PI * 2);
+      ctx.arc(lx, ly + 8, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = rocket.state === 'blastoff' ? '#fb923c' : '#bae6fd';
+      ctx.fillRect(lx - 14, ly - 3, 28, 7);
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(lx - 14, ly - 3, 28, 7);
+    }
+
+    // Thick riveted window border
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(winLeft, winTop, winW, winH);
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(winLeft - 5, winTop - 5, winW + 10, winH + 10);
+    ctx.strokeRect(winLeft + 5, winTop + 5, winW - 10, winH - 10);
+
+    // Rivets around the metallic viewport frame
+    ctx.fillStyle = '#cbd5e1';
+    for (let rx = winLeft + 24; rx < winLeft + winW - 16; rx += 54) {
+      ctx.beginPath();
+      ctx.arc(rx, winTop, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let ry = winTop + 34; ry < winTop + winH - 20; ry += 48) {
+      ctx.beginPath();
+      ctx.arc(winLeft, ry, 2.2, 0, Math.PI * 2);
+      ctx.arc(winLeft + winW, ry, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Side cabin glowing status indicator lamps
+    const ledColors = ['#4ade80', '#38bdf8', '#facc15', '#f472b6'];
+    for (let i = 0; i < 4; i++) {
+      const ly = winTop + 68 + i * 26;
+      const blink = Math.sin(time * (3.5 + i * 0.9) + i * 2) > -0.2;
+      ctx.fillStyle = blink ? ledColors[i] : '#1e293b';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(winLeft * 0.45, ly, 5, 0, Math.PI * 2);
+      ctx.arc(w - winLeft * 0.45, ly, 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
-    // 3. Cute Chicken Pilot Silhouette looking out the cockpit viewport!
+    // Overhead warning beacons (glow soft amber while idle, flash bright red on countdown/blastoff)
+    const alarmActive = rocket.state === 'countdown' || rocket.state === 'blastoff';
+    const alarmOn = alarmActive && Math.sin(time * (rocket.state === 'blastoff' ? 20 : 10)) > 0;
+    if (alarmOn) {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+      ctx.fillRect(0, 0, w, h);
+    }
+    for (const bx of [w * 0.18, w * 0.82]) {
+      const by = winTop + 26;
+      ctx.fillStyle = alarmOn ? '#ef4444' : alarmActive ? '#7f1d1d' : '#10b981';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(bx, by, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.arc(bx - 3, by - 3, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Cozy Pilot Seat Headrest & Cute Chicken Pilot looking out the viewport!
     const pilotX = w * 0.28;
-    const pilotY = h * 0.53;
+    const pilotY = h * 0.54;
+
+    // Padded red-and-cream cockpit seat behind pilot
+    ctx.fillStyle = '#991b1b';
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(pilotX - 36, pilotY - 62, 72, 68, [16, 16, 4, 4]);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(pilotX - 28, pilotY - 54, 56, 52);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(pilotX - 28, pilotY - 54, 56, 8);
+    // Yellow safety straps
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(pilotX - 18, pilotY - 46, 6, 40);
+    ctx.fillRect(pilotX + 12, pilotY - 46, 6, 40);
+
     const skin = getSkinPalette(skinId);
     ctx.save();
     ctx.translate(pilotX, pilotY);
-    ctx.scale(1.8, 1.8);
+    ctx.scale(1.85, 1.85);
     const pilotColor = player.gender === 'hen' ? skin.henBodyGrad[0] : skin.roosterBodyGrad[0];
     ctx.fillStyle = pilotColor;
     ctx.strokeStyle = '#09090b';
@@ -26794,14 +26934,33 @@ export class GameRenderer {
     ctx.stroke();
     ctx.fillStyle = '#09090b';
     ctx.fillRect(3, -14, 2.5, 2.5);
+    // Tiny cockpit flight headset over pilot ear!
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(-1, -11, 10.5, Math.PI * 1.12, Math.PI * 1.72);
+    ctx.stroke();
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.arc(-5, -9, 3, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
-    // 4. Control Console Dashboard (Bottom)
-    const consoleTop = Math.round(h * 0.56);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(0, consoleTop, w, h - consoleTop);
-    ctx.fillStyle = '#475569';
+    // 4. Rich Colorful Control Console Dashboard (Bottom)
+    const consoleH = h - consoleTop;
+    const dashGrad = ctx.createLinearGradient(0, consoleTop, 0, h);
+    dashGrad.addColorStop(0, '#475569');
+    dashGrad.addColorStop(0.12, '#2d3b50');
+    dashGrad.addColorStop(0.75, '#1e293b');
+    dashGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = dashGrad;
+    ctx.fillRect(0, consoleTop, w, consoleH);
+
+    // Colorful brushed steel top lip & teal neon under-strip
+    ctx.fillStyle = '#64748b';
     ctx.fillRect(0, consoleTop, w, 12);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(0, consoleTop + 12, w, 3);
     ctx.strokeStyle = '#09090b';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -26809,61 +26968,191 @@ export class GameRenderer {
     ctx.lineTo(w, consoleTop);
     ctx.stroke();
 
-    // Glowing side gauges & indicator bars
-    const gaugeY = consoleTop + (h - consoleTop) * 0.42;
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(w * 0.14, consoleTop + 26, w * 0.2, h * 0.22);
-    ctx.strokeRect(w * 0.14, consoleTop + 26, w * 0.2, h * 0.22);
-    ctx.fillRect(w * 0.66, consoleTop + 26, w * 0.2, h * 0.22);
-    ctx.strokeRect(w * 0.66, consoleTop + 26, w * 0.2, h * 0.22);
+    // Left Monitor: Fuel, Oxygen, Hull & Engine Thrust
+    const leftX = Math.round(w * 0.08);
+    const monY = consoleTop + 26;
+    const monW = Math.round(w * 0.25);
+    const monH = Math.round(Math.min(138, consoleH * 0.62));
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(leftX, monY, monW, monH);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(leftX, monY, monW, monH);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+    for (let sy = monY + 4; sy < monY + monH; sy += 6) {
+      ctx.fillRect(leftX + 2, sy, monW - 4, 2);
+    }
 
-    // Fuel / Thruster bars on left monitor
-    ctx.font = 'bold 11px monospace';
+    const barX = leftX + 14;
+    const barW = monW - 28;
+    const thrustFill = rocket.state === 'blastoff' ? 1 : rocket.state === 'countdown' ? 0.55 + Math.sin(time * 18) * 0.12 : 0.22;
+    ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText('FUEL: 100%', w * 0.16, consoleTop + 48);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(w * 0.16, consoleTop + 56, w * 0.16, 12);
-    ctx.fillStyle = '#4ade80';
-    ctx.fillRect(w * 0.16, consoleTop + 56, w * 0.16, 12);
-    ctx.fillStyle = '#fde047';
-    ctx.fillText(
-      rocket.state === 'blastoff' ? 'THRUST: MAX!' : rocket.state === 'countdown' ? 'IGNITION...' : 'READY TO LAUNCH',
-      w * 0.16,
-      gaugeY + 34
-    );
 
-    // Destination radar on right monitor
-    const radarX = w * 0.76;
-    const radarY = consoleTop + 26 + h * 0.11;
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = '#4ade80';
+    ctx.fillText('FUEL: 100%', barX, monY + 18);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(barX, monY + 23, barW, 10);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(barX, monY + 23, barW, 10);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('OXYGEN: 100%', barX, monY + 48);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(barX, monY + 53, barW, 10);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(barX, monY + 53, barW, 10);
+
+    ctx.fillStyle = rocket.state === 'blastoff' ? '#fb7185' : '#fde047';
+    ctx.fillText(
+      rocket.state === 'blastoff' ? 'THRUST: MAX!' : rocket.state === 'countdown' ? 'IGNITION...' : 'THRUST: IDLE',
+      barX,
+      monY + 78
+    );
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(barX, monY + 83, barW, 10);
+    const thrustGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    thrustGrad.addColorStop(0, '#facc15');
+    thrustGrad.addColorStop(0.55, '#f97316');
+    thrustGrad.addColorStop(1, '#ef4444');
+    ctx.fillStyle = thrustGrad;
+    ctx.fillRect(barX, monY + 83, Math.round(barW * thrustFill), 10);
+
+    ctx.fillStyle = '#c084fc';
+    ctx.fillText('STATUS: ' + (rocket.state === 'blastoff' ? 'ASCENDING!' : rocket.state === 'countdown' ? 'ARMED!' : 'READY'), barX, monY + monH - 12);
+
+    // Colorful toggle switches & indicator buttons between left monitor & launch pedestal
+    const switchX = leftX + monW + Math.round(w * 0.025);
+    const swCols = ['#4ade80', '#facc15', '#38bdf8', '#f472b6'];
+    for (let i = 0; i < 4; i++) {
+      const sy = monY + 14 + i * 24;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(switchX, sy, 22, 14);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(switchX, sy, 22, 14);
+      const isOn = i % 2 === 0 || rocket.state !== 'inside_cockpit' || Math.sin(time * 2 + i) > 0;
+      ctx.fillStyle = isOn ? swCols[i] : '#334155';
+      ctx.fillRect(isOn ? switchX + 11 : switchX + 2, sy + 2, 9, 10);
+    }
+
+    // Right Monitor: Sweeping Cyan Radar + Roostria Destination Planet
+    const rightW = Math.round(w * 0.25);
+    const rightX = w - Math.round(w * 0.08) - rightW;
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(rightX, monY, rightW, monH);
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(rightX, monY, rightW, monH);
+
+    const radarX = rightX + rightW * 0.5;
+    const radarY = monY + monH * 0.52;
+    const radarR = Math.min(44, monH * 0.36);
+
+    // Radar concentric rings & crosshair
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.32)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(radarX, radarY, Math.min(34, h * 0.08), 0, Math.PI * 2);
+    ctx.arc(radarX, radarY, radarR, 0, Math.PI * 2);
+    ctx.arc(radarX, radarY, radarR * 0.55, 0, Math.PI * 2);
+    ctx.moveTo(radarX - radarR, radarY);
+    ctx.lineTo(radarX + radarR, radarY);
+    ctx.moveTo(radarX, radarY - radarR);
+    ctx.lineTo(radarX, radarY + radarR);
     ctx.stroke();
+
+    // Sweeping radar beam wedge
+    const sweepAng = (time * (rocket.state === 'blastoff' ? 5 : 2.2)) % (Math.PI * 2);
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(radarX, radarY);
+    ctx.arc(radarX, radarY, radarR, sweepAng - 0.55, sweepAng);
+    ctx.closePath();
+    ctx.fill();
+
+    // Destination planet blip (purple ringed planet)
+    const blipX = radarX + radarR * 0.42;
+    const blipY = radarY - radarR * 0.28;
     ctx.fillStyle = '#c084fc';
     ctx.beginPath();
-    ctx.arc(radarX + 10, radarY - 6, 4 + Math.sin(time * 6), 0, Math.PI * 2);
+    ctx.arc(blipX, blipY, 5 + Math.sin(time * 6) * 0.8, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#67e8f9';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(blipX, blipY, 9, 3, -0.35, 0, Math.PI * 2);
+    ctx.stroke();
 
-    // 5. BIG SHINY RED LAUNCH BUTTON (Right in the middle of the console!)
+    ctx.font = 'bold 9.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e879f9';
+    ctx.fillText('NEXT: WASTELAND', radarX, monY + 14);
+
+    // Physical Throttle Lever next to right monitor
+    const thX = rightX - Math.round(w * 0.042);
+    const thTop = monY + 12;
+    const thH = monH - 28;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(thX - 8, thTop, 16, thH);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(thX - 8, thTop, 16, thH);
+    const leverT = rocket.state === 'blastoff' ? 0.1 : rocket.state === 'countdown' ? 0.42 : 0.82;
+    const leverY = thTop + thH * leverT;
+    ctx.fillStyle = '#f97316';
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 2;
+    ctx.fillRect(thX - 18, leverY - 8, 36, 16);
+    ctx.strokeRect(thX - 18, leverY - 8, 36, 16);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(thX - 12, leverY - 3, 24, 4);
+
+    // 5. Hazard-Striped Launch Pedestal & BIG SHINY RED LAUNCH BUTTON (Center!)
     const btnX = w * 0.5;
     const btnY = h * 0.72;
-    const btnR = Math.min(58, Math.max(40, h * 0.095));
+    const btnR = Math.min(54, Math.max(38, h * 0.09));
 
-    // Metallic recessed bezel
+    // Yellow-and-black caution plate under launch button
+    const plateW = btnR * 2.85;
+    const plateH = btnR * 2.5;
+    const plateX = btnX - plateW / 2;
+    const plateY = btnY - plateH / 2 + 4;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(plateX, plateY, plateW, plateH, 14);
+    ctx.fillStyle = '#facc15';
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = '#09090b';
+    for (let sx = plateX - plateH; sx < plateX + plateW + plateH; sx += 24) {
+      ctx.beginPath();
+      ctx.moveTo(sx, plateY);
+      ctx.lineTo(sx + 10, plateY);
+      ctx.lineTo(sx + 10 - plateH, plateY + plateH);
+      ctx.lineTo(sx - plateH, plateY + plateH);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(plateX, plateY, plateW, plateH, 14);
+    ctx.stroke();
+
+    // Inner dark brushed collar
     ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.arc(btnX, btnY + 6, btnR + 12, 0, Math.PI * 2);
+    ctx.arc(btnX, btnY + 4, btnR + 12, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeStyle = '#cbd5e1';
     ctx.lineWidth = 3;
     ctx.stroke();
 
     // Button glow ring
     const btnGlow = 0.5 + 0.4 * Math.sin(rocket.buttonFlash);
     if (!rocket.buttonPressed) {
-      ctx.fillStyle = `rgba(239, 68, 68, ${(btnGlow * 0.45).toFixed(2)})`;
+      ctx.fillStyle = `rgba(239, 68, 68, ${(btnGlow * 0.48).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(btnX, btnY, btnR + 18, 0, Math.PI * 2);
       ctx.fill();
@@ -26875,7 +27164,11 @@ export class GameRenderer {
     ctx.beginPath();
     ctx.arc(btnX, btnY + 8, btnR, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = rocket.buttonPressed ? '#dc2626' : '#ef4444';
+    const btnGrad = ctx.createRadialGradient(btnX - btnR * 0.25, btnY + pressOffset - btnR * 0.25, 4, btnX, btnY + pressOffset, btnR);
+    btnGrad.addColorStop(0, rocket.buttonPressed ? '#f87171' : '#fca5a5');
+    btnGrad.addColorStop(0.45, rocket.buttonPressed ? '#dc2626' : '#ef4444');
+    btnGrad.addColorStop(1, '#991b1b');
+    ctx.fillStyle = btnGrad;
     ctx.beginPath();
     ctx.arc(btnX, btnY + pressOffset, btnR, 0, Math.PI * 2);
     ctx.fill();
@@ -26884,9 +27177,9 @@ export class GameRenderer {
     ctx.stroke();
 
     // Specular highlight
-    ctx.fillStyle = 'rgba(254, 202, 202, 0.55)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
     ctx.beginPath();
-    ctx.ellipse(btnX - btnR * 0.25, btnY + pressOffset - btnR * 0.3, btnR * 0.32, btnR * 0.16, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(btnX - btnR * 0.25, btnY + pressOffset - btnR * 0.3, btnR * 0.32, btnR * 0.14, -0.45, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.font = 'bold 14px monospace';
@@ -26897,14 +27190,14 @@ export class GameRenderer {
     // 6. Big Center Prompt / Countdown / Blastoff Banner!
     ctx.textAlign = 'center';
     if (rocket.state === 'inside_cockpit') {
-      ctx.font = 'bold 16px monospace';
-      ctx.fillStyle = 'rgba(9, 9, 11, 0.85)';
-      ctx.fillRect(w * 0.5 - 205, h * 0.24 - 22, 410, 42);
-      ctx.strokeStyle = '#ef4444';
+      ctx.font = 'bold 15px monospace';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(w * 0.5 - 208, h * 0.23 - 22, 416, 42);
+      ctx.strokeStyle = '#f97316';
       ctx.lineWidth = 3;
-      ctx.strokeRect(w * 0.5 - 205, h * 0.24 - 22, 410, 42);
+      ctx.strokeRect(w * 0.5 - 208, h * 0.23 - 22, 416, 42);
       ctx.fillStyle = '#fef08a';
-      ctx.fillText('PRESS RED BUTTON (CLICK / X / SPACE)', w * 0.5, h * 0.24 + 5);
+      ctx.fillText('PRESS RED BUTTON (CLICK / X / SPACE)', w * 0.5, h * 0.23 + 4);
     } else if (rocket.state === 'countdown') {
       const countNum = Math.max(1, Math.ceil(rocket.countdownTimer));
       ctx.font = 'bold 84px monospace';
@@ -27069,27 +27362,80 @@ export class GameRenderer {
       }
     }
 
+    // Distant glowing alien space plants silhouetted along the far ridge (Levels 47-60)
+    const spacePlantKinds: Array<'alien_crystal_bark' | 'alien_umbrella_tendril' | 'alien_spiral_bulb'> = [
+      'alien_crystal_bark',
+      'alien_umbrella_tendril',
+      'alien_spiral_bulb',
+    ];
+    for (let i = 0; i < 8; i++) {
+      const fx = (((i * 215) - camera.x * 0.1) % (w + 220) + (w + 220)) % (w + 220) - 90;
+      const wx = fx + camera.x * 0.1;
+      const fy = h - 185 + Math.sin(wx * 0.003) * 28 + Math.cos(wx * 0.009) * 14;
+      const kind = spacePlantKinds[(i + 1) % spacePlantKinds.length];
+      ctx.save();
+      ctx.translate(fx, fy + 10);
+      ctx.globalAlpha = 0.85;
+      this.drawPlantSprite(ctx, kind, time + i * 0.55, 1.35 + (i % 2) * 0.25, (i + 1) % 3, false);
+      ctx.restore();
+    }
+
     // 5. Midground Cracked Wasteland Mesa Hills
     ctx.fillStyle = '#251e3d';
     ctx.beginPath();
     ctx.moveTo(0, h);
     for (let x = 0; x <= w; x += 20) {
       const wx = x + camera.x * 0.25;
-      const my = h - 120 + Math.sin(wx * 0.0045 + 1.5) * 24;
+      const my = h - 126 + Math.sin(wx * 0.0045 + 1.5) * 20;
       ctx.lineTo(x, my);
     }
     ctx.lineTo(w, h);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(103, 232, 249, 0.22)';
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.28)';
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    // Tall, bright bioluminescent space plants towering across the Roostria background (clearly above y=440 ground!)
+    const plantStride = 118;
+    const firstP = Math.floor((camera.x * 0.25 - 100) / plantStride);
+    const lastP = Math.ceil((camera.x * 0.25 + w + 100) / plantStride);
+    for (let idx = firstP; idx <= lastP; idx++) {
+      const wx = idx * plantStride + ((Math.abs(idx * 37) % 34) - 17);
+      const px = wx - camera.x * 0.25;
+      const py = h - 126 + Math.sin(wx * 0.0045 + 1.5) * 20;
+      const mod = ((idx % 3) + 3) % 3;
+      const kind = spacePlantKinds[mod];
+      const sc = 1.48 + (Math.abs(idx) % 3) * 0.2;
+      const glowCol =
+        mod === 0 ? 'rgba(168, 85, 247, 0.22)' : mod === 1 ? 'rgba(34, 211, 238, 0.22)' : 'rgba(74, 222, 128, 0.2)';
+      // Soft ambient neon glow halo behind each background space plant
+      ctx.fillStyle = glowCol;
+      ctx.beginPath();
+      ctx.arc(px, py - 42 * (sc / 1.5), 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(px, py + 12);
+      this.drawPlantSprite(ctx, kind, time + idx * 0.65, sc, Math.abs(idx) % 3, false);
+      ctx.restore();
+    }
+
+    // Floating bioluminescent alien spores rising from the space plants
+    for (let sp = 0; sp < 14; sp++) {
+      const spx = (((sp * 139 + time * (9 + (sp % 3) * 4)) - camera.x * 0.2) % (w + 60) + (w + 60)) % (w + 60) - 30;
+      const spy = h - 220 + ((sp * 31) % 130) + Math.sin(time * 2.1 + sp) * 10;
+      const a = 0.35 + 0.4 * Math.sin(time * 2.5 + sp * 1.3);
+      ctx.fillStyle = sp % 3 === 0 ? `rgba(192, 132, 252, ${a.toFixed(2)})` : sp % 3 === 1 ? `rgba(34, 211, 238, ${a.toFixed(2)})` : `rgba(74, 222, 128, ${a.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(spx, spy, sp % 4 === 0 ? 3 : 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Soft eerie horizon mist band
     const mistGrad = this.getCachedLinearGrad(
       `waste_mist_${h}`,
       0, h - 160, 0, h,
-      [[0, 'rgba(34, 211, 238, 0)'], [1, 'rgba(103, 232, 249, 0.1)']]
+      [[0, 'rgba(34, 211, 238, 0)'], [1, 'rgba(103, 232, 249, 0.08)']]
     );
     ctx.fillStyle = mistGrad;
     ctx.fillRect(0, h - 160, w, 160);

@@ -4080,6 +4080,22 @@ export class GameEngine {
           });
         }
 
+        // World 9 (The Swamp Lands): Crashing into the sides or front of any mangrove mudbank island wrecks the raft instantly!
+        if (this.level.theme === 'swamp' && this.level.swampIslands && this.level.swampIslands.length > 0) {
+          const raftLeft = raft.x + 14;
+          const raftRight = raft.x + raft.width - 14;
+          const raftTop = raft.y + 3;
+          for (const isl of this.level.swampIslands) {
+            const islLeft = isl.x + 12;
+            const islRight = isl.x + isl.width - 12;
+            const islBottom = isl.y + isl.height - 4;
+            if (raftRight > islLeft && raftLeft < islRight && raftTop < islBottom) {
+              this.handleRaftMangroveCrash(raft, waterLevelY, isl);
+              return;
+            }
+          }
+        }
+
         // Check Sea Rock collisions (rocks crumble away on impact & damage the raft!)
         if (this.level.seaRocks) {
           for (const rock of this.level.seaRocks) {
@@ -8840,6 +8856,80 @@ export class GameEngine {
     this.startDeathAnimation('raft_drown', 'falling', 0);
   }
 
+  private handleRaftMangroveCrash(
+    raft: CoastalRaft,
+    waterLevelY: number,
+    island: { x: number; y: number; width: number; height: number }
+  ) {
+    if (this.player.isDying) return;
+    // Instant lethal crash — bypasses the Phoenix Feather upgrade completely!
+    raft.health = 0;
+    raft.state = 'broken';
+    raft.vx = 0;
+    raft.vy = 0;
+    this.player.onRaft = false;
+    this.tookDamageThisLevel = true;
+    this.player.health = 0;
+    this.player.vx = 0;
+    this.player.vy = 0;
+
+    const cx = raft.x + raft.width * 0.5;
+    const cy = Math.min(waterLevelY, raft.y + 4);
+    const islCx = island.x + island.width * 0.5;
+    const knockDir = cx < islCx ? -1 : 1;
+
+    // 1. Flying shattered wooden raft planks & splinters
+    for (let i = 0; i < 22; i++) {
+      this.particles.push({
+        x: cx + (Math.random() - 0.5) * raft.width * 0.9,
+        y: cy + (Math.random() - 0.5) * 12,
+        vx: knockDir * (35 + Math.random() * 145) + (Math.random() - 0.5) * 90,
+        vy: -90 - Math.random() * 145,
+        size: 3.5 + Math.random() * 4,
+        color: i % 3 === 0 ? '#78350f' : i % 3 === 1 ? '#b45309' : '#fde68a',
+        life: 0.85,
+        maxLife: 0.85,
+        gravity: 340,
+      });
+    }
+    // 2. Mangrove leaves & mudbank clods tossed upward on impact
+    for (let i = 0; i < 16; i++) {
+      const isLeaf = i < 10;
+      this.particles.push({
+        x: cx + (Math.random() - 0.5) * 60,
+        y: Math.max(island.y + 8, cy - 8),
+        vx: (Math.random() - 0.5) * 170,
+        vy: isLeaf ? (-65 - Math.random() * 85) : (-85 - Math.random() * 100),
+        size: isLeaf ? (3.5 + Math.random() * 2.5) : (4 + Math.random() * 3),
+        color: isLeaf ? (i % 2 === 0 ? '#4ade80' : '#15803d') : (i % 2 === 0 ? '#4a3019' : '#6b4726'),
+        life: isLeaf ? 1.05 : 0.72,
+        maxLife: isLeaf ? 1.05 : 0.72,
+        gravity: isLeaf ? 75 : 320,
+      });
+    }
+    // 3. Bayou foam splash ring
+    for (let i = 0; i < 14; i++) {
+      this.particles.push({
+        x: cx + (Math.random() - 0.5) * 70,
+        y: cy + 6,
+        vx: (Math.random() - 0.5) * 185,
+        vy: -55 - Math.random() * 90,
+        size: 3.2 + Math.random() * 2.5,
+        color: i % 2 === 0 ? '#ecfccb' : '#84cc16',
+        life: 0.58,
+        maxLife: 0.58,
+        gravity: 250,
+      });
+    }
+
+    audio.playRockCrunch();
+    audio.playHurt();
+    this.triggerScreenShake(12, 0.44);
+    this.addFloatingText('CRASH! MANGROVE WRECK!', cx, cy - 36, '#a3e635');
+    this.callbacks.onStatsUpdate(0, this.coinsEarnedThisLevel, this.player.stage);
+    this.startDeathAnimation('raft_crash', 'squashed', knockDir);
+  }
+
   public takeDamage(
     amount: number,
     dir: number,
@@ -8949,21 +9039,41 @@ export class GameEngine {
     this.triggerScreenShake(7.5, 0.26);
     this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
 
-    // Burst of trailing feathers soaring up from the abyss!
+    const isCoastNoRaftWaterDrop = this.level.theme === 'coast' && !this.player.onRaft;
+    const isRoostriaVoidFall = this.level.theme === 'roostria' || this.level.theme === 'wasteland';
+
+    // Burst of trailing feathers (or water splashes & drowning bubbles on Peckerin Coast!)
     const edgeX = this.player.x + this.player.width / 2;
-    const edgeY = this.level.worldHeight - 8;
+    const edgeY = isCoastNoRaftWaterDrop
+      ? Math.max(this.level.waterLevelY ?? 385, this.level.worldHeight - 40)
+      : this.level.worldHeight - 8;
     for (let i = 0; i < 16; i++) {
-      this.particles.push({
-        x: edgeX + (Math.random() - 0.5) * 28,
-        y: edgeY,
-        vx: (Math.random() - 0.5) * 140,
-        vy: -130 - Math.random() * 150,
-        size: 3.5 + Math.random() * 2,
-        color: i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#fef08a' : '#f5d0fe',
-        life: 0.65,
-        maxLife: 0.65,
-        gravity: 160,
-      });
+      if (isCoastNoRaftWaterDrop) {
+        const isBubble = i >= 10;
+        this.particles.push({
+          x: edgeX + (Math.random() - 0.5) * 38,
+          y: edgeY,
+          vx: (Math.random() - 0.5) * (isBubble ? 44 : 160),
+          vy: isBubble ? (-55 - Math.random() * 65) : (-110 - Math.random() * 120),
+          size: isBubble ? (2.5 + Math.random() * 3) : (3.5 + Math.random() * 2.5),
+          color: isBubble ? '#bae6fd' : (i % 2 === 0 ? '#ffffff' : '#38bdf8'),
+          life: isBubble ? 0.9 : 0.55,
+          maxLife: isBubble ? 0.9 : 0.55,
+          gravity: isBubble ? -35 : 260,
+        });
+      } else {
+        this.particles.push({
+          x: edgeX + (Math.random() - 0.5) * 28,
+          y: edgeY,
+          vx: (Math.random() - 0.5) * 140,
+          vy: -130 - Math.random() * 150,
+          size: 3.5 + Math.random() * 2,
+          color: i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? (isRoostriaVoidFall ? '#818cf8' : '#fef08a') : (isRoostriaVoidFall ? '#c084fc' : '#f5d0fe'),
+          life: 0.65,
+          maxLife: 0.65,
+          gravity: 160,
+        });
+      }
     }
 
     if (this.player.health <= 0) {
@@ -8976,6 +9086,14 @@ export class GameEngine {
         audio.playEvolution();
         this.addFloatingText('★ PHOENIX FEATHER REVIVAL! FULL HEALTH! ★', this.player.x + this.player.width / 2, edgeY - 40, '#facc15');
         this.callbacks.onStatsUpdate(this.player.health, this.coinsEarnedThisLevel, this.player.stage);
+      } else if (isCoastNoRaftWaterDrop) {
+        this.addFloatingText('SPLASH! DROWNING!', edgeX, edgeY - 36, '#38bdf8');
+        this.startDeathAnimation('raft_drown', 'falling', 0);
+        return;
+      } else if (isRoostriaVoidFall) {
+        this.addFloatingText('FELL INTO THE VOID!', edgeX, edgeY - 36, '#818cf8');
+        this.startDeathAnimation('roostria_void', 'falling', 0);
+        return;
       } else {
         this.addFloatingText('SQUAAAWK!', edgeX, edgeY - 36, '#e879f9');
         this.startDeathAnimation('pit', 'falling', 0);

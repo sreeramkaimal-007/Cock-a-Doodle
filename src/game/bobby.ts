@@ -1,6 +1,6 @@
 import { BobbyEarningsState, BobbyPelletType } from './types';
 
-export const BOBBY_RESTOCK_MS = 5 * 60 * 1000; // 5 minutes
+export const BOBBY_RESTOCK_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 export interface BobbyPelletSpec {
   id: BobbyPelletType;
@@ -90,7 +90,7 @@ export function rollBobbyStock(isInitial = false): Record<BobbyPelletType, numbe
       enchanting: enchRoll < 0.08 ? 2 : enchRoll < 0.30 ? 1 : 0,
     };
   }
-  // Restock every 5 minutes: sometimes up to 5 regular, up to 3 exotic, rare 1 or 2 enchanting
+  // Restock every 2 hours: sometimes up to 5 regular, up to 3 exotic, rare 1 or 2 enchanting
   const regRoll = Math.random();
   const regular = regRoll < 0.55 ? 5 : regRoll < 0.85 ? randInt(3, 4) : randInt(2, 4);
   const exoRoll = Math.random();
@@ -172,8 +172,12 @@ export function rollPelletReward(type: BobbyPelletType): number {
 
 export function formatRestockCountdown(nextRestockAt: number, now: number): string {
   const remSec = Math.max(0, Math.ceil((nextRestockAt - now) / 1000));
-  const mins = Math.floor(remSec / 60);
+  const hours = Math.floor(remSec / 3600);
+  const mins = Math.floor((remSec % 3600) / 60);
   const secs = remSec % 60;
+  if (hours > 0) {
+    return `${hours}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
@@ -187,7 +191,7 @@ export const BOBBY_LINES = {
   idle: [
     'I’m not fat. I’m coin-dense.',
     'Drag a bag to my bowl already.',
-    'Restock’s every 5 minutes. Watch closely.',
+    'Restock’s every 2 hours. Watch closely.',
     'Enchanting pellets? Now THOSE sparkle.',
     'Don’t stare at my feet. Feed me.',
   ],
@@ -243,7 +247,7 @@ export const BOBBY_LINES = {
     'One bowl at a time, turbo.',
   ],
   noStock: [
-    'Shelf’s dry. Wait for the 5-min restock!',
+    'Shelf’s dry. Wait for the 2-hour restock!',
     'Out of stock! Check back soon.',
   ],
   noCoins: [
@@ -255,14 +259,14 @@ export const BOBBY_LINES = {
     'DING! Restock arrived!',
   ],
   leaving: [
-    'Sold out! I’m outta this chair—see ya in 5!',
+    'Sold out! I’m outta this chair—see ya in 2 hours!',
     'No pellets left? Catch me napping out back!',
     'Empty shelves, empty belly. Be right back!',
-    'Restock time! Call me in 5 minutes, pal.',
+    'Restock time! Call me in 2 hours, pal.',
   ],
   returning: [
     'I’m back!! Missed this chair. Got coins?',
-    'Five minutes up! Fresh pellets on the menu!',
+    'Two hours up! Fresh pellets on the menu!',
     'Waddle waddle—Bobby has returned!',
     'Alright, I’m back in my seat. Feed me!',
   ],
