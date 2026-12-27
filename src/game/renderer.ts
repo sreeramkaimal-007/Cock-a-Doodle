@@ -46,6 +46,7 @@ export class GameRenderer {
   private stampsBuiltThisFrame: number = 0;
   private isInsideOutline: boolean = false;
   private lastRenderTime: number = 0;
+  public disableGore: boolean = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -608,6 +609,18 @@ export class GameRenderer {
       const worldX = tx + camera.x * 0.25;
       const ty = h - 145 + Math.sin(worldX * 0.004 + 1.5) * 35;
 
+      const isAmbushLevel = levelId === 19 && !isBossDefeated;
+      const hasMonkey = i % 2 === 0 || i === 3;
+      const snakePeriod = 9.2;
+      const snakePhase = (time + i * 2.75) % snakePeriod;
+      const snakeSide: 1 | -1 = i % 2 === 0 ? 1 : -1;
+      const isMonkeyEatenBySnake = isAmbushLevel && hasMonkey && snakePhase >= 5.38 && snakePhase <= 8.55;
+
+      // Level 19: Ambush snake coils hidden BEHIND the jungle palm trunk!
+      if (isAmbushLevel && hasMonkey) {
+        this.renderJungleAmbushSnake(tx, ty, time, i, snakePhase, snakeSide, 'back');
+      }
+
       // Exact Bestiary Canopy Jungle Palm
       ctx.save();
       ctx.translate(tx, ty + 10);
@@ -624,12 +637,18 @@ export class GameRenderer {
       ctx.restore();
 
       // MONKEYS & BABY MONKEYS: Squeak in trees, climb down to walk/rest/eat bananas, and climb back up!
-      if (i % 2 === 0 || i === 3) {
+      if (hasMonkey) {
         const isScared = levelId === 19 && !isBossDefeated;
         const hasBaby = i === 0 || i === 3 || i === 4;
 
         if (isScared || isCheering) {
-          this.renderJungleMonkey(tx, ty - 22, time, isScared, i, isCheering, i % 4);
+          if (!isMonkeyEatenBySnake) {
+            // In Level 19, scared monkey glances at danger & grips branch with visible perched legs!
+            this.renderJungleMonkey(tx, ty - 22, time, isScared, i, isCheering, i % 4, {
+              activity: 'squeak',
+              keepBanana: isScared,
+            });
+          }
           if (hasBaby) {
             const babyOffsetX = (i % 2 === 0) ? -14 : 14;
             this.renderJungleMonkey(tx + babyOffsetX, ty - 16, time + 0.4, isScared, i + 1, isCheering, i % 4, {
@@ -736,6 +755,11 @@ export class GameRenderer {
           }
         }
       }
+
+      // Level 19: Ambush snake head peeking around trunk, lunging to catch & eat the monkey, and blood drips!
+      if (isAmbushLevel && hasMonkey) {
+        this.renderJungleAmbushSnake(tx, ty, time, i, snakePhase, snakeSide, 'front');
+      }
     }
 
     // In Level 19 (Last level of World 4): Foxes are chasing the monkeys in the background (stops upon defeat!)
@@ -798,6 +822,8 @@ export class GameRenderer {
       skipBranchOffset?: boolean;
       scale?: number;
       hideChirpText?: boolean;
+      isRunning?: boolean;
+      keepBanana?: boolean;
     }
   ) {
     const ctx = this.ctx;
@@ -814,7 +840,7 @@ export class GameRenderer {
       const frameIdx = Math.floor((((cycleTime % 1.2) + 1.2) % 1.2) / 0.1);
       const qTime = frameIdx * 0.1;
       const vKey = variantIndex !== undefined ? Math.abs(variantIndex) % 4 : Math.abs(treeIndex) % 4;
-      const baseKey = `monkey_${options?.isBaby ? 1 : 0}_${options?.activity || 'squeak'}_${options?.facingDir || 1}_${isScared ? 1 : 0}_${isCheering ? 1 : 0}_${vKey}_${Math.round(s * 6)}_${options?.skipBranchOffset ? 1 : 0}`;
+      const baseKey = `monkey_${options?.isBaby ? 1 : 0}_${options?.activity || 'squeak'}_${options?.facingDir || 1}_${isScared ? 1 : 0}_${isCheering ? 1 : 0}_${vKey}_${Math.round(s * 6)}_${options?.skipBranchOffset ? 1 : 0}_${options?.isRunning ? 1 : 0}_${options?.keepBanana ? 1 : 0}`;
       const bobY = Math.sin(time * (isScared ? 14 : 5.5) + treeIndex * 1.7) * (isScared ? 1.8 : 1.0);
       ctx.translate(0, bobY);
       this.drawCyclicOutlinedStamp(
@@ -874,6 +900,8 @@ export class GameRenderer {
       skipBranchOffset?: boolean;
       scale?: number;
       hideChirpText?: boolean;
+      isRunning?: boolean;
+      keepBanana?: boolean;
     }
   ) {
     const ctx = this.ctx;
@@ -967,41 +995,99 @@ export class GameRenderer {
     ctx.ellipse(2.1, 1.3, 4.2, activity === 'rest' ? 5.3 : 6.4, torsoTilt * 0.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Feet / Legs adapted to current activity
-    if (!isScared && !isCheering && activity === 'walk') {
-      const stride = Math.sin(time * 10 + treeIndex) * 4.2;
+    // Articulated Shaded Primate Legs (upper thigh, bent knee, lower shin & grasping foot/toes)
+    const drawMonkeyLeg = (
+      hipX: number,
+      hipY: number,
+      kneeX: number,
+      kneeY: number,
+      footX: number,
+      footY: number,
+      isBack: boolean
+    ) => {
+      const lw = isBaby ? 2.8 : 3.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Outer fur dark rim
       ctx.strokeStyle = p.furDark;
-      ctx.lineWidth = 2.8;
+      ctx.lineWidth = lw + 1.0;
       ctx.beginPath();
-      ctx.moveTo(-2, 6);
-      ctx.lineTo(-3 - stride, 10.5);
-      ctx.moveTo(2.5, 6);
-      ctx.lineTo(3.5 + stride, 10.5);
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY);
       ctx.stroke();
+      // Main fur fill
+      ctx.strokeStyle = isBack ? p.furDark : p.fur;
+      ctx.lineWidth = lw - 0.3;
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY);
+      ctx.stroke();
+      // Sunlit front highlight on near leg
+      if (!isBack) {
+        ctx.strokeStyle = p.furLight;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(hipX + 0.5, hipY);
+        ctx.lineTo(kneeX + 0.6, kneeY - 0.4);
+        ctx.stroke();
+      }
+      // Grasping primate foot with pale pad & tiny toes
+      ctx.fillStyle = p.furDark;
+      ctx.beginPath();
+      ctx.ellipse(footX + 1.2, footY + 0.5, 3.3, 1.85, 0.08, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = p.face;
       ctx.beginPath();
-      ctx.ellipse(-3 - stride, 10.7, 2.5, 1.4, 0, 0, Math.PI * 2);
-      ctx.ellipse(3.5 + stride, 10.7, 2.5, 1.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(footX + 1.6, footY + 0.4, 2.4, 1.25, 0.08, 0, Math.PI * 2);
       ctx.fill();
+      // Tiny toe notches
+      ctx.fillStyle = p.furDark;
+      ctx.fillRect(footX + 3.0, footY - 0.2, 0.7, 1.3);
+      ctx.fillRect(footX + 1.8, footY + 0.1, 0.7, 1.2);
+    };
+
+    const isRunningNow = Boolean(options?.isRunning || (isScared && activity === 'walk'));
+    if (isRunningNow) {
+      // Fast dynamic pumping running legs with wide bent-knee stride!
+      const runPhase = time * 18 + treeIndex * 1.4;
+      const swingA = Math.sin(runPhase);
+      const liftA = Math.max(0, Math.cos(runPhase));
+      const swingB = Math.sin(runPhase + Math.PI);
+      const liftB = Math.max(0, Math.cos(runPhase + Math.PI));
+      // Far leg
+      drawMonkeyLeg(-1.8, 5.2, -1.8 + swingB * 5.4, 9.2 - liftB * 2.5, -2.6 + swingB * 8.6, 13.8 - liftB * 4.4, true);
+      // Near leg
+      drawMonkeyLeg(2.2, 5.2, 2.2 + swingA * 5.6, 9.2 - liftA * 2.8, 1.5 + swingA * 8.8, 13.8 - liftA * 4.6, false);
+    } else if (!isScared && !isCheering && activity === 'walk') {
+      // Natural alternating walking legs with clear knee bends
+      const walkPhase = time * 10 + treeIndex;
+      const strideA = Math.sin(walkPhase);
+      const liftA = Math.max(0, Math.cos(walkPhase));
+      const strideB = Math.sin(walkPhase + Math.PI);
+      const liftB = Math.max(0, Math.cos(walkPhase + Math.PI));
+      drawMonkeyLeg(-1.8, 5.5, -1.5 + strideB * 3.8, 9.5 - liftB * 1.5, -2.2 + strideB * 5.8, 13.4 - liftB * 2.6, true);
+      drawMonkeyLeg(2.2, 5.5, 2.5 + strideA * 3.8, 9.5 - liftA * 1.5, 2.0 + strideA * 5.8, 13.4 - liftA * 2.6, false);
     } else if (!isScared && !isCheering && activity === 'climb') {
-      const climbLeg = Math.sin(time * 11 + treeIndex) * 3.5;
-      ctx.fillStyle = p.furDark;
-      ctx.beginPath();
-      ctx.ellipse(-2.5, 7.5 + climbLeg, 3.1, 1.9, 0.2, 0, Math.PI * 2);
-      ctx.ellipse(3, 7.5 - climbLeg, 3.1, 1.9, -0.2, 0, Math.PI * 2);
-      ctx.fill();
+      // Alternating knee-up climbing legs hugging the tree trunk
+      const climbPhase = Math.sin(time * 11 + treeIndex);
+      drawMonkeyLeg(-2.2, 5.0, -5.2, 7.6 + climbPhase * 2.2, -2.8, 11.4 + climbPhase * 3.2, true);
+      drawMonkeyLeg(2.6, 5.0, 5.8, 7.6 - climbPhase * 2.2, 3.2, 11.4 - climbPhase * 3.2, false);
     } else if (!isScared && !isCheering && activity === 'rest') {
-      ctx.fillStyle = p.furDark;
-      ctx.beginPath();
-      ctx.ellipse(-1, 7.2, 4.3, 2.3, 0.1, 0, Math.PI * 2);
-      ctx.ellipse(4.2, 7.2, 3.8, 2.1, -0.1, 0, Math.PI * 2);
-      ctx.fill();
+      // Relaxed bent legs tucked neatly on the ridge
+      drawMonkeyLeg(-2.2, 5.2, -5.0, 7.4, -1.4, 9.2, true);
+      drawMonkeyLeg(2.4, 5.2, 5.4, 7.4, 3.8, 9.2, false);
+    } else if (isCheering) {
+      // Happy kicking legs up in the tree top!
+      const kick = Math.sin(time * 14 + treeIndex) * 2.4;
+      drawMonkeyLeg(-2.4, 5.4, -4.6, 9.0 + kick * 0.4, -3.2, 12.6 + kick, true);
+      drawMonkeyLeg(2.6, 5.4, 4.8, 9.0 - kick * 0.4, 3.6, 12.6 - kick, false);
     } else {
-      ctx.fillStyle = p.furDark;
-      ctx.beginPath();
-      ctx.ellipse(-2.5, 8.8, 3.3, 1.9, 0.1, 0, Math.PI * 2);
-      ctx.ellipse(3, 8.8, 3.3, 1.9, -0.1, 0, Math.PI * 2);
-      ctx.fill();
+      // Perched/dangling legs on the tree top (squeak, scared on branch, or eating)!
+      const sway = Math.sin(time * (isScared ? 16 : 4.5) + treeIndex) * (isScared ? 2.2 : 1.1);
+      drawMonkeyLeg(-2.4, 5.4, -4.4 + sway * 0.3, 9.0, -3.2 + sway, 13.0, true);
+      drawMonkeyLeg(2.6, 5.4, 4.8 - sway * 0.3, 9.0, 3.8 - sway, 13.0, false);
     }
 
     // 3. Expressive Storybook Primate Head, Cheek Tufts & Fluffy Crown
@@ -1242,27 +1328,67 @@ export class GameRenderer {
       }
       ctx.restore();
     } else if (isScared) {
+      const holdBanana = Boolean(options?.keepBanana || options?.isRunning);
       const armWave = Math.sin(time * 25 + treeIndex) * 3;
       ctx.strokeStyle = p.fur;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-4, -4);
-      ctx.lineTo(-8 + armWave, -14);
-      ctx.moveTo(4, -4);
-      ctx.lineTo(8 - armWave, -14);
-      ctx.stroke();
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      if (holdBanana) {
+        // Back arm pumping/flailing in panic while front arm holds the banana tight!
+        ctx.beginPath();
+        ctx.moveTo(-4, -3.5);
+        ctx.lineTo(-9 + armWave * 0.8, -11.5);
+        ctx.moveTo(3.5, -2.5);
+        ctx.lineTo(8.5, -4.5);
+        ctx.stroke();
 
-      // Dropped banana tumbling down
-      const tumbleY = (time * 60 + treeIndex * 20) % 45;
-      ctx.save();
-      ctx.translate(0, tumbleY);
-      ctx.rotate(time * 8);
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(0, 0, 4, 0.4, 2.2);
-      ctx.stroke();
-      ctx.restore();
+        // Tightly gripped bright yellow banana (NEVER dropped while fleeing!)
+        ctx.save();
+        ctx.translate(9.5, -5.2);
+        ctx.rotate(-0.35 + Math.sin(time * 16 + treeIndex) * 0.12);
+        ctx.strokeStyle = '#713f12';
+        ctx.lineWidth = 3.8;
+        ctx.beginPath();
+        ctx.arc(0, 1, 4.5, 0.4, 2.35);
+        ctx.stroke();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 1, 4.5, 0.4, 2.35);
+        ctx.stroke();
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.arc(3.8, -0.2, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-3.6, 3.6, 1.4, 1.4);
+        ctx.restore();
+
+        // Hand wrapped snugly around the banana
+        ctx.fillStyle = p.face;
+        ctx.beginPath();
+        ctx.arc(8.5, -4.3, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(-4, -4);
+        ctx.lineTo(-8 + armWave, -14);
+        ctx.moveTo(4, -4);
+        ctx.lineTo(8 - armWave, -14);
+        ctx.stroke();
+
+        // Dropped banana tumbling down (only when startled in-place without keepBanana)
+        const tumbleY = (time * 60 + treeIndex * 20) % 45;
+        ctx.save();
+        ctx.translate(0, tumbleY);
+        ctx.rotate(time * 8);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0.4, 2.2);
+        ctx.stroke();
+        ctx.restore();
+      }
     } else if (activity === 'squeak') {
       // One paw perched, one paw waving playfully while squeaking in the tree!
       const wave = Math.sin(time * 10 + treeIndex) * 2.5;
@@ -1409,6 +1535,8 @@ export class GameRenderer {
         facingDir: 1,
         skipBranchOffset: true,
         hideChirpText: true,
+        isRunning: true,
+        keepBanana: true,
       });
 
       // Flying panic sweat drops & "EEK!" tag
@@ -1464,13 +1592,17 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 3. Comic Chase Scuffle Cloud with Multi-Color Monkey Fur Tufts!
+    // 3. Comic Chase Scuffle Cloud with Multi-Color Monkey Fur Tufts + Realistic Blood!
     if (isPouncing) {
       const caughtCoat = monkeyCoats[(cycleNum) % monkeyCoats.length];
       const scuffleX = (((time * 130 + 62) - (camera.x * 0.25)) % (w + 200)) - 80;
       if (scuffleX >= -70 && scuffleX <= w + 70) {
         const worldX = scuffleX + camera.x * 0.25;
         const baseY = h - 145 + Math.sin(worldX * 0.004 + 1.5) * 35;
+        const catchProgress = Math.max(0, Math.min(1, (cycleTime - 5.2) / 1.8));
+        // Realistic crimson blood pool & splatter beneath the fox catching the monkey
+        this.drawWildlifeBloodSplat(ctx, scuffleX, baseY + 10, time, cycleNum * 17 + 3, 1.18, Math.min(1, catchProgress * 2.4), false);
+
         ctx.save();
         ctx.translate(scuffleX, baseY - 12);
         const pulse = 1 + Math.sin(time * 14) * 0.14;
@@ -1499,8 +1631,417 @@ export class GameRenderer {
           2.0
         );
         ctx.restore();
+        this.drawWildlifeBloodBurst(ctx, scuffleX, baseY - 14, catchProgress, cycleNum * 13 + 7, 1.25);
       }
     }
+  }
+
+  // Realistic layered wildlife blood pool & scattered splatter droplets (respects disableGore toggle)
+  private drawWildlifeBloodSplat(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    _time: number,
+    seed: number,
+    scale: number = 1.0,
+    alpha: number = 1.0,
+    onSnow: boolean = false
+  ) {
+    if (this.disableGore || alpha <= 0.02) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+    // Soft absorbed crimson soak halo on crisp white snow
+    if (onSnow) {
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 30 * scale, 10.5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Coagulated dark rim
+    ctx.fillStyle = '#450a0a';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 22 * scale, 6.8 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + ((seed * 1.7 + i * 2.3) % 0.6) - 0.3;
+      const dist = (10 + ((seed + i * 19) % 12)) * scale;
+      const rx = (6 + ((seed + i * 7) % 6)) * scale;
+      const ry = (2.6 + ((seed + i * 5) % 2.2)) * scale;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * dist, Math.sin(a) * dist * 0.32, rx, ry, (i - 3) * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Deep venous crimson pool
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath();
+    ctx.ellipse(0, -0.4, 20 * scale, 5.8 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + ((seed * 1.7 + i * 2.3) % 0.6) - 0.3;
+      const dist = (9.5 + ((seed + i * 19) % 12)) * scale;
+      const rx = (5.2 + ((seed + i * 7) % 5.5)) * scale;
+      const ry = (2.1 + ((seed + i * 5) % 2.0)) * scale;
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * dist, Math.sin(a) * dist * 0.3 - 0.3, rx, ry, (i - 3) * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Fresh glistening arterial red mid-layer
+    ctx.fillStyle = '#dc2626';
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.85));
+    ctx.beginPath();
+    ctx.ellipse(-2 * scale, -0.8, 13 * scale, 3.8 * scale, -0.04, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wet specular highlight
+    ctx.fillStyle = '#fca5a5';
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.55));
+    ctx.beginPath();
+    ctx.ellipse(-5 * scale, -1.6, 5.8 * scale, 1.35 * scale, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Organic outer droplets & streaks
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha * 0.92));
+    for (let d = 0; d < 9; d++) {
+      const a = ((seed * 0.9 + d * 2.399) % (Math.PI * 2));
+      const dist = (18 + ((seed * 3 + d * 17) % 18)) * scale;
+      const dr = (1.5 + ((seed + d * 11) % 2.2)) * scale;
+      const dx = Math.cos(a) * dist;
+      const dy = Math.sin(a) * dist * 0.34;
+      ctx.fillStyle = '#450a0a';
+      ctx.beginPath();
+      ctx.ellipse(dx, dy, dr + 0.6, (dr + 0.6) * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = d % 3 === 0 ? '#dc2626' : '#b91c1c';
+      ctx.beginPath();
+      ctx.ellipse(dx, dy - 0.15, dr, dr * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // Dynamic airborne crimson droplet burst at predator-prey catch impact (respects disableGore toggle)
+  private drawWildlifeBloodBurst(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    progress: number,
+    seed: number,
+    scale: number = 1.0
+  ) {
+    if (this.disableGore || progress <= 0 || progress >= 0.85) return;
+    const t = progress / 0.85;
+    const alpha = Math.max(0, 1 - t * t);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = alpha * 0.94;
+    for (let i = 0; i < 10; i++) {
+      const ang = -Math.PI * (0.08 + ((i + (seed % 3) * 0.3) / 10) * 0.84);
+      const speed = (22 + ((seed + i * 13) % 24)) * scale;
+      const dx = Math.cos(ang) * speed * t;
+      const dy = Math.sin(ang) * speed * t + 34 * t * t * scale;
+      const r = (1.8 + (i % 3) * 0.7) * scale * (1 - t * 0.35);
+      ctx.fillStyle = '#450a0a';
+      ctx.beginPath();
+      ctx.arc(dx, dy, r + 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = i % 3 === 0 ? '#ef4444' : i % 2 === 0 ? '#dc2626' : '#991b1b';
+      ctx.beginPath();
+      ctx.arc(dx, dy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Level 19: Realistic Jungle Ambush Snakes hiding behind palm trees to ambush & eat monkeys!
+  private renderJungleAmbushSnake(
+    tx: number,
+    ty: number,
+    time: number,
+    treeIndex: number,
+    phase: number,
+    side: 1 | -1,
+    layer: 'back' | 'front'
+  ) {
+    const ctx = this.ctx;
+    const species = [
+      // 0: Emerald Tree Boa (iridescent green with ivory-rimmed diamonds)
+      { dark: '#052e16', body: '#15803d', light: '#4ade80', mark: '#dcfce7', belly: '#bef264', eye: '#facc15' },
+      // 1: Golden Jungle Python (warm olive-gold with chestnut saddles)
+      { dark: '#3f2205', body: '#a16207', light: '#eab308', mark: '#78350f', belly: '#fef08a', eye: '#fbbf24' },
+      // 2: Mossy Pit Viper (olive-bronze with copper hourglass bands)
+      { dark: '#1a2e05', body: '#4d7c0f', light: '#a3e635', mark: '#9a3412', belly: '#d9f99d', eye: '#f97316' },
+    ];
+    const sp = species[treeIndex % species.length];
+
+    // Staggered ambush timeline (9.2s cycle):
+    // 0.0-4.3: Hiding behind tree trunk, head peeking out locking onto monkey
+    // 4.3-5.05: Coiling tight with tension tremor before striking
+    // 5.05-5.65: Lightning ambush strike up to the branch & biting monkey!
+    // 5.65-8.2: Retracting behind tree trunk & swallowing monkey (bulge ripples down body!)
+    // 8.2-9.2: Settling quietly back into ambush pose
+    const isTension = phase >= 4.3 && phase < 5.05;
+    const isStriking = phase >= 5.05 && phase < 5.65;
+    const isSwallowing = phase >= 5.65 && phase < 8.2;
+
+    // Trunk anchor near upper-mid palm trunk
+    const branchOffset = (treeIndex % 2 === 0) ? 14 : -14;
+    const monkeyTargetX = tx + branchOffset;
+    const monkeyTargetY = ty - 22;
+
+    const drawPatternedSegment = (x0: number, y0: number, x1: number, y1: number, cx: number, cy: number, thickness: number, bulgeT: number = -1) => {
+      // Dark outer contour
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = sp.dark;
+      ctx.lineWidth = thickness + 2.4;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(cx, cy, x1, y1);
+      ctx.stroke();
+
+      // Main cylindrical scaled body
+      ctx.strokeStyle = sp.body;
+      ctx.lineWidth = thickness;
+      ctx.stroke();
+
+      // Ventral lighter sheen / highlight ridge
+      ctx.strokeStyle = sp.light;
+      ctx.lineWidth = Math.max(1.2, thickness * 0.34);
+      ctx.stroke();
+
+      // Realistic diamond/saddle scale markings along the curve
+      const steps = 6;
+      for (let s = 1; s < steps; s++) {
+        const u = s / steps;
+        const inv = 1 - u;
+        const px = inv * inv * x0 + 2 * inv * u * cx + u * u * x1;
+        const py = inv * inv * y0 + 2 * inv * u * cy + u * u * y1;
+        ctx.fillStyle = sp.mark;
+        ctx.beginPath();
+        ctx.ellipse(px, py, thickness * 0.36, thickness * 0.24, Math.atan2(y1 - y0, x1 - x0), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Travelling swallowing bulge when eating the ambushed monkey!
+      if (bulgeT >= 0 && bulgeT <= 1) {
+        const inv = 1 - bulgeT;
+        const bx = inv * inv * x0 + 2 * inv * bulgeT * cx + bulgeT * bulgeT * x1;
+        const by = inv * inv * y0 + 2 * inv * bulgeT * cy + bulgeT * bulgeT * y1;
+        ctx.fillStyle = sp.dark;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, thickness * 1.18, thickness * 0.98, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = sp.body;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, thickness * 0.98, thickness * 0.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = sp.belly;
+        ctx.beginPath();
+        ctx.ellipse(bx + 1, by + 1.5, thickness * 0.56, thickness * 0.38, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    const drawViperHead = (hx: number, hy: number, angle: number, jawOpen: number, flickTongue: boolean, satisfied: boolean) => {
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(angle);
+
+      // Flickering crimson forked tongue
+      if (flickTongue) {
+        const len = 6 + Math.sin(time * 28 + treeIndex) * 2.5;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        ctx.moveTo(6.5, 0);
+        ctx.lineTo(6.5 + len, 0);
+        ctx.moveTo(6.5 + len, 0);
+        ctx.lineTo(9.2 + len, -2.1);
+        ctx.moveTo(6.5 + len, 0);
+        ctx.lineTo(9.2 + len, 2.1);
+        ctx.stroke();
+      }
+
+      // Open jaw interior & curved white fangs during strike!
+      if (jawOpen > 0.05) {
+        ctx.fillStyle = '#9f1239';
+        ctx.beginPath();
+        ctx.moveTo(-2, -1.5);
+        ctx.lineTo(8.5, -5.2 * jawOpen);
+        ctx.lineTo(8.0, 5.2 * jawOpen);
+        ctx.lineTo(-2, 1.5);
+        ctx.closePath();
+        ctx.fill();
+
+        // Lower jaw
+        ctx.fillStyle = sp.body;
+        ctx.strokeStyle = sp.dark;
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.ellipse(2.5, 3.8 * jawOpen, 5.2, 1.9, 0.32 * jawOpen, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Curved venomous white fangs
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(5.8, -3.1 * jawOpen);
+        ctx.lineTo(7.4, -0.5 * jawOpen);
+        ctx.lineTo(4.6, -2.6 * jawOpen);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(4.0, -2.5 * jawOpen);
+        ctx.lineTo(5.2, -0.7 * jawOpen);
+        ctx.lineTo(3.2, -2.1 * jawOpen);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Triangular realistic viper head
+      ctx.fillStyle = sp.dark;
+      ctx.beginPath();
+      ctx.moveTo(-5.8, -5.2);
+      ctx.quadraticCurveTo(3.5, -4.6 - jawOpen * 1.4, 8.6, -0.5 - jawOpen * 3.0);
+      ctx.quadraticCurveTo(3.5, 4.4, -5.8, 5.2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = sp.body;
+      ctx.beginPath();
+      ctx.moveTo(-4.8, -4.1);
+      ctx.quadraticCurveTo(3.0, -3.6 - jawOpen * 1.4, 7.6, -0.4 - jawOpen * 2.9);
+      ctx.quadraticCurveTo(3.0, 3.4, -4.8, 4.1);
+      ctx.closePath();
+      ctx.fill();
+
+      // Head scale ridge & sunlit brow
+      ctx.fillStyle = sp.light;
+      ctx.beginPath();
+      ctx.ellipse(-0.6, -1.6 - jawOpen * 0.8, 3.6, 1.5, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eye (slitted amber predatory pupil, or happy/satisfied blink while swallowing!)
+      if (satisfied) {
+        ctx.strokeStyle = sp.dark;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.arc(2.0, -1.6, 1.6, 0.25, Math.PI - 0.25);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = sp.eye;
+        ctx.beginPath();
+        ctx.arc(2.2, -1.7 - jawOpen * 1.2, 1.75, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = sp.dark;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        // Vertical viper slit pupil
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(1.85, -3.1 - jawOpen * 1.2, 0.8, 2.8);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(2.6, -2.6 - jawOpen * 1.2, 0.7, 0.7);
+      }
+
+      ctx.restore();
+    };
+
+    ctx.save();
+    if (layer === 'back') {
+      // Heavy coiled snake body peeking stealthily behind both edges of the palm trunk!
+      const bulgeT = isSwallowing ? Math.max(0, Math.min(1, (phase - 5.65) / 2.2)) : -1;
+      const tremble = isTension ? Math.sin(time * 42 + treeIndex) * 1.4 : 0;
+      const sway = Math.sin(time * 2.2 + treeIndex) * 1.6;
+      drawPatternedSegment(
+        tx - side * 12 + tremble,
+        ty + 32,
+        tx + side * 13 + sway * 0.5,
+        ty + 8,
+        tx - side * 19 + sway,
+        ty + 20,
+        7.4,
+        bulgeT
+      );
+      drawPatternedSegment(
+        tx + side * 13 + sway * 0.5,
+        ty + 8,
+        tx - side * 10 + tremble,
+        ty - 6,
+        tx + side * 20 - tremble,
+        ty - 2,
+        6.8,
+        bulgeT >= 0 ? Math.max(0, bulgeT - 0.35) : -1
+      );
+      // Curled hanging tail tip peeking behind bark
+      drawPatternedSegment(
+        tx - side * 12,
+        ty + 32,
+        tx - side * 8 + sway,
+        ty + 49,
+        tx - side * 20,
+        ty + 44,
+        4.4,
+        -1
+      );
+      ctx.restore();
+      return;
+    }
+
+    // FRONT LAYER: Head peeking from behind trunk, lunging strike, swallowing & blood splatter!
+    const peekBaseX = tx + side * 11;
+    const peekBaseY = ty - 2;
+    if (isStriking) {
+      const p = (phase - 5.05) / 0.6;
+      // Fast strike out (0..0.42), bite hold (0.42..0.72), rapid retract (0.72..1.0)
+      const lunge = p < 0.42
+        ? Math.sin((p / 0.42) * Math.PI * 0.5)
+        : p < 0.72
+          ? 1.0
+          : 1.0 - (p - 0.72) / 0.28;
+      const hx = peekBaseX + (monkeyTargetX - peekBaseX) * lunge;
+      const hy = peekBaseY + (monkeyTargetY - peekBaseY) * lunge;
+      const ctrlX = peekBaseX + side * 18 * (1 - lunge * 0.4);
+      const ctrlY = (peekBaseY + hy) * 0.5 + 8;
+      drawPatternedSegment(peekBaseX, peekBaseY, hx, hy, ctrlX, ctrlY, 6.4, -1);
+
+      const angle = Math.atan2(hy - ctrlY, hx - ctrlX);
+      const jawOpen = p < 0.58 ? Math.sin(Math.min(1, p / 0.35) * Math.PI * 0.5) : 0.25;
+      drawViperHead(hx, hy, angle, jawOpen, false, false);
+
+      // Realistic crimson blood burst & splat right when the snake bites the monkey!
+      if (p >= 0.32) {
+        const hitProg = Math.min(1, (p - 0.32) / 0.68);
+        this.drawWildlifeBloodBurst(ctx, monkeyTargetX, monkeyTargetY, hitProg, treeIndex * 11 + 5, 0.85);
+        this.drawWildlifeBloodSplat(ctx, tx + side * 8, ty + 4, time, treeIndex * 23 + 9, 0.58, Math.min(0.85, hitProg * 1.4), false);
+      }
+    } else if (isSwallowing) {
+      const spProg = (phase - 5.65) / 2.55;
+      const gulp = Math.sin(spProg * Math.PI * 5) * 1.5;
+      const hx = peekBaseX + side * (5 + gulp * 0.5);
+      const hy = peekBaseY + 2 + gulp * 0.6;
+      drawPatternedSegment(tx + side * 4, ty + 6, hx, hy, tx + side * 10, ty + 3, 6.6, Math.min(0.8, spProg * 1.2));
+      drawViperHead(hx, hy, side === 1 ? -0.25 : Math.PI + 0.25, 0, false, true);
+
+      // Fading blood droplets on bark & ground beneath the ambush tree
+      const stainAlpha = Math.max(0, 1 - spProg * 0.85) * 0.78;
+      this.drawWildlifeBloodSplat(ctx, tx + side * 8, ty + 4, time, treeIndex * 23 + 9, 0.58, stainAlpha, false);
+    } else {
+      // Stealthily peeking out from behind the tree trunk locking onto the monkey!
+      const tremble = isTension ? Math.sin(time * 40 + treeIndex) * 1.5 : 0;
+      const bob = Math.sin(time * 2.4 + treeIndex) * 1.6;
+      const hx = peekBaseX + side * (isTension ? 4.5 : 2.5) + tremble;
+      const hy = peekBaseY + (isTension ? -3.5 : 0) + bob;
+      drawPatternedSegment(tx + side * 2, ty + 3, hx, hy, tx + side * 8, ty + 2, 6.0, -1);
+      const aimAngle = Math.atan2(monkeyTargetY - hy, monkeyTargetX - hx);
+      const flick = !isTension && ((time * 1.6 + treeIndex * 0.9) % 2.4) < 0.42;
+      drawViperHead(hx, hy, aimAngle, isTension ? 0.2 : 0, flick, false);
+    }
+    ctx.restore();
   }
 
   // World 5: Freezing Arctic Alpine Snowy Mountain Biome with Aurora Borealis & Falling Snowflakes
@@ -1930,12 +2471,16 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 3. Comic Catching & Eating Animation!
+    // 3. Comic Catching & Eating Animation (+ Realistic Blood on the Snow!)
     if (isCatching) {
       const caughtCoat = hareCoats[cycleNum % hareCoats.length];
       const catchBaseX = (((cycleTime * 170 + 200) - (camera.x * 0.45)) % (w + 280)) - 80;
       const worldX = catchBaseX + camera.x * 0.45;
       const groundY = h - 85 + Math.sin(worldX * 0.0055 + 2.5) * 22;
+      const catchProgress = Math.max(0, Math.min(1, (cycleTime - 5.2) / 2.0));
+
+      // Vivid crimson blood soaking into the white snow under the bear catching the hare
+      this.drawWildlifeBloodSplat(ctx, catchBaseX, groundY + 12, time, cycleNum * 19 + 5, 1.32, Math.min(1, catchProgress * 2.5), true);
 
       ctx.save();
       ctx.translate(catchBaseX, groundY - 14);
@@ -1996,6 +2541,7 @@ export class GameRenderer {
       ctx.fillText('CHOMP!', 0, -8);
 
       ctx.restore();
+      this.drawWildlifeBloodBurst(ctx, catchBaseX, groundY - 14, catchProgress, cycleNum * 11 + 2, 1.35);
     }
   }
 
@@ -3313,12 +3859,16 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // --- 3. Comic Catch & Eat Scene! (A sheep gets caught and eaten!) ---
+    // --- 3. Comic Catch & Eat Scene! (A sheep gets caught and eaten + Realistic Blood!) ---
     if (isCatching) {
       const caughtCoat = sheepCoats[(2 + cycleNum) % sheepCoats.length];
       const catchBaseX = (((cycleTime * 175 + 160) - (camera.x * 0.4)) % (w + 320)) - 80;
       const worldX = catchBaseX + camera.x * 0.4;
       const groundY = h - 90 + Math.sin(worldX * 0.005 + 2.0) * 22;
+      const catchProgress = Math.max(0, Math.min(1, (cycleTime - 4.8) / 2.2));
+
+      // Realistic crimson blood pool & splatter beneath the wolves catching the sheep
+      this.drawWildlifeBloodSplat(ctx, catchBaseX, groundY + 12, time, cycleNum * 29 + 11, 1.32, Math.min(1, catchProgress * 2.5), false);
 
       ctx.save();
       ctx.translate(catchBaseX, groundY - 10);
@@ -3408,6 +3958,7 @@ export class GameRenderer {
       ctx.restore();
 
       ctx.restore();
+      this.drawWildlifeBloodBurst(ctx, catchBaseX, groundY - 12, catchProgress, cycleNum * 7 + 3, 1.35);
     }
   }
 
@@ -11731,16 +12282,52 @@ export class GameRenderer {
       ctx.save();
       ctx.font = '700 9.5px "Silkscreen", monospace';
 
-      const maxLineW = 228;
-      const lines = this.wrapDialogueText(ctx, `“${visibleText}${cursor}”`, maxLineW, 2);
-      const lineH = 14;
-      const measuredW = Math.max(150, ...lines.map(l => ctx.measureText(l).width));
-      const boxW = Math.max(180, Math.min(334, this.canvas.width - 24, Math.max(246, measuredW + 84)));
-      const boxH = Math.max(72, lines.length * lineH + 44);
+      const maxLineW = Math.max(180, Math.min(320, this.canvas.width - 118));
+      const fullBubbleText = `“${visibleText}${cursor}”`;
+      // Wrap up to 4 lines and break any extra-long single word (e.g. "YEOOUCHHHHHHHHHH!!!!") so nothing overflows
+      const rawWords = fullBubbleText.split(' ');
+      const lines: string[] = [];
+      let currentLine = '';
+      const pushWord = (word: string) => {
+        if (ctx.measureText(word).width <= maxLineW) {
+          const candidate = currentLine ? `${currentLine} ${word}` : word;
+          if (ctx.measureText(candidate).width > maxLineW && currentLine) {
+            lines.push(currentLine);
+            currentLine = word;
+          } else {
+            currentLine = candidate;
+          }
+        } else {
+          if (currentLine) {
+            lines.push(currentLine);
+            currentLine = '';
+          }
+          let chunk = '';
+          for (const ch of Array.from(word)) {
+            if (ctx.measureText(chunk + ch).width > maxLineW && chunk) {
+              lines.push(chunk);
+              chunk = ch;
+            } else {
+              chunk += ch;
+            }
+          }
+          currentLine = chunk;
+        }
+      };
+      for (const word of rawWords) {
+        pushWord(word);
+      }
+      if (currentLine) lines.push(currentLine);
+      const displayLines = lines.slice(0, 4);
+
+      const lineH = 15;
+      const measuredW = Math.max(140, ...displayLines.map(l => ctx.measureText(l).width));
+      const boxW = Math.max(210, Math.min(436, this.canvas.width - 24, measuredW + 96));
+      const boxH = Math.max(78, displayLines.length * lineH + 48);
 
       const anchorX = sx + farmer.width / 2;
       const boxX = Math.max(12, Math.min(this.canvas.width - boxW - 12, anchorX - boxW / 2));
-      const boxY = Math.max(66, sy - boxH - 34 + Math.sin(time * 5) * 1.4);
+      const boxY = Math.max(58, sy - boxH - 28 + Math.sin(time * 5) * 1.4);
 
       this.drawDeluxeSpeechBubbleFrame(ctx, boxX, boxY, boxW, boxH, 'farmer', {
         side: 'bottom',
@@ -11748,15 +12335,15 @@ export class GameRenderer {
       });
 
       const pSize = 50;
-      const px = boxX + 10;
+      const px = boxX + 12;
       const py = boxY + Math.round((boxH - pSize) / 2);
       this.drawFarmerJedPortrait(ctx, px, py, pSize, isTyping || isSpeaking, time);
 
-      const textX = boxX + 70;
+      const textX = boxX + 74;
       const plaqueLabel = 'OLD FARMER JED';
       ctx.font = '700 8px "Silkscreen", monospace';
-      const plaqueW = Math.max(40, Math.min(boxW - 82, ctx.measureText(plaqueLabel).width + 14));
-      const plaqueY = boxY + 9;
+      const plaqueW = Math.max(40, Math.min(boxW - 90, ctx.measureText(plaqueLabel).width + 14));
+      const plaqueY = boxY + 10;
 
       ctx.fillStyle = '#78350f';
       ctx.beginPath();
@@ -11771,8 +12358,8 @@ export class GameRenderer {
       ctx.fillText(plaqueLabel, textX + 5, plaqueY + 10);
 
       ctx.font = '700 9.5px "Silkscreen", monospace';
-      lines.forEach((line, idx) => {
-        const ly = boxY + 39 + idx * lineH;
+      displayLines.forEach((line, idx) => {
+        const ly = boxY + 41 + idx * lineH;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
         ctx.fillText(line, textX + 1, ly + 1);
         ctx.fillStyle = '#fef08a';
@@ -18515,7 +19102,7 @@ export class GameRenderer {
   // --- Particles & Floating Text ---
 
   public renderBloodSplats(splats: BloodSplat[], camera: Camera, time: number) {
-    if (!splats || splats.length === 0) return;
+    if (this.disableGore || !splats || splats.length === 0) return;
     const ctx = this.ctx;
     for (const s of splats) {
       const sx = s.x - camera.x;

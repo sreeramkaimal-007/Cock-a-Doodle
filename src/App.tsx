@@ -1583,6 +1583,15 @@ export default function App() {
     updateSaveData(prev => ({ ...prev, musicVolume: clamped, musicEnabled: enabled }));
   }, [updateSaveData]);
 
+  const handleToggleGore = useCallback(() => {
+    const next = !saveData.disableGore;
+    engineRef.current?.setDisableGore(next);
+    if (rendererRef.current) {
+      rendererRef.current.disableGore = next;
+    }
+    updateSaveData(prev => ({ ...prev, disableGore: next }));
+  }, [saveData.disableGore, updateSaveData]);
+
   const handleResetProgress = useCallback(() => {
     const reset = clearSaveData();
     setSaveData(reset);
@@ -2194,6 +2203,7 @@ export default function App() {
           isSkyBlue &&
           engine.level.world <= 6 &&
           (curSave.unlockedLevel || 1) < 36;
+        renderer.disableGore = Boolean(curSave.disableGore);
         renderer.renderBackground(engine.level.theme, engine.camera, engine.time, engine.level.id, isSkyBlue, shouldAnimalsCheer);
 
         // World 8: Peckerin Coast Ocean Water, Underwater Kelp/Starfish & Swimming Sea Fish rendered BEFORE platforms & chests
@@ -2293,8 +2303,8 @@ export default function App() {
         // Coins
         engine.level.coins.forEach(c => renderer.renderCoin(c, engine.camera, engine.time));
 
-        // Blood splats (red for enemies, greenish-yellow for Zlorps; fade after 5s)
-        if (engine.bloodSplats.length > 0) {
+        // Blood splats (red for enemies, greenish-yellow for Zlorps; fade after 5s; hidden when gore removed)
+        if (!curSave.disableGore && engine.bloodSplats.length > 0) {
           renderer.renderBloodSplats(engine.bloodSplats, engine.camera, engine.time);
         }
 
@@ -2732,6 +2742,7 @@ export default function App() {
         onToggleMusic={handleToggleMusic}
         onSfxVolumeChange={handleSfxVolumeChange}
         onMusicVolumeChange={handleMusicVolumeChange}
+        onToggleGore={handleToggleGore}
         onResetProgress={handleResetProgress}
         onClaimQuest={handleClaimQuest}
         onClaimDailyChallenge={handleClaimDailyChallenge}

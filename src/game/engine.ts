@@ -105,6 +105,13 @@ export class GameEngine {
     this.saveData.difficulty = diff;
   }
 
+  public setDisableGore(disabled: boolean) {
+    this.saveData.disableGore = disabled;
+    if (disabled) {
+      this.bloodSplats = [];
+    }
+  }
+
   constructor(
     levelId: number,
     saveData: SaveData,
@@ -495,6 +502,9 @@ export class GameEngine {
           f.x = 32;
           f.facing = 'right';
         }
+        f.hitCount = 0;
+        f.queuedSpeechText = undefined;
+        f.queuedSpeechDelay = 0;
         f.projectiles = [];
       }
     }
@@ -1698,11 +1708,34 @@ export class GameEngine {
     this.checkBestiaryEncounters();
   }
 
-  private setFarmerSpeech(f: FarmerMiniBoss, text: string, duration = 3.6, tone: 'gruff' | 'ouch' | 'rematch' | 'defeat' = 'gruff') {
+  private setFarmerSpeech(
+    f: FarmerMiniBoss,
+    text: string,
+    duration = 3.6,
+    tone: 'gruff' | 'ouch' | 'rematch' | 'defeat' = 'gruff',
+    clearQueue = true
+  ) {
     f.speechText = text;
     f.speechTimer = duration;
     f.speechCharIndex = 0;
+    if (clearQueue) {
+      f.queuedSpeechText = undefined;
+      f.queuedSpeechDelay = 0;
+    }
     audio.playFarmerSpeech(tone);
+  }
+
+  private queueFarmerSpeech(
+    f: FarmerMiniBoss,
+    text: string,
+    delay: number,
+    duration = 4.2,
+    tone: 'gruff' | 'ouch' | 'rematch' | 'defeat' = 'gruff'
+  ) {
+    f.queuedSpeechText = text;
+    f.queuedSpeechDelay = delay;
+    f.queuedSpeechDuration = duration;
+    f.queuedSpeechTone = tone;
   }
 
   private damageFarmer(f: FarmerMiniBoss, amount: number) {
@@ -1731,24 +1764,32 @@ export class GameEngine {
       });
     }
 
+    f.hitCount = (f.hitCount || 0) + 1;
+    const hitNum = f.hitCount;
+
     if (f.mode === 'baby_encounter') {
       if (f.health <= 0) {
-        // Baby chick only INJURES the Farmer's shin—he limps back and vows a rematch when you're grown!
+        // Baby chick defeats Farmer Jed's first encounter — play 4th-hit YEOOUCH line first, then final line!
         f.state = 'injured';
         f.stateTimer = 0;
         f.vx = 0;
         f.projectiles = [];
-        this.setFarmerSpeech(
-          f,
-          "YEOUCH! My shin!! Alright, scram! Wait till you're an adult—we'll settle this!",
-          5.5,
-          'ouch'
-        );
+        if (hitNum >= 4) {
+          this.setFarmerSpeech(f, "YEOOUCHHHHHHHHHH!!!!", 2.1, 'ouch');
+          this.queueFarmerSpeech(f, "Fine, you defeat me when your older..", 2.15, 5.2, 'defeat');
+        } else {
+          this.setFarmerSpeech(f, "Fine, you defeat me when your older..", 5.2, 'defeat');
+        }
         this.triggerScreenShake(6.5, 0.28);
         this.addFloatingText('FARMER INJURED! PATH CLEAR!', f.x + f.width / 2, f.y - 34, '#4ade80');
-      } else if (!f.hasMidFightLine && f.health <= 2) {
-        f.hasMidFightLine = true;
-        this.setFarmerSpeech(f, "OW! Stop pecking my boots, you feisty little nugget!", 3.2, 'ouch');
+      } else if (hitNum === 1) {
+        this.setFarmerSpeech(f, "Ouch!", 2.4, 'ouch');
+      } else if (hitNum === 2) {
+        this.setFarmerSpeech(f, "Again!?", 2.4, 'ouch');
+      } else if (hitNum === 3) {
+        this.setFarmerSpeech(f, "STOP!", 2.6, 'ouch');
+      } else {
+        this.setFarmerSpeech(f, "YEOOUCHHHHHHHHHH!!!!", 3.0, 'ouch');
       }
     } else if (f.mode === 'adult_rematch') {
       if (f.health <= 0) {
@@ -1761,8 +1802,8 @@ export class GameEngine {
         this.triggerScreenShake(11.5, 0.5);
         this.setFarmerSpeech(
           f,
-          "Oof! Bested by my own prize chicken! You've earned your freedom!",
-          5.5,
+          "Okay, fine you can go and roam the wild and leave me ALONE!",
+          5.8,
           'defeat'
         );
         this.addFloatingText(
@@ -1774,9 +1815,10 @@ export class GameEngine {
         this.callbacks.onActionStat?.('enemiesDefeated');
         this.callbacks.onEnemyDefeated?.('farmer');
         this.callbacks.onSaveDataUpdate?.({ hasDefeatedFarmerBoss: true });
-      } else if (!f.hasMidFightLine && f.health <= f.maxHealth * 0.5) {
-        f.hasMidFightLine = true;
-        this.setFarmerSpeech(f, "Whoa—that sword's sharp! Taste my barn-sweeper pitchfork!", 3.4, 'rematch');
+      } else if (hitNum === 1) {
+        this.setFarmerSpeech(f, "Ouch!", 2.4, 'ouch');
+      } else if (hitNum === 2) {
+        this.setFarmerSpeech(f, "Again!?", 2.4, 'ouch');
       }
     }
   }
@@ -1794,6 +1836,19 @@ export class GameEngine {
       f.displayHealth = Math.max(f.health, f.displayHealth - 16 * dt);
     } else {
       f.displayHealth = f.health;
+    }
+
+    // Queued follow-up speech line progression
+    if (f.queuedSpeechText && (f.queuedSpeechDelay || 0) > 0) {
+      f.queuedSpeechDelay = (f.queuedSpeechDelay || 0) - dt;
+      if (f.queuedSpeechDelay <= 0) {
+        const nextText = f.queuedSpeechText;
+        const nextDur = f.queuedSpeechDuration || 4.2;
+        const nextTone = f.queuedSpeechTone || 'gruff';
+        f.queuedSpeechText = undefined;
+        f.queuedSpeechDelay = 0;
+        this.setFarmerSpeech(f, nextText, nextDur, nextTone, false);
+      }
     }
 
     // Speech typewriter & fade timer
@@ -1881,7 +1936,7 @@ export class GameEngine {
     }
 
     if (f.state === 'defeated') {
-      if (f.mode === 'adult_rematch' && !this.farmerBossDefeatNotified && f.stateTimer >= 2.2) {
+      if (f.mode === 'adult_rematch' && !this.farmerBossDefeatNotified && f.stateTimer >= 3.2) {
         this.farmerBossDefeatNotified = true;
         this.isPaused = true;
         this.callbacks.onFarmerBossDefeated?.();
@@ -1899,15 +1954,22 @@ export class GameEngine {
       if (f.mode === 'baby_encounter') {
         this.setFarmerSpeech(
           f,
-          "Hey! Back to the coop, little chick! Press X / K to peck my boots if you dare!",
-          4.2,
+          "Hey!, going somewhere?",
+          3.6,
           'gruff'
         );
       } else {
         this.setFarmerSpeech(
           f,
-          "Well, well—look who grew big feathers! Remember my shin? Rematch time!",
-          4.2,
+          "Well well well, look who came back...",
+          2.6,
+          'rematch'
+        );
+        this.queueFarmerSpeech(
+          f,
+          "It's time to finish you of as thanksgiving offering",
+          2.65,
+          4.4,
           'rematch'
         );
       }
@@ -2043,7 +2105,9 @@ export class GameEngine {
       if (this.player.vy > 0 && this.player.y + this.player.height < f.y + 20) {
         this.player.vy = -380;
         if (f.mode === 'baby_encounter') {
-          this.setFarmerSpeech(f, "Watch the straw hat! Use X / K to peck my boots!", 2.8, 'gruff');
+          if (f.speechTimer <= 0.1 && (f.hitCount || 0) === 0) {
+            this.setFarmerSpeech(f, "Hey!, going somewhere?", 2.6, 'gruff');
+          }
         } else {
           this.damageFarmer(f, 2);
         }
@@ -11009,6 +11073,7 @@ export class GameEngine {
   }
 
   private spawnBloodSplat(x: number, y: number, kind: 'red' | 'zlorp' | 'lizard', scale = 1.0) {
+    if (this.saveData.disableGore) return;
     const lobeCount = kind === 'red' ? 6 : 7;
     const lobes: BloodSplat['lobes'] = [];
     for (let i = 0; i < lobeCount; i++) {

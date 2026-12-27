@@ -4,7 +4,7 @@ import {
   Play, RotateCcw, Menu as MenuIcon, Volume2, Music,
   Lock, Check, Trophy, Shield, Sword, X, ChevronRight, ChevronUp, ChevronDown,
   Flame, Zap, HelpCircle, Settings,
-  Star, Heart, Sparkles, Map, Scroll, Award, Store, Palette, BookOpen, Smile, Pencil, FlaskConical
+  Star, Heart, Sparkles, Map, Scroll, Award, Store, Palette, BookOpen, Smile, Pencil, FlaskConical, Droplets
 } from 'lucide-react';
 import { GameScreen, SaveData, GrowthStage, ChickenGender, ArmorType, CombArmorType, SwordType } from '../game/types';
 import { LEVELS } from '../game/levels';
@@ -84,6 +84,7 @@ interface ModalProps {
   onToggleMusic: () => void;
   onSfxVolumeChange?: (volume: number) => void;
   onMusicVolumeChange?: (volume: number) => void;
+  onToggleGore?: () => void;
   onResetProgress: () => void;
   onClaimQuest?: (questId: string, rewardCoins: number) => void;
   onClaimDailyChallenge?: (challengeId: string, rewardCoins: number) => void;
@@ -1212,6 +1213,7 @@ export const GameModals: React.FC<ModalProps> = ({
   onToggleMusic,
   onSfxVolumeChange,
   onMusicVolumeChange,
+  onToggleGore,
   onResetProgress,
   onClaimQuest,
   onClaimDailyChallenge,
@@ -1277,7 +1279,7 @@ export const GameModals: React.FC<ModalProps> = ({
   const postBossTimer2Ref = useRef<number | null>(null);
   const postBossTimer3Ref = useRef<number | null>(null);
   const shopSessionActiveRef = useRef<boolean>(false);
-  const shopSessionInitialTextRef = useRef<string>("hello welcome to my shop!");
+  const shopSessionInitialTextRef = useRef<string>("Welcome to my shop.");
   const shopSessionPostBossCanClaimRef = useRef<boolean>(false);
   const [showSecretSkinModal, setShowSecretSkinModal] = useState<boolean>(false);
   const [isClaimingBadge, setIsClaimingBadge] = useState<boolean>(false);
@@ -1398,8 +1400,8 @@ export const GameModals: React.FC<ModalProps> = ({
   // Silkie Chicken Shopkeeper Dialogue & Speech Audio State
   const isFirstPostBossRewardVisit = Boolean(saveData.hasCompletedGame && !saveData.hasClaimedBossReward);
   const initialDialogue = isFirstPostBossRewardVisit
-    ? "oh your back.."
-    : (saveData.hasVisitedShop ? "hello again" : "hello welcome to my shop!");
+    ? "Thank you for saving Mount Cluckmore."
+    : (saveData.hasVisitedShop ? "Hello again!" : "Welcome to my shop.");
   const [shopkeeperDialogue, setShopkeeperDialogue] = useState<string>(initialDialogue);
   const [displayedDialogue, setDisplayedDialogue] = useState<string>(initialDialogue);
   const [isSilkieSpeaking, setIsSilkieSpeaking] = useState<boolean>(false);
@@ -1462,7 +1464,7 @@ export const GameModals: React.FC<ModalProps> = ({
         const hasRewardSkin = Boolean(saveData.unlockedSkins?.includes('thanksgiving_roast'));
         shopSessionPostBossCanClaimRef.current = true;
         postBossStepRef.current = 1;
-        speakDialogue("oh your back..", 'welcome');
+        speakDialogue("Thank you for saving Mount Cluckmore.", 'talk');
 
         if (postBossTimerRef.current) clearTimeout(postBossTimerRef.current);
         if (postBossTimer2Ref.current) clearTimeout(postBossTimer2Ref.current);
@@ -1470,21 +1472,16 @@ export const GameModals: React.FC<ModalProps> = ({
 
         postBossTimerRef.current = window.setTimeout(() => {
           postBossStepRef.current = 2;
-          speakDialogue("thank you for saving Mount Cluckmore", 'talk');
-
+          speakDialogue("Here is your reward", 'purchase');
+          onClaimBossReward?.();
+          if (!hasRewardSkin) {
+            onUnlockSkin?.('thanksgiving_roast', true);
+            setPreviewSkinId('thanksgiving_roast');
+          }
           postBossTimer2Ref.current = window.setTimeout(() => {
-            postBossStepRef.current = 3;
-            speakDialogue("here is your reward", 'purchase');
-            onClaimBossReward?.();
-            if (!hasRewardSkin) {
-              onUnlockSkin?.('thanksgiving_roast', true);
-              setPreviewSkinId('thanksgiving_roast');
-            }
-            postBossTimer3Ref.current = window.setTimeout(() => {
-              setShowSecretSkinModal(true);
-            }, 1100);
-          }, 2600);
-        }, 2200);
+            setShowSecretSkinModal(true);
+          }, 1200);
+        }, 2800);
       } else {
         // Normal shop visits (including revisiting after defeating the boss again!):
         // Uses Sam's regular greetings & normal lines, never repeating boss defeat lines.
@@ -1495,7 +1492,7 @@ export const GameModals: React.FC<ModalProps> = ({
           speakDialogue(shopSessionInitialTextRef.current, 'again');
         } else {
           const isFirst = !saveData.hasVisitedShop;
-          const text = isFirst ? "hello welcome to my shop!" : "hello again";
+          const text = isFirst ? "Welcome to my shop." : "Hello again!";
           shopSessionInitialTextRef.current = text;
           speakDialogue(text, isFirst ? 'welcome' : 'again');
           if (isFirst) {
@@ -2746,6 +2743,37 @@ export const GameModals: React.FC<ModalProps> = ({
                     </div>
                   </div>
                 </>
+              );
+            })()}
+
+            {/* Blood & Gore Toggle */}
+            {onToggleGore && (() => {
+              const goreRemoved = Boolean(saveData.disableGore);
+              return (
+                <div className="p-3 bg-slate-950 border-2 border-slate-700 shadow-[0_3px_0_#000000]">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <Droplets className={`w-4 h-4 ${goreRemoved ? 'text-slate-500' : 'text-rose-500'}`} />
+                      <div>
+                        <span className="text-xs font-pixel-arcade text-slate-100 font-bold block">BLOOD &amp; GORE</span>
+                        <span className="text-[9px] text-slate-400 font-body">
+                          {goreRemoved ? 'Blood hidden on enemies & wildlife' : 'Show blood splats on enemies & wildlife'}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onToggleGore}
+                      className={`min-h-[38px] px-3.5 py-1.5 text-[10px] font-pixel-arcade font-bold border-2 border-black transition-all cursor-pointer active:translate-y-0.5 whitespace-nowrap ${
+                        goreRemoved
+                          ? 'bg-emerald-500 text-slate-950 shadow-[0_3px_0_#064e3b]'
+                          : 'bg-rose-600 text-white shadow-[0_3px_0_#4c0519]'
+                      }`}
+                    >
+                      {goreRemoved ? 'Include gore' : 'Remove gore'}
+                    </button>
+                  </div>
+                </div>
               );
             })()}
 
@@ -4214,19 +4242,16 @@ export const GameModals: React.FC<ModalProps> = ({
                 }
                 if (postBossStepRef.current === 1) {
                   postBossStepRef.current = 2;
-                  speakDialogue("thank you for saving Mount Cluckmore", 'talk');
-                } else if (postBossStepRef.current === 2) {
-                  postBossStepRef.current = 3;
-                  speakDialogue("here is your reward", 'purchase');
+                  speakDialogue("Here is your reward", 'purchase');
                 } else {
                   postBossStepRef.current = 1;
-                  speakDialogue("oh your back..", 'welcome');
+                  speakDialogue("Thank you for saving Mount Cluckmore.", 'talk');
                 }
                 return;
               }
               const sType = isShopClosed ? 'again' : (shopkeeperDialogue.includes('Equipped') || shopkeeperDialogue.includes('Unlocked')
                 ? 'purchase'
-                : (shopSessionInitialTextRef.current === "hello welcome to my shop!" ? 'welcome' : 'again'));
+                : (shopSessionInitialTextRef.current === "Welcome to my shop." ? 'welcome' : 'again'));
               speakDialogue(shopkeeperDialogue, sType);
             }}
             title="Click Silkie Sam to talk!"
@@ -4257,8 +4282,8 @@ export const GameModals: React.FC<ModalProps> = ({
             </div>
 
             {/* Speech Bubble Panel with Left Pointer Tail to Sam's Portrait */}
-            <div className="relative flex-1 min-w-0 text-left bg-slate-950/65 border border-sky-400/40 rounded-xl px-3.5 py-2.5 shadow-inner">
-              <div className="hidden sm:block absolute -left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rotate-45 bg-slate-950 border-l border-b border-sky-400/40" />
+            <div className="relative flex-1 min-w-0 text-left bg-slate-950/75 border border-sky-400/45 rounded-xl px-4 py-3 sm:px-5 sm:py-3.5 min-h-[86px] sm:min-h-[96px] flex flex-col justify-center shadow-inner">
+              <div className="hidden sm:block absolute -left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rotate-45 bg-slate-950 border-l border-b border-sky-400/45" />
               <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                 <div className="px-2.5 py-0.5 rounded-md bg-sky-950 border border-sky-400/80 text-sky-100 font-pixel-arcade text-[9px] tracking-wider inline-flex items-center gap-1.5 drop-shadow-[0_1px_0_#0f172a]">
                   <PixelShop className="w-3.5 h-3.5 inline text-yellow-400" />
@@ -4273,16 +4298,16 @@ export const GameModals: React.FC<ModalProps> = ({
               </div>
 
               {/* Dynamic Spoken Dialogue with Retro Typewriter Cursor */}
-              <div className="text-yellow-200 font-pixel-arcade text-xs sm:text-sm leading-relaxed drop-shadow-[0_2px_0_#000000]">
+              <div className="text-yellow-200 font-pixel-arcade text-[11px] sm:text-[13px] leading-[1.6] break-words whitespace-normal min-h-[2.6em] pr-1 drop-shadow-[0_2px_0_#000000]">
                 “{displayedDialogue}”
                 {isSilkieSpeaking && (
                   <span className="inline-block w-1.5 h-3 bg-yellow-400 ml-1 animate-pulse align-middle" />
                 )}
               </div>
 
-              <div className="mt-1 text-[8px] sm:text-[9px] text-sky-200/75 font-pixel-arcade flex items-center justify-between">
+              <div className="mt-1.5 text-[8px] sm:text-[9px] text-sky-200/75 font-pixel-arcade flex items-center justify-between gap-2 flex-wrap">
                 <span>Fluffy Silkie chicken merchant with rare avian gear &amp; charms!</span>
-                <span className="text-[8px] text-amber-300/85 hidden sm:inline">(Click to replay voice)</span>
+                <span className="text-[8px] text-amber-300/85 hidden sm:inline shrink-0">(Click to replay voice)</span>
               </div>
             </div>
           </div>
@@ -4302,7 +4327,7 @@ export const GameModals: React.FC<ModalProps> = ({
                     type="button"
                     onClick={() => {
                       setShopTab('upgrades');
-                      speakDialogue("Need charms or upgrades? Browse our sturdy masterwork gear!", 'talk');
+                      speakDialogue("Buy any upgrades to help you on your journey.", 'talk');
                     }}
                     className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[8.5px] sm:text-[9.5px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       shopTab === 'upgrades'
@@ -4318,7 +4343,7 @@ export const GameModals: React.FC<ModalProps> = ({
                     type="button"
                     onClick={() => {
                       setShopTab('appearance');
-                      speakDialogue("Trying on new plumage? Our feathers are dyed with enchanted elderberries!", 'talk');
+                      speakDialogue("Dye yourself into any color you want!", 'talk');
                     }}
                     className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[8.5px] sm:text-[9.5px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       shopTab === 'appearance'
@@ -4334,7 +4359,7 @@ export const GameModals: React.FC<ModalProps> = ({
                     type="button"
                     onClick={() => {
                       setShopTab('emotes');
-                      speakDialogue("Shop with me to unlock expressive pixel Emotes! Press T or keys 1-6 in-game!", 'talk');
+                      speakDialogue("Expressions make what you feel, so buy them!", 'talk');
                     }}
                     className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[8.5px] sm:text-[9.5px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       shopTab === 'emotes'
@@ -4350,7 +4375,7 @@ export const GameModals: React.FC<ModalProps> = ({
                     type="button"
                     onClick={() => {
                       setShopTab('samples');
-                      speakDialogue("Brought rare Roostrian space samples? I buy every single one for shiny pellet coins—come back anytime!", 'talk');
+                      speakDialogue("Have samples?, give them to me to get coins!", 'talk');
                     }}
                     className={`py-2 sm:py-2.5 px-2 rounded-2xl font-pixel-arcade text-[8.5px] sm:text-[9.5px] font-bold border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
                       shopTab === 'samples'
@@ -4910,7 +4935,7 @@ export const GameModals: React.FC<ModalProps> = ({
                     onClick={() => {
                       const earned = onSellSamples?.('all') || 0;
                       if (earned > 0) {
-                        speakDialogue(`Splendid haul! Here's ${earned} shiny pellet coins — go gather more anytime!`, 'purchase');
+                        speakDialogue("Nice haul, come back when you have more!", 'purchase');
                       }
                     }}
                     className="w-full py-2.5 px-4 bg-gradient-to-r from-amber-400 via-yellow-300 to-lime-300 hover:brightness-105 text-slate-950 font-pixel-arcade font-bold text-[10px] border-2 border-amber-700 shadow-[0_3px_0_#78350f] active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-2"
@@ -4958,7 +4983,7 @@ export const GameModals: React.FC<ModalProps> = ({
                             onClick={() => {
                               const earned = onSellSamples?.(sample.id) || 0;
                               if (earned > 0) {
-                                speakDialogue(`Sold all ${sample.name} for ${earned} pellet coins!`, 'purchase');
+                                speakDialogue("Nice haul, come back when you have more!", 'purchase');
                               }
                             }}
                             className="px-2.5 py-1.5 bg-amber-400 hover:bg-yellow-300 text-slate-950 border-2 border-amber-700 font-pixel-arcade text-[8px] font-bold cursor-pointer shrink-0 whitespace-nowrap"
@@ -5032,7 +5057,7 @@ export const GameModals: React.FC<ModalProps> = ({
                   Thanksgiving Golden Roast
                 </h3>
                 <div className="text-[11px] text-yellow-400 font-pixel-arcade mb-2">
-                  "thank you for saving Mount Cluckmore — here is your reward"
+                  "Thank you for saving Mount Cluckmore. Here is your reward"
                 </div>
 
                 <p className="text-xs text-amber-100/90 font-body leading-relaxed mb-3">

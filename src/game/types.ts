@@ -834,6 +834,11 @@ export interface FarmerMiniBoss {
   speechCharIndex: number;
   hasIntroduced: boolean;
   hasMidFightLine: boolean;
+  hitCount?: number;
+  queuedSpeechText?: string;
+  queuedSpeechTone?: 'gruff' | 'ouch' | 'rematch' | 'defeat';
+  queuedSpeechDuration?: number;
+  queuedSpeechDelay?: number;
   projectiles: FarmerProjectile[];
 }
 
@@ -1259,6 +1264,7 @@ export interface SaveData {
   musicEnabled: boolean;
   sfxVolume?: number;
   musicVolume?: number;
+  disableGore?: boolean;
   claimedQuests?: Record<string, boolean>;
   unlockedBadges?: string[];
   dailyChallenges?: DailyChallengesSave;
