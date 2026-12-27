@@ -3,7 +3,6 @@ import { CHICKEN_SKINS } from './skins';
 import { EMOTES, isEmoteUnlocked } from './emotes';
 import { LEVELS } from './levels';
 import { BESTIARY_ENTRIES, getEncounteredBestiarySet } from './bestiary';
-import { DAILY_CHALLENGE_IDS } from './dailyChallenges';
 
 export interface QuestDefinition {
   id: string;
@@ -156,7 +155,7 @@ export const QUEST_DEFINITIONS: QuestDefinition[] = [
   { id: 'plumage_own', title: 'Dazzling Aura', description: 'Acquire Golden Plumage charm in shop', target: 1, rewardCoins: 75, icon: 'crown', getProgress: s => (s.upgrades?.goldenPlumage ? 1 : 0) },
 ];
 
-// ─── BADGE DEFINITIONS (4 BRONZE + 4 SILVER + 4 GOLD + 4 DIAMOND BADGES) ───
+// ─── BADGE DEFINITIONS (4 BRONZE + 4 SILVER + 3 GOLD + 3 DIAMOND + 2 SECRET BADGES) ───
 export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
   // ── Bronze Badges (Slots 1–4) ──
   {
@@ -240,15 +239,8 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
     icon: 'skull',
     tier: 'gold',
   },
-  {
-    id: 'skill_no_issue',
-    title: 'Skill, no Issue',
-    description: 'Complete every daily quest shown in the rotation at least 3 times each.',
-    icon: 'trophy',
-    tier: 'gold',
-  },
 
-  // ── Diamond Badges (Slots 13–16) ──
+  // ── Diamond Badges (Slots 12–14) ──
   {
     id: 'mastery_of_the_great',
     title: 'Mastery of the Great',
@@ -270,12 +262,23 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
     icon: 'diamond',
     tier: 'diamond',
   },
+
+  // ── Secret Badges (Slots 15–16) ──
   {
-    id: 'struck_by_lightning',
-    title: 'Get struct by lightning, Cartoon is nothing',
-    description: 'Get struck by lightning 3 times to prove cartoons have nothing on you.',
-    icon: 'lightning',
+    id: 'gotta_get_them_all',
+    title: 'Gotta get them All',
+    description: 'Earn every single badge in the game to unlock this secret badge.',
+    icon: 'crown',
     tier: 'diamond',
+    isSecret: true,
+  },
+  {
+    id: 'uncovered_something',
+    title: 'Uncovered Something',
+    description: 'jump 100 times to get a discovery',
+    icon: 'secret',
+    tier: 'diamond',
+    isSecret: true,
   },
 ];
 
@@ -437,7 +440,6 @@ const DUMB_WAYS_WITHOUT_PHOENIX_PREDATORS: DeathCause[] = DUMB_WAYS_TO_DIE_CAUSE
 );
 
 export const EMOTER_OF_ALL_USES_PER_EMOTE = 3;
-export const SKILL_NO_ISSUE_RUNS_PER_QUEST = 3;
 
 export function getSlayerProgress(saveData: SaveData) {
   const counts = saveData.enemyDefeatCounts || {};
@@ -514,21 +516,8 @@ export function getDumbWaysToDieIndex(saveData: SaveData) {
   };
 }
 
-export function getSkillNoIssueProgress(saveData: SaveData) {
-  const counts = saveData.dailyQuestCompletionCounts || {};
-  const completed3x = DAILY_CHALLENGE_IDS.filter(id => (counts[id] || 0) >= SKILL_NO_ISSUE_RUNS_PER_QUEST).length;
-  const total = DAILY_CHALLENGE_IDS.length;
-  return {
-    completed3x,
-    total,
-    targetRuns: SKILL_NO_ISSUE_RUNS_PER_QUEST,
-    allComplete: completed3x >= total,
-  };
-}
-
 export const MASTERY_PLAYS_TARGET = 10;
 export const FAMILIAR_SAMPLES_TARGET = 70;
-export const LIGHTNING_STRIKES_TARGET = 3;
 
 export function getMasteryOfTheGreatProgress(saveData: SaveData) {
   const plays = Math.max(0, Math.floor(saveData.gamePlayCount || 0));
@@ -558,12 +547,20 @@ export function getFamiliarKeyProgress(saveData: SaveData) {
   };
 }
 
-export function getStruckByLightningProgress(saveData: SaveData) {
-  const strikes = Math.max(0, Math.floor(saveData.lightningStrikeCount || 0));
+export function getGottaGetThemAllProgress(saveData: SaveData) {
+  const allOthers = BADGE_DEFINITIONS.filter(b => b.id !== 'gotta_get_them_all');
+  const unlockedSet = new Set(saveData.unlockedBadges || []);
+  let unlocked = 0;
+  for (const b of allOthers) {
+    if (unlockedSet.has(b.id) || isSingleBadgeUnlocked(b.id, saveData)) {
+      unlocked += 1;
+    }
+  }
+  const total = allOthers.length;
   return {
-    strikes: Math.min(LIGHTNING_STRIKES_TARGET, strikes),
-    total: LIGHTNING_STRIKES_TARGET,
-    allComplete: strikes >= LIGHTNING_STRIKES_TARGET,
+    unlocked,
+    total,
+    allComplete: total > 0 && unlocked >= total,
   };
 }
 
@@ -586,61 +583,60 @@ export function getQuestsWithStatus(saveData: SaveData): QuestItem[] {
   });
 }
 
+function isSingleBadgeUnlocked(id: string, saveData: SaveData): boolean {
+  switch (id) {
+    case 'the_first_coin':
+      return (
+        (saveData.totalCoins || 0) >= 1 ||
+        (saveData.collectedCoinIds?.length || 0) >= 1 ||
+        Object.values(saveData.levelCoinsCollected || {}).some(c => Number(c) >= 1)
+      );
+    case 'the_first_enemy':
+      return (
+        (saveData.stats?.enemiesDefeated || 0) >= 1 ||
+        (saveData.defeatedWorldEnemyIds?.length || 0) >= 1 ||
+        Object.values(saveData.enemyDefeatCounts || {}).some(c => Number(c) >= 1)
+      );
+    case 'buy_all':
+      return getBuyAllProgress(saveData).allComplete;
+    case 'you_died':
+      return (saveData.stats?.deaths || 0) >= 1;
+    case 'growing_up':
+      return (saveData.unlockedLevel || 1) >= 10;
+    case 'biome_discoveries':
+      return getDiscoveredWorldsProgress(saveData).allComplete;
+    case 'defeat_all':
+      return getDefeatAllProgress(saveData).allComplete;
+    case 'so_noisy':
+      return getSoNoisyProgress(saveData).allComplete;
+    case 'slayer':
+      return getSlayerProgress(saveData).allComplete;
+    case 'emoter_of_all':
+      return getEmoterOfAllProgress(saveData).allComplete;
+    case 'dumb_ways_to_die':
+      return getDumbWaysToDieProgress(saveData).allComplete;
+    case 'mastery_of_the_great':
+      return getMasteryOfTheGreatProgress(saveData).allComplete;
+    case 'sorry_closed':
+      return getSorryClosedProgress(saveData).allComplete;
+    case 'familiar_key':
+      return getFamiliarKeyProgress(saveData).allComplete;
+    case 'uncovered_something':
+      return Boolean(saveData.uncoveredOldGame);
+    case 'gotta_get_them_all':
+      return getGottaGetThemAllProgress(saveData).allComplete;
+    default:
+      return false;
+  }
+}
+
 export function getBadgesWithStatus(saveData: SaveData): BadgeItem[] {
   const unlockedSet = new Set(saveData.unlockedBadges || []);
 
-  // Compute unlock conditions dynamically for all 16 badges (4 bronze + 4 silver + 4 gold + 4 diamond)
-  const isUnlocked = (id: string): boolean => {
-    if (unlockedSet.has(id)) return true;
-    switch (id) {
-      case 'the_first_coin':
-        return (
-          (saveData.totalCoins || 0) >= 1 ||
-          (saveData.collectedCoinIds?.length || 0) >= 1 ||
-          Object.values(saveData.levelCoinsCollected || {}).some(c => Number(c) >= 1)
-        );
-      case 'the_first_enemy':
-        return (
-          (saveData.stats?.enemiesDefeated || 0) >= 1 ||
-          (saveData.defeatedWorldEnemyIds?.length || 0) >= 1 ||
-          Object.values(saveData.enemyDefeatCounts || {}).some(c => Number(c) >= 1)
-        );
-      case 'buy_all':
-        return getBuyAllProgress(saveData).allComplete;
-      case 'you_died':
-        return (saveData.stats?.deaths || 0) >= 1;
-      case 'growing_up':
-        return (saveData.unlockedLevel || 1) >= 10;
-      case 'biome_discoveries':
-        return getDiscoveredWorldsProgress(saveData).allComplete;
-      case 'defeat_all':
-        return getDefeatAllProgress(saveData).allComplete;
-      case 'so_noisy':
-        return getSoNoisyProgress(saveData).allComplete;
-      case 'slayer':
-        return getSlayerProgress(saveData).allComplete;
-      case 'emoter_of_all':
-        return getEmoterOfAllProgress(saveData).allComplete;
-      case 'dumb_ways_to_die':
-        return getDumbWaysToDieProgress(saveData).allComplete;
-      case 'skill_no_issue':
-        return getSkillNoIssueProgress(saveData).allComplete;
-      case 'mastery_of_the_great':
-        return getMasteryOfTheGreatProgress(saveData).allComplete;
-      case 'sorry_closed':
-        return getSorryClosedProgress(saveData).allComplete;
-      case 'familiar_key':
-        return getFamiliarKeyProgress(saveData).allComplete;
-      case 'struck_by_lightning':
-        return getStruckByLightningProgress(saveData).allComplete;
-      default:
-        return false;
-    }
-  };
-
+  // Compute unlock conditions dynamically for all 16 badges (4 bronze + 4 silver + 3 gold + 3 diamond + 2 secret)
   return BADGE_DEFINITIONS.map(b => ({
     ...b,
-    unlocked: isUnlocked(b.id)
+    unlocked: unlockedSet.has(b.id) || isSingleBadgeUnlocked(b.id, saveData),
   }));
 }
 

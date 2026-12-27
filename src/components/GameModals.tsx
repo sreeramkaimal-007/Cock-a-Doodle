@@ -21,11 +21,10 @@ import {
   getEmoterOfAllProgress,
   getDumbWaysToDieProgress,
   getDumbWaysToDieIndex,
-  getSkillNoIssueProgress,
   getMasteryOfTheGreatProgress,
   getSorryClosedProgress,
   getFamiliarKeyProgress,
-  getStruckByLightningProgress,
+  getGottaGetThemAllProgress,
 } from '../game/quests';
 import { getDailyChallengesWithStatus } from '../game/dailyChallenges';
 import { getBestiaryProgress } from '../game/bestiary';
@@ -117,6 +116,7 @@ interface ModalProps {
   onConsumeOwnedBobbyPellet?: (type: 'regular' | 'exotic' | 'enchanting') => boolean;
   onAwardBobbyCoins?: (type: 'regular' | 'exotic' | 'enchanting', coins: number) => void;
   onCheckBobbyRestock?: () => boolean;
+  onOpenOldGame?: () => void;
 }
 
 const DeathCauseEmblem: React.FC<{ iconType: DeathIconType; accentColor: string }> = ({ iconType, accentColor }) => {
@@ -1260,6 +1260,7 @@ export const GameModals: React.FC<ModalProps> = ({
   onConsumeOwnedBobbyPellet,
   onAwardBobbyCoins,
   onCheckBobbyRestock,
+  onOpenOldGame,
 }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false);
@@ -1556,7 +1557,7 @@ export const GameModals: React.FC<ModalProps> = ({
         initial={prefersReducedMotion ? false : { opacity: 0 }}
         animate={{ opacity: isClaimingBadge ? 0 : 1 }}
         transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="fixed inset-0 z-50 bg-slate-950/92 flex items-center justify-center p-4 pointer-events-auto"
+        className="fixed inset-0 z-[90] bg-slate-950/92 flex items-center justify-center p-4 pointer-events-auto"
       >
         <motion.div
           key={`badge-card-${foundBadge.id}`}
@@ -1652,8 +1653,8 @@ export const GameModals: React.FC<ModalProps> = ({
     </>
   );
 
-  // If in PLAYING mode but a badge was just found, pop up immediately over gameplay!
-  if (currentScreen === 'PLAYING') {
+  // If in PLAYING or OLD_GAME mode but a badge was just found, pop up immediately over gameplay!
+  if (currentScreen === 'PLAYING' || currentScreen === 'OLD_GAME') {
     return renderBadgeFoundPopup();
   }
 
@@ -5285,54 +5286,75 @@ export const GameModals: React.FC<ModalProps> = ({
             const slayer = getSlayerProgress(saveData);
             const emoter = getEmoterOfAllProgress(saveData);
             const dumbDeaths = getDumbWaysToDieProgress(saveData);
-            const skillDaily = getSkillNoIssueProgress(saveData);
             const mastery = getMasteryOfTheGreatProgress(saveData);
             const sorryClosed = getSorryClosedProgress(saveData);
             const familiarKey = getFamiliarKeyProgress(saveData);
-            const lightning = getStruckByLightningProgress(saveData);
-            const bronzeBadges = badges.filter(b => b.tier === 'bronze');
-            const silverBadges = badges.filter(b => b.tier === 'silver');
-            const goldBadges = badges.filter(b => b.tier === 'gold');
-            const diamondBadges = badges.filter(b => b.tier === 'diamond');
+            const gottaGetAll = getGottaGetThemAllProgress(saveData);
+            const bronzeBadges = badges.filter(b => b.tier === 'bronze' && !b.isSecret);
+            const silverBadges = badges.filter(b => b.tier === 'silver' && !b.isSecret);
+            const goldBadges = badges.filter(b => b.tier === 'gold' && !b.isSecret);
+            const diamondBadges = badges.filter(b => b.tier === 'diamond' && !b.isSecret);
+            const secretBadges = badges.filter(b => Boolean(b.isSecret));
             const unlockedTotal = badges.filter(b => b.unlocked).length;
 
             const renderBadgeCard = (badge: BadgeItem) => {
               const isUnlocked = badge.unlocked;
+              const isSecret = Boolean(badge.isSecret);
               const isSilver = badge.tier === 'silver';
               const isGold = badge.tier === 'gold';
               const isDiamond = badge.tier === 'diamond';
-              const cardBorder = isUnlocked
-                ? isDiamond
-                  ? 'border-cyan-300 bg-cyan-950/45 text-cyan-100 shadow-[0_3px_0_#000000,0_0_18px_rgba(34,211,238,0.28)]'
-                  : isGold
-                    ? 'border-yellow-400 bg-yellow-950/35 text-yellow-200 shadow-[0_3px_0_#000000,0_0_16px_rgba(250,204,21,0.18)]'
-                    : isSilver
-                      ? 'border-slate-300 bg-slate-800/60 text-slate-100 shadow-[0_3px_0_#000000]'
-                      : 'border-amber-600 bg-amber-950/35 text-amber-300 shadow-[0_3px_0_#000000]'
-                : isDiamond
-                  ? 'border-cyan-900/70 bg-slate-950/75 text-slate-300'
-                  : isGold
-                    ? 'border-yellow-900/60 bg-slate-950/70 text-slate-300'
-                    : 'border-slate-800 bg-slate-950/65 text-slate-300';
+              const cardBorder = isSecret
+                ? isUnlocked
+                  ? 'border-fuchsia-300 bg-fuchsia-950/45 text-fuchsia-100 shadow-[0_3px_0_#000000,0_0_20px_rgba(232,121,249,0.32)]'
+                  : 'border-dashed border-purple-700/80 bg-slate-950/80 text-slate-300'
+                : isUnlocked
+                  ? isDiamond
+                    ? 'border-cyan-300 bg-cyan-950/45 text-cyan-100 shadow-[0_3px_0_#000000,0_0_18px_rgba(34,211,238,0.28)]'
+                    : isGold
+                      ? 'border-yellow-400 bg-yellow-950/35 text-yellow-200 shadow-[0_3px_0_#000000,0_0_16px_rgba(250,204,21,0.18)]'
+                      : isSilver
+                        ? 'border-slate-300 bg-slate-800/60 text-slate-100 shadow-[0_3px_0_#000000]'
+                        : 'border-amber-600 bg-amber-950/35 text-amber-300 shadow-[0_3px_0_#000000]'
+                  : isDiamond
+                    ? 'border-cyan-900/70 bg-slate-950/75 text-slate-300'
+                    : isGold
+                      ? 'border-yellow-900/60 bg-slate-950/70 text-slate-300'
+                      : 'border-slate-800 bg-slate-950/65 text-slate-300';
               const iconBorder = isUnlocked
-                ? isDiamond
-                  ? 'border-cyan-300'
-                  : isGold
-                    ? 'border-yellow-400/90'
-                    : isSilver
-                      ? 'border-slate-300/80'
-                      : 'border-amber-500/80'
-                : 'border-slate-700';
+                ? isSecret
+                  ? 'border-fuchsia-300'
+                  : isDiamond
+                    ? 'border-cyan-300'
+                    : isGold
+                      ? 'border-yellow-400/90'
+                      : isSilver
+                        ? 'border-slate-300/80'
+                        : 'border-amber-500/80'
+                : isSecret
+                  ? 'border-purple-800/80'
+                  : 'border-slate-700';
               const titleColor = isUnlocked
-                ? isDiamond
-                  ? 'text-cyan-200'
+                ? isSecret
+                  ? 'text-fuchsia-200'
+                  : isDiamond
+                    ? 'text-cyan-200'
+                    : isGold
+                      ? 'text-yellow-300'
+                      : isSilver
+                        ? 'text-slate-100'
+                        : 'text-amber-300'
+                : isSecret
+                  ? 'text-purple-200'
+                  : 'text-slate-200';
+              const tierColor = isSecret
+                ? 'text-fuchsia-300'
+                : isDiamond
+                  ? 'text-cyan-300'
                   : isGold
-                    ? 'text-yellow-300'
+                    ? 'text-yellow-400'
                     : isSilver
-                      ? 'text-slate-100'
-                      : 'text-amber-300'
-                : 'text-slate-200';
-              const tierColor = isDiamond ? 'text-cyan-300' : isGold ? 'text-yellow-400' : isSilver ? 'text-slate-300' : 'text-amber-400';
+                      ? 'text-slate-300'
+                      : 'text-amber-400';
 
               let progressMeta: React.ReactNode = null;
               if (badge.id === 'buy_all') {
@@ -5415,12 +5437,6 @@ export const GameModals: React.FC<ModalProps> = ({
                     </button>
                   </div>
                 );
-              } else if (badge.id === 'skill_no_issue') {
-                progressMeta = (
-                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
-                    Daily Quests (3×) {skillDaily.completed3x}/{skillDaily.total}
-                  </div>
-                );
               } else if (badge.id === 'mastery_of_the_great') {
                 progressMeta = (
                   <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
@@ -5439,10 +5455,23 @@ export const GameModals: React.FC<ModalProps> = ({
                     Samples {familiarKey.discovered}/{familiarKey.total}
                   </div>
                 );
-              } else if (badge.id === 'struck_by_lightning') {
+              } else if (badge.id === 'gotta_get_them_all') {
                 progressMeta = (
-                  <div className="mt-1.5 text-[8.5px] font-pixel text-slate-300 tabular-nums">
-                    Lightning Strikes {lightning.strikes}/{lightning.total}
+                  <div className="mt-1.5 text-[8.5px] font-pixel text-fuchsia-200/90 tabular-nums">
+                    Badges {gottaGetAll.unlocked}/{gottaGetAll.total}
+                  </div>
+                );
+              } else if (badge.id === 'uncovered_something' && isUnlocked && onOpenOldGame) {
+                progressMeta = (
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      onClick={onOpenOldGame}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-fuchsia-950/90 hover:bg-fuchsia-900 border border-fuchsia-300/80 text-fuchsia-100 font-pixel-arcade text-[8px] font-bold tracking-wide shadow-[0_2px_0_#4a044e] active:translate-y-0.5 transition-all cursor-pointer"
+                    >
+                      <Play className="w-3 h-3 shrink-0" />
+                      <span>PLAY OLD v0.1</span>
+                    </button>
                   </div>
                 );
               }
@@ -5465,7 +5494,7 @@ export const GameModals: React.FC<ModalProps> = ({
                         {badge.title}
                       </h4>
                       <span className={`text-[8px] font-pixel-arcade uppercase shrink-0 pt-0.5 ${tierColor}`}>
-                        {badge.tier}
+                        {badge.isSecret ? 'SECRET' : badge.tier}
                       </span>
                     </div>
                     <p className="text-[9.5px] text-slate-300 font-body leading-snug mt-0.5">
@@ -5533,6 +5562,16 @@ export const GameModals: React.FC<ModalProps> = ({
                       </span>
                     </div>
                     {diamondBadges.map(renderBadgeCard)}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-[8.5px] font-pixel-arcade text-fuchsia-300 px-1 pt-2 border-t border-fuchsia-800/70">
+                      <span>SECRET BADGES</span>
+                      <span className="tabular-nums">
+                        {secretBadges.filter(b => b.unlocked).length} / {secretBadges.length}
+                      </span>
+                    </div>
+                    {secretBadges.map(renderBadgeCard)}
                   </div>
                 </div>
                 <TabletScrollButtons containerRef={badgesScrollRef} className="mb-3" />

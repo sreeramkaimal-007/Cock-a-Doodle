@@ -47,6 +47,7 @@ const DEFAULT_SAVE: SaveData = {
   gamePlayCount: 0,
   pressedClosedShop: false,
   lightningStrikeCount: 0,
+  uncoveredOldGame: false,
   bobbyState: createInitialBobbyState(),
   hasBrush: false,
   hasAxe: false,
@@ -203,6 +204,7 @@ export function loadSaveData(): SaveData {
         typeof parsed.lightningStrikeCount === 'number' && Number.isFinite(parsed.lightningStrikeCount)
           ? Math.max(0, Math.floor(parsed.lightningStrikeCount))
           : 0,
+      uncoveredOldGame: Boolean(parsed.uncoveredOldGame),
       bobbyState: sanitizeBobbyState(parsed.bobbyState),
       hasBrush: Boolean(parsed.hasBrush),
       hasAxe: Boolean(parsed.hasAxe),

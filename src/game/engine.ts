@@ -19,6 +19,7 @@ export interface GameEngineCallbacks {
   onEnemyEncountered?: (enemyId: string) => void;
   onEnemyDefeated?: (enemyId: string) => void;
   onFarmerBossDefeated?: () => void;
+  onStationaryJump?: (count: number) => void;
 }
 
 export class GameEngine {
@@ -787,10 +788,18 @@ export class GameEngine {
   private rocketPushCreakTimer = 0;
   private rocketSparkTimer = 0;
   private rocketLaunchCompleteFired = false;
+  private stationaryJumpCount = 0;
+  private stationaryJumpAnchorX: number | null = null;
+  private stationaryJumpLevelId: number | null = null;
+  private stationaryMoveGraceTimer = 0;
+  private stationaryRewardChimed = false;
 
   public setInput(controls: { left?: boolean; right?: boolean; jump?: boolean; attack?: boolean; block?: boolean; down?: boolean }) {
     if (controls.left !== undefined) this.input.left = controls.left;
     if (controls.right !== undefined) this.input.right = controls.right;
+    if (!this.input.left && !this.input.right) {
+      this.stationaryMoveGraceTimer = 0;
+    }
     if (controls.down !== undefined) this.input.down = controls.down;
     if (controls.jump !== undefined) {
       if (controls.jump && this.tryRoostriaCockpitOrBoard('jump')) {
@@ -1013,6 +1022,59 @@ export class GameEngine {
     this.player.onMovingPlatform = null;
     audio.playJump(this.player.stage === 'adult');
     this.addColorfulJumpDustBurst(this.player.x + this.player.width / 2, this.player.y + this.player.height, 8);
+
+    // Track stationary jumps in one spot for the secret "Uncovered Something" badge (100 jumps without moving)
+    const driftedAway =
+      this.stationaryJumpAnchorX === null ||
+      this.stationaryJumpLevelId !== this.level.id ||
+      Math.abs(this.player.x - this.stationaryJumpAnchorX) > 64;
+
+    if (driftedAway) {
+      this.stationaryJumpAnchorX = this.player.x;
+      this.stationaryJumpLevelId = this.level.id;
+      this.stationaryJumpCount = 1;
+      this.stationaryMoveGraceTimer = 0;
+      this.callbacks.onStationaryJump?.(1);
+    } else if (!this.input.left && !this.input.right) {
+      this.stationaryMoveGraceTimer = 0;
+      this.stationaryJumpCount += 1;
+      this.callbacks.onStationaryJump?.(this.stationaryJumpCount);
+
+      const c = this.stationaryJumpCount;
+      const isMilestone =
+        c === 10 || c === 20 || c === 30 || c === 40 || c === 50 ||
+        c === 60 || c === 70 || c === 80 || c === 90 ||
+        (c >= 95 && c <= 100);
+      if (isMilestone) {
+        this.floatingTexts.push({
+          id: `sj_${Date.now()}_${c}`,
+          x: this.player.x + this.player.width / 2,
+          y: this.player.y - 16,
+          text: c === 100 ? '100/100! ★' : `${c}/100`,
+          color: c === 100 ? '#f0abfc' : c >= 90 ? '#fde047' : '#e2e8f0',
+          life: c === 100 ? 1.8 : 0.9,
+          maxLife: c === 100 ? 1.8 : 0.9,
+        });
+      }
+      if (c >= 100 && !this.stationaryRewardChimed) {
+        this.stationaryRewardChimed = true;
+        audio.playBadgeUnlock();
+        for (let i = 0; i < 18; i++) {
+          const ang = (Math.PI * 2 * i) / 18;
+          this.particles.push({
+            x: this.player.x + this.player.width / 2,
+            y: this.player.y + this.player.height / 2,
+            vx: Math.cos(ang) * (95 + Math.random() * 55),
+            vy: Math.sin(ang) * (95 + Math.random() * 55) - 30,
+            size: 4,
+            color: i % 2 === 0 ? '#e879f9' : '#facc15',
+            life: 0.75,
+            maxLife: 0.75,
+            gravity: 160,
+          });
+        }
+      }
+    }
   }
 
   private triggerAttack() {
@@ -1678,6 +1740,24 @@ export class GameEngine {
       rocketState === 'inside_cockpit' || rocketState === 'countdown' || rocketState === 'blastoff';
     if (!lockedInsideRocket) {
       this.updatePlayer(delta);
+    }
+    if (this.input.left || this.input.right) {
+      this.stationaryMoveGraceTimer += delta;
+    } else {
+      this.stationaryMoveGraceTimer = 0;
+    }
+    if (
+      this.stationaryJumpCount > 0 &&
+      !this.stationaryRewardChimed &&
+      (this.stationaryMoveGraceTimer >= 0.4 ||
+        this.stationaryJumpLevelId !== this.level.id ||
+        this.stationaryJumpAnchorX === null ||
+        Math.abs(this.player.x - this.stationaryJumpAnchorX) > 64)
+    ) {
+      this.stationaryJumpCount = 0;
+      this.stationaryJumpAnchorX = this.player.x;
+      this.stationaryJumpLevelId = this.level.id;
+      this.callbacks.onStationaryJump?.(0);
     }
     if (this.player.brushTimer && this.player.brushTimer > 0) {
       this.player.brushTimer = Math.max(0, this.player.brushTimer - delta);

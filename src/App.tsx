@@ -23,6 +23,7 @@ import { GameHUD } from './components/GameHUD';
 import { GameModals } from './components/GameModals';
 import { TouchControls } from './components/TouchControls';
 import { AdInterstitialModal, AdInterstitialRequest } from './components/AdInterstitialModal';
+import { OldPrototypeGame } from './components/OldPrototypeGame';
 
 import { onAuthStateChanged, signOut, applyActionCode, updateProfile, User } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -715,6 +716,8 @@ export default function App() {
 
   // Super Secret & Hero Badges Discovery Watcher
   const [foundBadge, setFoundBadge] = useState<BadgeItem | null>(null);
+  const [stationaryJumps, setStationaryJumps] = useState(0);
+  const [showUncoverButton, setShowUncoverButton] = useState(false);
 
   useEffect(() => {
     const badges = getBadgesWithStatus(saveData);
@@ -1052,10 +1055,18 @@ export default function App() {
         onFarmerBossDefeated: () => {
           transitionToToBeContinuedRef.current(false);
         },
+        onStationaryJump: (count) => {
+          setStationaryJumps(count);
+          if (count >= 100) {
+            setShowUncoverButton(true);
+          }
+        },
       }
     );
 
     setActiveLevelId(levelId);
+    setStationaryJumps(0);
+    setShowUncoverButton(false);
     setCoinsEarned(0);
     setPlayerHealth(engineRef.current.player.health);
     setPlayerStage(engineRef.current.player.stage);
@@ -2695,7 +2706,62 @@ export default function App() {
               onToggleHideUI={handleToggleHideUI}
             />
           )}
+
+          {/* Live stationary jump counter pill (appears once you jump 3+ times in one spot) */}
+          {stationaryJumps >= 3 && !showUncoverButton && (
+            <div className="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-[45] px-3 py-1 rounded-full bg-slate-950/85 border border-fuchsia-400/70 text-fuchsia-200 font-pixel-arcade text-[9px] sm:text-[10px] font-bold tracking-wider shadow-[0_2px_10px_rgba(232,121,249,0.35)] pointer-events-none tabular-nums">
+              ? {Math.min(100, stationaryJumps)} / 100
+            </div>
+          )}
+
+          {/* Secret 100-Stationary-Jump Discovery Card (dead-center right in front of the player!) */}
+          {showUncoverButton && (
+            <div className="fixed inset-0 z-[85] flex items-center justify-center p-4 pointer-events-none">
+              <div className="pointer-events-auto w-full max-w-sm bg-slate-950/95 border-2 border-fuchsia-300 rounded-3xl p-5 text-center shadow-[0_0_55px_rgba(232,121,249,0.65),0_6px_0_#3b0764] flex flex-col items-center gap-3">
+                <span className="font-pixel-arcade text-[10px] text-amber-300 tracking-wider">
+                  ★ 100 / 100 JUMPS! ★
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowUncoverButton(false);
+                    setStationaryJumps(0);
+                    audio.stopMusic();
+                    updateSaveData(prev => ({
+                      ...prev,
+                      uncoveredOldGame: true,
+                    }));
+                    if (engineRef.current) {
+                      engineRef.current.isPaused = true;
+                    }
+                    setScreen('OLD_GAME');
+                  }}
+                  className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-fuchsia-500 via-purple-500 to-amber-400 hover:from-fuchsia-400 hover:to-amber-300 text-slate-950 font-pixel-arcade text-xs sm:text-sm font-bold border-2 border-white shadow-[0_4px_0_#3b0764,0_0_24px_rgba(232,121,249,0.75)] active:translate-y-0.5 animate-pulse cursor-pointer"
+                >
+                  Wanna uncover something?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowUncoverButton(false)}
+                  className="text-[9px] font-pixel-arcade text-slate-400 hover:text-slate-200 underline underline-offset-4 cursor-pointer"
+                >
+                  Not right now
+                </button>
+              </div>
+            </div>
+          )}
         </>
+      )}
+
+      {/* Secret Nostalgic v0.1 Prototype Game */}
+      {screen === 'OLD_GAME' && (
+        <OldPrototypeGame
+          soundEnabled={saveData.soundEnabled}
+          onExit={() => {
+            setScreen('MENU');
+            audio.playMusic('coop', 0.9);
+          }}
+        />
       )}
 
       {/* Interactive Modals and Screens — unmounted during active gameplay unless a badge popup is showing */}
@@ -2777,6 +2843,10 @@ export default function App() {
           audio.unlock();
           setIsMenuIntroPlaying(true);
         }}
+        onOpenOldGame={() => {
+          audio.stopMusic();
+          setScreen('OLD_GAME');
+        }}
       />
       )}
 
@@ -2792,7 +2862,7 @@ export default function App() {
       )}
 
       {/* Persistent Top-Right Corner Fullscreen, Back to Menu & Log Out Bar on all non-gameplay screens */}
-      {hasGameAccess && screen !== 'PLAYING' && screen !== 'TO_BE_CONTINUED' && !isMenuIntroPlaying && (
+      {hasGameAccess && screen !== 'PLAYING' && screen !== 'TO_BE_CONTINUED' && screen !== 'OLD_GAME' && !isMenuIntroPlaying && (
         <div className="fixed top-2.5 right-3 sm:top-4 sm:right-5 z-[55] flex items-center gap-2 pointer-events-auto">
           <button
             type="button"

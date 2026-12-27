@@ -27,7 +27,8 @@ export type GameScreen =
   | 'BESTIARY'
   | 'SAMPLE_INDEX'
   | 'EARNINGS'
-  | 'TO_BE_CONTINUED';
+  | 'TO_BE_CONTINUED'
+  | 'OLD_GAME';
 
 export type ArmorType = 'none' | 'iron' | 'gold' | 'diamond' | 'netherite' | 'coral';
 export type CombArmorType = 'none' | 'copper_crest' | 'spiked_diadem' | 'sunburst_plume' | 'frost_tiara' | 'phoenix_crown';
@@ -1306,6 +1307,7 @@ export interface SaveData {
   gamePlayCount?: number;
   pressedClosedShop?: boolean;
   lightningStrikeCount?: number;
+  uncoveredOldGame?: boolean;
   bobbyState?: BobbyEarningsState;
   hasBrush?: boolean;
   hasAxe?: boolean;
