@@ -5601,8 +5601,8 @@ export const GameModals: React.FC<ModalProps> = ({
                       onClick={onOpenOldGame}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-fuchsia-950/90 hover:bg-fuchsia-900 border border-fuchsia-300/80 text-fuchsia-100 font-pixel-arcade text-[8px] font-bold tracking-wide shadow-[0_2px_0_#4a044e] active:translate-y-0.5 transition-all cursor-pointer"
                     >
-                      <Play className="w-3 h-3 shrink-0" />
-                      <span>VIEW OLD SNAPSHOTS</span>
+                      <BookOpen className="w-3 h-3 shrink-0" />
+                      <span>OPEN STORYBOOK (32 PG)</span>
                     </button>
                   </div>
                 );

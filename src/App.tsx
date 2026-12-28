@@ -23,7 +23,7 @@ import { GameHUD } from './components/GameHUD';
 import { GameModals } from './components/GameModals';
 import { TouchControls } from './components/TouchControls';
 import { AdInterstitialModal, AdInterstitialRequest } from './components/AdInterstitialModal';
-import { OldPrototypeGame } from './components/OldPrototypeGame';
+import { StorybookModal } from './components/StorybookModal';
 
 import { onAuthStateChanged, signOut, applyActionCode, updateProfile, User } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -2773,9 +2773,9 @@ export default function App() {
         </>
       )}
 
-      {/* Secret Nostalgic v0.1 Prototype Game */}
+      {/* Secret 32-Page Illustrated Pixel-Art Storybook */}
       {screen === 'OLD_GAME' && (
-        <OldPrototypeGame
+        <StorybookModal
           soundEnabled={saveData.soundEnabled}
           onExit={() => {
             setScreen('MENU');

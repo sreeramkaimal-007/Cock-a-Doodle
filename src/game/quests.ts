@@ -275,7 +275,7 @@ export const BADGE_DEFINITIONS: Omit<BadgeItem, 'unlocked'>[] = [
   {
     id: 'uncovered_something',
     title: 'Uncovered Something',
-    description: 'jump 100 times to get a discovery',
+    description: 'Jump 100 times in one spot to unlock the 32-page Secret Storybook!',
     icon: 'secret',
     tier: 'diamond',
     isSecret: true,
