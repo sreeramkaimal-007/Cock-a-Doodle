@@ -27,6 +27,7 @@ const DEFAULT_SAVE: SaveData = {
   hasVisitedShop: false,
   hasSeenSamLevel1Joke: false,
   hasClaimedBossReward: false,
+  hasClaimedReptilianReward: false,
   shopClosedUntil: Date.now() + 2 * 60 * 60 * 1000, // Closed for at least 2 hours as requested
   selectedSkin: 'classic',
   unlockedSkins: ['classic'],
@@ -150,6 +151,7 @@ export function loadSaveData(): SaveData {
       hasVisitedShop: Boolean(parsed.hasVisitedShop),
       hasSeenSamLevel1Joke: Boolean(parsed.hasSeenSamLevel1Joke),
       hasClaimedBossReward: Boolean(parsed.hasClaimedBossReward),
+      hasClaimedReptilianReward: Boolean(parsed.hasClaimedReptilianReward),
       shopClosedUntil: typeof parsed.shopClosedUntil === 'number' ? parsed.shopClosedUntil : Date.now() + 2 * 60 * 60 * 1000,
       selectedSkin: selectedSkin as any,
       unlockedSkins: unlockedSkins as any,

@@ -1,36 +1,42 @@
 export type ChickenSkinId =
-  // Common (5)
+  // Common (6)
   | 'classic'
   | 'speckled_brown'
   | 'buff_orpington'
   | 'copper_black'
   | 'leghorn_white'
-  // Rare (5)
+  | 'buttercream_barnyard'
+  // Rare (6)
   | 'snow'
   | 'rhode_crimson'
   | 'silver_laced'
   | 'autumn_amber'
   | 'slate_blue'
-  // Epic (5)
+  | 'emerald_clover'
+  // Epic (6)
   | 'midnight'
   | 'sapphire'
   | 'rose_quartz'
   | 'amethyst_twilight'
   | 'solar_flare'
-  // Legendary (5)
+  | 'sakura_storm'
+  // Legendary (6)
   | 'emerald'
   | 'golden_emperor'
   | 'glacier_frost'
   | 'volcanic_magma'
   | 'shadow_ninja'
-  // Mythic (5)
+  | 'aurora_emperor'
+  // Mythic (6)
   | 'phoenix'
   | 'cosmic_nebula'
   | 'prismatic_rainbow'
   | 'dragon_scale'
   | 'cyber_neon'
-  // Secret (1)
-  | 'thanksgiving_roast';
+  | 'void_sovereign'
+  // Secret (2)
+  | 'thanksgiving_roast'
+  | 'chicken_nugget';
 
 export interface SkinDefinition {
   id: ChickenSkinId;
@@ -43,7 +49,7 @@ export interface SkinDefinition {
 }
 
 export const CHICKEN_SKINS: SkinDefinition[] = [
-  // ─── COMMON RARITY (5 SKINS) ───
+  // ─── COMMON RARITY (6 SKINS) ───
   {
     id: 'classic',
     name: 'Classic Farmstead',
@@ -89,8 +95,17 @@ export const CHICKEN_SKINS: SkinDefinition[] = [
     swatches: ['#ffffff', '#f1f5f9', '#ef4444', '#facc15'],
     rarity: 'Common',
   },
+  {
+    id: 'buttercream_barnyard',
+    name: 'Buttercream Barnyard',
+    subtitle: 'Vanilla Cream & Honey Wingtips',
+    description: 'Soft vanilla-cream feathers warmed with toasted honey wingtips, a bright coral comb, and butter-gold feet.',
+    price: 35,
+    swatches: ['#fef9c3', '#fde68a', '#f59e0b', '#f43f5e'],
+    rarity: 'Common',
+  },
 
-  // ─── RARE RARITY (5 SKINS) ───
+  // ─── RARE RARITY (6 SKINS) ───
   {
     id: 'snow',
     name: 'Snow Frost Silkie',
@@ -136,8 +151,17 @@ export const CHICKEN_SKINS: SkinDefinition[] = [
     swatches: ['#475569', '#334155', '#38bdf8', '#1e293b'],
     rarity: 'Rare',
   },
+  {
+    id: 'emerald_clover',
+    name: 'Emerald Clover',
+    subtitle: 'Spring Meadow & Dewdrop Mint',
+    description: 'Fresh lucky-clover green plumage accented by crisp dewdrop-mint wingbars, bright gold eyes, and a warm amber comb.',
+    price: 65,
+    swatches: ['#16a34a', '#4ade80', '#bbf7d0', '#facc15'],
+    rarity: 'Rare',
+  },
 
-  // ─── EPIC RARITY (5 SKINS) ───
+  // ─── EPIC RARITY (6 SKINS) ───
   {
     id: 'midnight',
     name: 'Midnight Shadow',
@@ -183,8 +207,17 @@ export const CHICKEN_SKINS: SkinDefinition[] = [
     swatches: ['#fef08a', '#eab308', '#ea580c', '#ffffff'],
     rarity: 'Epic',
   },
+  {
+    id: 'sakura_storm',
+    name: 'Sakura Storm',
+    subtitle: 'Plum Dusk & Cherry Blossom Petals',
+    description: 'Deep dusk-plum feathers crowned with luminous cherry-blossom pink hackles and drifting spring petals.',
+    price: 95,
+    swatches: ['#4a1d3f', '#f472b6', '#fbcfe8', '#ffffff'],
+    rarity: 'Epic',
+  },
 
-  // ─── LEGENDARY RARITY (5 SKINS) ───
+  // ─── LEGENDARY RARITY (6 SKINS) ───
   {
     id: 'emerald',
     name: 'Emerald Jade Spirit',
@@ -230,8 +263,17 @@ export const CHICKEN_SKINS: SkinDefinition[] = [
     swatches: ['#020617', '#334155', '#ef4444', '#0f172a'],
     rarity: 'Legendary',
   },
+  {
+    id: 'aurora_emperor',
+    name: 'Aurora Borealis',
+    subtitle: 'Polar Teal & Shimmering Sky Ribbon',
+    description: 'Dances with northern lights! Arctic teal plumage woven with glowing emerald bands, icy cyan tips, and electric violet aura.',
+    price: 150,
+    swatches: ['#0f766e', '#2dd4bf', '#34d399', '#a78bfa'],
+    rarity: 'Legendary',
+  },
 
-  // ─── MYTHIC RARITY (5 SKINS) ───
+  // ─── MYTHIC RARITY (6 SKINS) ───
   {
     id: 'phoenix',
     name: 'Ruby Phoenix Rebirth',
@@ -263,7 +305,7 @@ export const CHICKEN_SKINS: SkinDefinition[] = [
     id: 'dragon_scale',
     name: 'Ancient Dragon Drake',
     subtitle: 'Crimson Wyrm Scales & Gold Horns',
-    description: 'The ancient ancestor of the Cockatrice. Armored dragon scales in ruby and emerald with razor talons.',
+    description: 'The ancient ancestor of the Cockatrice. Armored crimson and emerald dragon scales crowned with gleaming curved gold horns.',
     price: 220,
     swatches: ['#991b1b', '#047857', '#f59e0b', '#fef08a'],
     rarity: 'Mythic',
@@ -277,15 +319,33 @@ export const CHICKEN_SKINS: SkinDefinition[] = [
     swatches: ['#06b6d4', '#ec4899', '#3b82f6', '#facc15'],
     rarity: 'Mythic',
   },
+  {
+    id: 'void_sovereign',
+    name: 'Void Sovereign',
+    subtitle: 'Starless Obsidian & Radiant Crown Rim',
+    description: 'Ruler of the Roostria abyss. Velvet starless obsidian plumage rimmed with glowing indigo-magenta energy and twin starlight sparks.',
+    price: 280,
+    swatches: ['#09061a', '#4f46e5', '#e879f9', '#f8fafc'],
+    rarity: 'Mythic',
+  },
 
-  // ─── SECRET THANKSGIVING ROAST (1 SKIN) ───
+  // ─── SECRET SKINS (2 SKINS) ───
   {
     id: 'thanksgiving_roast',
     name: 'Thanksgiving Golden Roast',
-    subtitle: 'Crispy Roast Feast & Bone Drumsticks',
-    description: 'The ultimate secret Thanksgiving roast! Perfectly oven-roasted crispy golden skin sprinkled with cracked rosemary herbs, no head, and pure ivory bone drumstick legs.',
+    subtitle: 'Real Roast Chicken 🍗 & Bone Legs',
+    description: 'An actual oven-roasted Thanksgiving chicken! Crispy golden-brown skin sprinkled with rosemary herbs, chopped-off head, no tail, and pure ivory drumstick bone legs.',
     price: 100000,
     swatches: ['#b45309', '#d97706', '#fef3c7', '#ffffff'],
+    rarity: 'Secret',
+  },
+  {
+    id: 'chicken_nugget',
+    name: 'Crispy Chicken Nugget',
+    subtitle: 'Whole Nugget Food Body & Breaded Bits',
+    description: 'Turn into an actual crispy golden chicken nugget! Whole nugget body & head with golden breaded wings, comb, and tail, a glossy red wattle, regular chicken legs, eyes, and beak. Awarded by Silkie Sam after defeating the Reptilian—or 2,000,000 pellet coins!',
+    price: 2000000,
+    swatches: ['#eab308', '#d97706', '#b45309', '#ef4444'],
     rarity: 'Secret',
   },
 ];
@@ -766,24 +826,132 @@ export const SKIN_PALETTES: Record<ChickenSkinId, SkinPalette> = {
     auraColor: 'rgba(6, 182, 212, 0.65)',
   },
 
-  // ─── Secret (1) ───
+  // ─── Secret (2) ───
   thanksgiving_roast: {
-    babyRoosterBody: ['#fef3c7', '#f59e0b', '#b45309'],
-    babyHenBody: ['#fffbeb', '#fbbf24', '#b45309'],
-    babyCrest: ['#78350f', '#b45309'],
-    babyWing: ['#92400e', '#d97706'],
+    babyRoosterBody: ['#fcd34d', '#d97706', '#92400e'],
+    babyHenBody: ['#fde68a', '#d97706', '#92400e'],
+    babyCrest: ['#92400e', '#b45309'],
+    babyWing: ['#92400e', '#f59e0b'],
     babyEye: '#451a03',
     babyBelly: '#fef3c7',
     babyRump: '#78350f',
     roosterBodyGrad: ['#f59e0b', '#b45309', '#78350f'],
-    henBodyGrad: ['#fbbf24', '#b45309', '#78350f'],
-    hackles: ['#b45309', '#d97706', '#fef3c7'],
-    comb: ['#78350f', '#92400e', '#b45309'],
-    wattles: '#78350f',
-    sickles: ['#b45309', '#78350f', '#451a03'],
-    bars: ['#ffffff', '#e2e8f0'],
+    henBodyGrad: ['#fbbf24', '#c2410c', '#7c2d12'],
+    hackles: ['#92400e', '#d97706', '#fde68a'],
+    comb: ['#9a3412', '#c2410c', '#fb923c'],
+    wattles: '#9a3412',
+    sickles: ['#d97706', '#78350f', '#fef3c7'],
+    bars: ['#92400e', '#fde68a'],
     tailHen: ['#b45309', '#78350f'],
-    auraColor: 'rgba(245, 158, 11, 0.45)',
+    auraColor: 'rgba(245, 158, 11, 0.38)',
+  },
+  chicken_nugget: {
+    babyRoosterBody: ['#fde047', '#eab308', '#ca8a04'],
+    babyHenBody: ['#fef08a', '#eab308', '#b45309'],
+    babyCrest: ['#ca8a04', '#eab308'],
+    babyWing: ['#ca8a04', '#fde047'],
+    babyEye: '#1e293b',
+    babyBelly: '#fef9c3',
+    babyRump: '#b45309',
+    roosterBodyGrad: ['#fde047', '#d97706', '#b45309'],
+    henBodyGrad: ['#fef08a', '#eab308', '#b45309'],
+    hackles: ['#b45309', '#eab308', '#fef08a'],
+    comb: ['#b45309', '#dc2626', '#f87171'],
+    wattles: '#dc2626',
+    sickles: ['#eab308', '#a16207', '#fef08a'],
+    bars: ['#b45309', '#fef08a'],
+    tailHen: ['#d97706', '#92400e'],
+    auraColor: 'rgba(250, 204, 21, 0.45)',
+  },
+
+  // ─── New Rarity Additions (5) ───
+  buttercream_barnyard: {
+    babyRoosterBody: ['#fefce8', '#fef08a', '#eab308'],
+    babyHenBody: ['#fffbeb', '#fef3c7', '#f59e0b'],
+    babyCrest: ['#f59e0b', '#fbbf24'],
+    babyWing: ['#d97706', '#fde68a'],
+    babyEye: '#0f172a',
+    babyBelly: '#ffffff',
+    babyRump: '#f59e0b',
+    roosterBodyGrad: ['#fefce8', '#fde68a', '#d97706'],
+    henBodyGrad: ['#fffbeb', '#fef3c7', '#eab308'],
+    hackles: ['#d97706', '#fbbf24', '#fef9c3'],
+    comb: ['#be123c', '#f43f5e', '#fda4af'],
+    wattles: '#e11d48',
+    sickles: ['#d97706', '#92400e', '#fef08a'],
+    bars: ['#b45309', '#fef9c3'],
+    tailHen: ['#f59e0b', '#b45309'],
+  },
+  emerald_clover: {
+    babyRoosterBody: ['#bbf7d0', '#4ade80', '#16a34a'],
+    babyHenBody: ['#dcfce7', '#4ade80', '#15803d'],
+    babyCrest: ['#15803d', '#22c55e'],
+    babyWing: ['#166534', '#86efac'],
+    babyEye: '#0f172a',
+    babyBelly: '#f0fdf4',
+    babyRump: '#15803d',
+    roosterBodyGrad: ['#86efac', '#16a34a', '#166534'],
+    henBodyGrad: ['#bbf7d0', '#22c55e', '#15803d'],
+    hackles: ['#15803d', '#22c55e', '#bbf7d0'],
+    comb: ['#b45309', '#f59e0b', '#fde047'],
+    wattles: '#d97706',
+    sickles: ['#16a34a', '#052e16', '#86efac'],
+    bars: ['#166534', '#dcfce7'],
+    tailHen: ['#16a34a', '#14532d'],
+  },
+  sakura_storm: {
+    babyRoosterBody: ['#fbcfe8', '#f472b6', '#831843'],
+    babyHenBody: ['#fce7f3', '#f9a8d4', '#9d174d'],
+    babyCrest: ['#be185d', '#f472b6'],
+    babyWing: ['#4a1d3f', '#fbcfe8'],
+    babyEye: '#1e1b4b',
+    babyBelly: '#fff1f2',
+    babyRump: '#831843',
+    roosterBodyGrad: ['#a21caf', '#6b2149', '#3b152c'],
+    henBodyGrad: ['#f472b6', '#831843', '#4a1d3f'],
+    hackles: ['#9d174d', '#f472b6', '#fce7f3'],
+    comb: ['#be185d', '#fb7185', '#ffffff'],
+    wattles: '#f43f5e',
+    sickles: ['#ec4899', '#4a1d3f', '#fce7f3'],
+    bars: ['#4a1d3f', '#fbcfe8'],
+    tailHen: ['#831843', '#3b152c'],
+    auraColor: 'rgba(244, 114, 182, 0.35)',
+  },
+  aurora_emperor: {
+    babyRoosterBody: ['#99f6e4', '#2dd4bf', '#0f766e'],
+    babyHenBody: ['#ccfbf1', '#5eead4', '#0d9488'],
+    babyCrest: ['#6d28d9', '#34d399'],
+    babyWing: ['#0f766e', '#a78bfa'],
+    babyEye: '#042f2e',
+    babyBelly: '#ecfeff',
+    babyRump: '#5b21b6',
+    roosterBodyGrad: ['#5eead4', '#0f766e', '#115e59'],
+    henBodyGrad: ['#99f6e4', '#0d9488', '#134e4a'],
+    hackles: ['#0f766e', '#34d399', '#a78bfa'],
+    comb: ['#6d28d9', '#34d399', '#f0fdfa'],
+    wattles: '#8b5cf6',
+    sickles: ['#2dd4bf', '#4c1d95', '#a7f3d0'],
+    bars: ['#0d9488', '#c4b5fd'],
+    tailHen: ['#0f766e', '#4c1d95'],
+    auraColor: 'rgba(45, 212, 191, 0.5)',
+  },
+  void_sovereign: {
+    babyRoosterBody: ['#818cf8', '#312e81', '#09061a'],
+    babyHenBody: ['#a5b4fc', '#3730a3', '#0f0a24'],
+    babyCrest: ['#c026d3', '#818cf8'],
+    babyWing: ['#1e1b4b', '#e879f9'],
+    babyEye: '#f0abfc',
+    babyBelly: '#e0e7ff',
+    babyRump: '#4f46e5',
+    roosterBodyGrad: ['#4338ca', '#1e1b4b', '#09061a'],
+    henBodyGrad: ['#4f46e5', '#1e1b4b', '#09061a'],
+    hackles: ['#312e81', '#6366f1', '#e879f9'],
+    comb: ['#4f46e5', '#e879f9', '#f8fafc'],
+    wattles: '#d946ef',
+    sickles: ['#6366f1', '#09061a', '#f0abfc'],
+    bars: ['#312e81', '#f0abfc'],
+    tailHen: ['#1e1b4b', '#09061a'],
+    auraColor: 'rgba(168, 85, 247, 0.6)',
   },
 };
 

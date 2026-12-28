@@ -1286,6 +1286,7 @@ export interface SaveData {
   hasVisitedShop?: boolean;
   hasSeenSamLevel1Joke?: boolean;
   hasClaimedBossReward?: boolean;
+  hasClaimedReptilianReward?: boolean;
   shopClosedUntil?: number;
   upgrades?: ShopUpgrades;
   selectedSkin?: ChickenSkinId;

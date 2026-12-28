@@ -1111,6 +1111,7 @@ export default function App() {
       hasVisitedShop: false,
       hasSeenSamLevel1Joke: false,
       hasClaimedBossReward: false,
+      hasClaimedReptilianReward: false,
       shopClosedUntil: Date.now() + 2 * 60 * 60 * 1000,
     }));
     setActiveLevelId(1);
@@ -1159,6 +1160,7 @@ export default function App() {
         hasVisitedShop: false,
         hasSeenSamLevel1Joke: false,
         hasClaimedBossReward: false,
+        hasClaimedReptilianReward: false,
       }));
     } else {
       setActiveLevelId(levelId);
@@ -1716,6 +1718,24 @@ export default function App() {
         ...prev,
         totalCoins: prev.totalCoins + 1000,
         hasClaimedBossReward: true,
+      };
+    });
+    audio.playPowerUp();
+  }, [updateSaveData]);
+
+  const handleClaimReptilianReward = useCallback(() => {
+    updateSaveData(prev => {
+      if (prev.hasClaimedReptilianReward) return prev;
+      const currentUnlocked = (prev.unlockedSkins || ['classic']) as ChickenSkinId[];
+      const nextUnlocked: ChickenSkinId[] = currentUnlocked.includes('chicken_nugget')
+        ? currentUnlocked
+        : [...currentUnlocked, 'chicken_nugget'];
+      return {
+        ...prev,
+        totalCoins: prev.totalCoins + 1000,
+        hasClaimedReptilianReward: true,
+        unlockedSkins: nextUnlocked,
+        selectedSkin: 'chicken_nugget',
       };
     });
     audio.playPowerUp();
@@ -2816,6 +2836,7 @@ export default function App() {
         onPurchaseUpgrade={handlePurchaseUpgrade}
         onMarkShopVisited={handleMarkShopVisited}
         onClaimBossReward={handleClaimBossReward}
+        onClaimReptilianReward={handleClaimReptilianReward}
         onBuyBobbyPellet={handleBuyBobbyPellet}
         onConsumeOwnedBobbyPellet={handleConsumeOwnedBobbyPellet}
         onAwardBobbyCoins={handleAwardBobbyCoins}

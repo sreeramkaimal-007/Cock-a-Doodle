@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { 
   Play, RotateCcw, Menu as MenuIcon, Volume2, Music,
@@ -92,6 +92,7 @@ interface ModalProps {
   onPurchaseUpgrade?: (cost: number, itemType: 'heart' | 'speed' | 'jump' | 'magnet' | 'revive' | 'lucky_corn' | 'iron_beak' | 'glider' | 'plumage' | 'armor' | 'sword' | 'shield', tierValue?: string) => boolean;
   onMarkShopVisited?: () => void;
   onClaimBossReward?: () => void;
+  onClaimReptilianReward?: () => void;
   onFinishWorldLoading?: () => void;
   onFinishRestartLoading?: () => void;
   onFinishDeathLoading?: () => void;
@@ -1236,6 +1237,7 @@ export const GameModals: React.FC<ModalProps> = ({
   onPurchaseUpgrade,
   onMarkShopVisited,
   onClaimBossReward,
+  onClaimReptilianReward,
   onFinishWorldLoading,
   onFinishRestartLoading,
   onFinishDeathLoading,
@@ -1299,7 +1301,20 @@ export const GameModals: React.FC<ModalProps> = ({
   const shopSessionActiveRef = useRef<boolean>(false);
   const shopSessionInitialTextRef = useRef<string>("Welcome to my shop.");
   const shopSessionPostBossCanClaimRef = useRef<boolean>(false);
-  const [showSecretSkinModal, setShowSecretSkinModal] = useState<boolean>(false);
+  const [secretModalSkinId, setSecretModalSkinId] = useState<'thanksgiving_roast' | 'chicken_nugget' | null>(null);
+  // Post-Reptilian Silkie Sam black-fading cutscene state
+  const REPTILIAN_SAM_LINES = useMemo(() => ([
+    { text: "WAIT, you went to roostria!?", sound: 'talk' as const },
+    { text: "and defeated the reptilian that conquered the planet and stayed there?!", sound: 'talk' as const },
+    { text: "dang, you are tuff 😎🔥", sound: 'welcome' as const },
+    { text: "well, thank you for defeating it.. because that thing has been spitting venom balls at us from space", sound: 'talk' as const },
+    { text: "Here is your reward", sound: 'purchase' as const },
+  ]), []);
+  const [reptilianCutsceneActive, setReptilianCutsceneActive] = useState<boolean>(false);
+  const [reptilianCutsceneVisible, setReptilianCutsceneVisible] = useState<boolean>(false);
+  const [reptilianCutsceneStep, setReptilianCutsceneStep] = useState<number>(0);
+  const reptilianFadeTimerRef = useRef<number | null>(null);
+  const reptilianCloseTimerRef = useRef<number | null>(null);
   const [isClaimingBadge, setIsClaimingBadge] = useState<boolean>(false);
   const badgeClaimTimerRef = useRef<number | null>(null);
   const badgeAutoHideTimerRef = useRef<number | null>(null);
@@ -1504,8 +1519,30 @@ export const GameModals: React.FC<ModalProps> = ({
       if (postBossTimerRef.current) clearTimeout(postBossTimerRef.current);
       if (postBossTimer2Ref.current) clearTimeout(postBossTimer2Ref.current);
       if (postBossTimer3Ref.current) clearTimeout(postBossTimer3Ref.current);
+      if (reptilianFadeTimerRef.current) clearTimeout(reptilianFadeTimerRef.current);
+      if (reptilianCloseTimerRef.current) clearTimeout(reptilianCloseTimerRef.current);
     };
   }, []);
+
+  const handleAdvanceReptilianCutscene = useCallback(() => {
+    if (!reptilianCutsceneActive) return;
+    const nextStep = reptilianCutsceneStep + 1;
+    if (nextStep < REPTILIAN_SAM_LINES.length) {
+      setReptilianCutsceneStep(nextStep);
+      const nextLine = REPTILIAN_SAM_LINES[nextStep];
+      speakDialogue(nextLine.text, nextLine.sound);
+    } else {
+      // Award +1,000 pellet coins + unlock & equip 2nd secret skin (chicken_nugget)
+      onClaimReptilianReward?.();
+      setPreviewSkinId('chicken_nugget');
+      setReptilianCutsceneVisible(false);
+      if (reptilianCloseTimerRef.current) clearTimeout(reptilianCloseTimerRef.current);
+      reptilianCloseTimerRef.current = window.setTimeout(() => {
+        setReptilianCutsceneActive(false);
+        setSecretModalSkinId('chicken_nugget');
+      }, 650);
+    }
+  }, [reptilianCutsceneActive, reptilianCutsceneStep, REPTILIAN_SAM_LINES, speakDialogue, onClaimReptilianReward]);
 
   // Track opening the shop & trigger Silkie Sam's voice cleanly once per shop open!
   useEffect(() => {
@@ -1514,7 +1551,7 @@ export const GameModals: React.FC<ModalProps> = ({
       shopSessionActiveRef.current = true;
 
       if (saveData.hasCompletedGame && !saveData.hasClaimedBossReward) {
-        // First time visiting Sam's shop after defeating the boss:
+        // First time visiting Sam's shop after defeating the Mount Cluckmore boss:
         // Plays boss defeat gratitude lines and awards 1,000 pellet coins + secret skin!
         const hasRewardSkin = Boolean(saveData.unlockedSkins?.includes('thanksgiving_roast'));
         shopSessionPostBossCanClaimRef.current = true;
@@ -1534,9 +1571,21 @@ export const GameModals: React.FC<ModalProps> = ({
             setPreviewSkinId('thanksgiving_roast');
           }
           postBossTimer2Ref.current = window.setTimeout(() => {
-            setShowSecretSkinModal(true);
+            setSecretModalSkinId('thanksgiving_roast');
           }, 1200);
         }, 2800);
+      } else if (saveData.hasFinishedEntireGame && !saveData.hasClaimedReptilianReward) {
+        // First time visiting Sam's shop after defeating the Reptilian boss on Roostria:
+        // Dramatic black fading screen with Silkie Sam's 5 lines + 1,000 coins + Chicken Nugget secret skin!
+        shopSessionPostBossCanClaimRef.current = false;
+        setReptilianCutsceneStep(0);
+        setReptilianCutsceneActive(true);
+        setReptilianCutsceneVisible(false);
+        if (reptilianFadeTimerRef.current) clearTimeout(reptilianFadeTimerRef.current);
+        reptilianFadeTimerRef.current = window.setTimeout(() => {
+          setReptilianCutsceneVisible(true);
+          speakDialogue(REPTILIAN_SAM_LINES[0].text, REPTILIAN_SAM_LINES[0].sound);
+        }, 60);
       } else {
         // Normal shop visits (including revisiting after defeating the boss again!):
         // Uses Sam's regular greetings & normal lines, never repeating boss defeat lines.
@@ -1557,13 +1606,17 @@ export const GameModals: React.FC<ModalProps> = ({
       }
     } else {
       shopSessionActiveRef.current = false;
+      setReptilianCutsceneActive(false);
+      setReptilianCutsceneVisible(false);
       if (typewriterTimerRef.current) clearInterval(typewriterTimerRef.current);
       if (postBossTimerRef.current) clearTimeout(postBossTimerRef.current);
       if (postBossTimer2Ref.current) clearTimeout(postBossTimer2Ref.current);
       if (postBossTimer3Ref.current) clearTimeout(postBossTimer3Ref.current);
+      if (reptilianFadeTimerRef.current) clearTimeout(reptilianFadeTimerRef.current);
+      if (reptilianCloseTimerRef.current) clearTimeout(reptilianCloseTimerRef.current);
       setIsSilkieSpeaking(false);
     }
-  }, [currentScreen, saveData.shopClosedUntil, saveData.hasVisitedShop, saveData.hasCompletedGame, saveData.hasClaimedBossReward, saveData.unlockedSkins, onMarkShopVisited, onClaimBossReward, speakDialogue, onUnlockSkin]);
+  }, [currentScreen, saveData.shopClosedUntil, saveData.hasVisitedShop, saveData.hasCompletedGame, saveData.hasClaimedBossReward, saveData.hasFinishedEntireGame, saveData.hasClaimedReptilianReward, saveData.unlockedSkins, onMarkShopVisited, onClaimBossReward, speakDialogue, onUnlockSkin, REPTILIAN_SAM_LINES]);
 
   // --- Badge Found Bottom-Right Slide-In Toast (slides left in -> holds 3s -> slides right out) ---
   const renderBadgeFoundPopup = () => {
@@ -4563,13 +4616,13 @@ export const GameModals: React.FC<ModalProps> = ({
               {/* Rarity Filter Tabs */}
               <div className="flex items-center gap-1.5 mb-2.5 overflow-x-auto pb-1 scrollbar-none select-none">
                 {[
-                  { id: 'ALL', label: 'ALL (26)' },
-                  { id: 'Common', label: 'COMMON (5)' },
-                  { id: 'Rare', label: 'RARE (5)' },
-                  { id: 'Epic', label: 'EPIC (5)' },
-                  { id: 'Legendary', label: 'LEGENDARY (5)' },
-                  { id: 'Mythic', label: 'MYTHIC (5)' },
-                  { id: 'Secret', label: '★ SECRET (1)' },
+                  { id: 'ALL', label: `ALL (${CHICKEN_SKINS.length})` },
+                  { id: 'Common', label: `COMMON (${CHICKEN_SKINS.filter(s => s.rarity === 'Common').length})` },
+                  { id: 'Rare', label: `RARE (${CHICKEN_SKINS.filter(s => s.rarity === 'Rare').length})` },
+                  { id: 'Epic', label: `EPIC (${CHICKEN_SKINS.filter(s => s.rarity === 'Epic').length})` },
+                  { id: 'Legendary', label: `LEGENDARY (${CHICKEN_SKINS.filter(s => s.rarity === 'Legendary').length})` },
+                  { id: 'Mythic', label: `MYTHIC (${CHICKEN_SKINS.filter(s => s.rarity === 'Mythic').length})` },
+                  { id: 'Secret', label: `★ SECRET (${CHICKEN_SKINS.filter(s => s.rarity === 'Secret').length})` },
                 ].map(f => (
                   <button
                     key={f.id}
@@ -4731,6 +4784,8 @@ export const GameModals: React.FC<ModalProps> = ({
                                 setPreviewSkinId(skin.id);
                                 if (skin.id === 'thanksgiving_roast') {
                                   speakDialogue('oh that looks.. good?😅', 'talk');
+                                } else if (skin.id === 'chicken_nugget') {
+                                  speakDialogue('bruh, this skin? 😐', 'talk');
                                 } else {
                                   speakDialogue(`Equipped the ${skin.name}! You look splendid!`, 'purchase');
                                 }
@@ -4744,7 +4799,7 @@ export const GameModals: React.FC<ModalProps> = ({
                               <div className="flex items-center gap-1.5">
                                 <PixelCoins className="w-3.5 h-3.5 shrink-0" />
                                 <span className="font-pixel-arcade text-[10px] text-yellow-300 font-bold tabular-nums">
-                                  {skin.price}
+                                  {skin.price.toLocaleString()}
                                 </span>
                               </div>
 
@@ -4762,6 +4817,8 @@ export const GameModals: React.FC<ModalProps> = ({
                                     setPreviewSkinId(skin.id);
                                     if (skin.id === 'thanksgiving_roast') {
                                       speakDialogue('oh that looks.. good?😅', 'talk');
+                                    } else if (skin.id === 'chicken_nugget') {
+                                      speakDialogue('bruh, this skin? 😐', 'talk');
                                     } else {
                                       speakDialogue(`Unlocked the ${skin.name}! Enjoy your new plumage!`, 'purchase');
                                     }
@@ -5057,60 +5114,128 @@ export const GameModals: React.FC<ModalProps> = ({
             </button>
           )}
 
-          {/* Secret Skin Celebration Popup Modal */}
-          {showSecretSkinModal && (
-            <div className="fixed inset-0 z-50 bg-slate-950/92 flex items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
-              <div className="w-full max-w-md border-[3px] border-yellow-400 bg-gradient-to-b from-yellow-950/95 via-slate-900/95 to-amber-950/95 rounded-3xl p-5 sm:p-6 flex flex-col items-center text-center relative overflow-hidden select-none shadow-[0_0_50px_rgba(250,204,21,0.5)]">
-                <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-400 text-slate-950 font-pixel-arcade text-[9px] font-bold mb-3.5 shadow">
-                  <Sparkles className="w-3.5 h-3.5 animate-spin" />
-                  <span>★ SECRET HERO REWARD FROM SILKIE SAM! ★</span>
-                  <Sparkles className="w-3.5 h-3.5 animate-spin" />
+          {/* Silkie Sam Post-Reptilian Boss Black-Fading Cutscene */}
+          {reptilianCutsceneActive && (
+            <div
+              onClick={handleAdvanceReptilianCutscene}
+              className={`fixed inset-0 z-[85] bg-black flex flex-col items-center justify-center p-5 sm:p-8 cursor-pointer select-none transition-opacity duration-700 pointer-events-auto ${
+                reptilianCutsceneVisible ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              <div className="w-full max-w-xl flex flex-col items-center gap-5">
+                {/* Spotlighted Silkie Sam Portrait */}
+                <div className="relative p-2.5 bg-gradient-to-b from-amber-900/50 via-slate-900 to-slate-950 border-[3px] border-yellow-400/90 shadow-[0_0_60px_rgba(250,204,21,0.35)]">
+                  <SilkiePortraitCanvas size={108} isSpeaking={isSilkieSpeaking} />
+                  <div className="mt-1.5 text-center font-pixel-arcade text-[9px] text-yellow-300 tracking-widest">
+                    SILKIE SAM
+                  </div>
                 </div>
 
-                <div className="p-2 bg-gradient-to-b from-yellow-500/20 to-amber-950 border-2 border-yellow-400 flex items-center justify-center mb-3 shadow-[0_0_30px_rgba(250,204,21,0.4)]">
-                  <ChickenPreviewCanvas
-                    size={96}
-                    gender={saveData.gender || 'rooster'}
-                    stage="adult"
-                    armor={saveData.armor || 'none'}
-                    sword={saveData.sword || 'none'}
-                    skin="thanksgiving_roast"
-                    renderer={renderer}
-                  />
+                {/* Cinematic Speech Box */}
+                <div className="w-full bg-slate-950/95 border-[3px] border-amber-400 p-5 sm:p-6 shadow-[0_0_40px_rgba(245,158,11,0.22)]">
+                  <p className="font-pixel-arcade text-xs sm:text-sm text-amber-100 leading-relaxed min-h-[3.5rem] text-center">
+                    &ldquo;{displayedDialogue || REPTILIAN_SAM_LINES[reptilianCutsceneStep]?.text}&rdquo;
+                  </p>
                 </div>
 
-                <h3 className="font-pixel-arcade text-base sm:text-lg text-yellow-300 drop-shadow-[0_2px_0_#000] mb-1">
-                  Thanksgiving Golden Roast
-                </h3>
-                <div className="text-[11px] text-yellow-400 font-pixel-arcade mb-2">
-                  "Thank you for saving Mount Cluckmore. Here is your reward"
+                {/* Progress Dots + Next / Claim Button */}
+                <div className="w-full flex items-center justify-between gap-4 px-1">
+                  <div className="flex items-center gap-2">
+                    {REPTILIAN_SAM_LINES.map((_, idx) => (
+                      <div
+                        key={idx}
+                        className={`h-2 transition-all duration-300 ${
+                          idx === reptilianCutsceneStep
+                            ? 'w-6 bg-yellow-400'
+                            : idx < reptilianCutsceneStep
+                            ? 'w-2 bg-emerald-400'
+                            : 'w-2 bg-slate-700'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleAdvanceReptilianCutscene();
+                    }}
+                    className="px-5 py-2.5 bg-gradient-to-b from-yellow-300 to-amber-500 hover:from-yellow-200 hover:to-amber-400 text-slate-950 font-pixel-arcade text-[10px] font-bold border-2 border-amber-700 shadow-[0_3px_0_#78350f] active:translate-y-0.5 cursor-pointer"
+                  >
+                    {reptilianCutsceneStep >= REPTILIAN_SAM_LINES.length - 1
+                      ? 'CLAIM REWARD ★'
+                      : 'NEXT ▶'}
+                  </button>
                 </div>
-
-                <p className="text-xs text-amber-100/90 font-body leading-relaxed mb-3">
-                  The ultimate secret roast chicken! Perfectly oven-roasted crispy golden skin sprinkled with cracked rosemary herbs and ivory bone drumsticks.
-                </p>
-
-                <div className="px-3 py-1.5 rounded-xl bg-amber-950/90 border border-yellow-400 text-yellow-300 font-pixel-arcade text-[10px] mb-2 font-bold">
-                  ★ +1,000 PELLET COINS AWARDED! ★
-                </div>
-
-                <div className="px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500 text-emerald-300 font-pixel-arcade text-[9px] mb-4">
-                  ✓ SECRET SKIN UNLOCKED & EQUIPPED!
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowSecretSkinModal(false);
-                    speakDialogue('oh that looks.. good?😅', 'talk');
-                  }}
-                  className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 font-pixel-arcade text-xs font-bold border border-amber-600 shadow-[0_3px_0_#78350f] active:translate-y-0.5 cursor-pointer"
-                >
-                  AWESOME! THANKS SILKIE SAM!
-                </button>
               </div>
             </div>
           )}
+
+          {/* Secret Skin Celebration Popup Modal (supports BOTH Thanksgiving Roast & Crispy Chicken Nugget!) */}
+          {secretModalSkinId && (() => {
+            const isNugget = secretModalSkinId === 'chicken_nugget';
+            const rewardSkinDef = getSkinDefinition(secretModalSkinId);
+            return (
+              <div className="fixed inset-0 z-50 bg-slate-950/92 flex items-center justify-center p-4 animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
+                <div className="w-full max-w-md border-[3px] border-yellow-400 bg-gradient-to-b from-yellow-950/95 via-slate-900/95 to-amber-950/95 rounded-3xl p-5 sm:p-6 flex flex-col items-center text-center relative overflow-hidden select-none shadow-[0_0_50px_rgba(250,204,21,0.5)]">
+                  <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-400 text-slate-950 font-pixel-arcade text-[9px] font-bold mb-3.5 shadow">
+                    <Sparkles className="w-3.5 h-3.5 animate-spin" />
+                    <span>{isNugget ? '★ 2ND SECRET SKIN FROM SILKIE SAM! ★' : '★ SECRET HERO REWARD FROM SILKIE SAM! ★'}</span>
+                    <Sparkles className="w-3.5 h-3.5 animate-spin" />
+                  </div>
+
+                  <div className="p-2 bg-gradient-to-b from-yellow-500/20 to-amber-950 border-2 border-yellow-400 flex items-center justify-center mb-3 shadow-[0_0_30px_rgba(250,204,21,0.4)]">
+                    <ChickenPreviewCanvas
+                      size={104}
+                      gender={saveData.gender || 'rooster'}
+                      stage="adult"
+                      armor={saveData.armor || 'none'}
+                      sword={saveData.sword || 'none'}
+                      skin={secretModalSkinId}
+                      renderer={renderer}
+                    />
+                  </div>
+
+                  <h3 className="font-pixel-arcade text-base sm:text-lg text-yellow-300 drop-shadow-[0_2px_0_#000] mb-1">
+                    {rewardSkinDef.name}
+                  </h3>
+                  <div className="text-[11px] text-yellow-400 font-pixel-arcade mb-2">
+                    {isNugget
+                      ? '"Here is your reward"'
+                      : '"Thank you for saving Mount Cluckmore. Here is your reward"'}
+                  </div>
+
+                  <p className="text-xs text-amber-100/90 font-body leading-relaxed mb-3">
+                    {rewardSkinDef.description}
+                  </p>
+
+                  <div className="px-3 py-1.5 rounded-xl bg-amber-950/90 border border-yellow-400 text-yellow-300 font-pixel-arcade text-[10px] mb-2 font-bold">
+                    ★ +1,000 PELLET COINS AWARDED! ★
+                  </div>
+
+                  <div className="px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500 text-emerald-300 font-pixel-arcade text-[9px] mb-4">
+                    ✓ SECRET SKIN UNLOCKED &amp; EQUIPPED!
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const closedSkin = secretModalSkinId;
+                      setSecretModalSkinId(null);
+                      if (closedSkin === 'chicken_nugget') {
+                        speakDialogue('Enjoy your reward, hero!', 'purchase');
+                      } else {
+                        speakDialogue('oh that looks.. good?😅', 'talk');
+                      }
+                    }}
+                    className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-yellow-400 to-amber-500 text-slate-950 font-pixel-arcade text-xs font-bold border border-amber-600 shadow-[0_3px_0_#78350f] active:translate-y-0.5 cursor-pointer"
+                  >
+                    AWESOME! THANKS SILKIE SAM!
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
     );

@@ -15820,7 +15820,7 @@ export class GameRenderer {
       ctx.globalAlpha = 0.45;
     }
 
-    // ─── SECRET THANKSGIVING ROAST / CRISPY FRIED CHICKEN SKIN ───
+    // ─── SECRET THANKSGIVING ROAST FOOD MODEL (ACTUAL ROASTED CHICKEN 🍗, HEADLESS, NO TAIL, BONE LEGS!) ───
     if (opts.skin === 'thanksgiving_roast') {
       this.renderThanksgivingRoastModel(ctx, gender, stage, halfW, halfH, armor, sword, {
         time,
@@ -15834,6 +15834,27 @@ export class GameRenderer {
         isBlocking: !!opts.isBlocking,
         hasCrown: !!opts.hasCrown,
         fireResistActive: !!opts.fireResistActive,
+      });
+      ctx.restore();
+      return;
+    }
+
+    // ─── SECRET CRISPY CHICKEN NUGGET FOOD MODEL (WHOLE NUGGET BODY+HEAD, BREADED WINGS/COMB/TAIL, RED WATTLE, REGULAR LEGS/EYES/BEAK!) ───
+    if (opts.skin === 'chicken_nugget') {
+      this.renderChickenNuggetModel(ctx, gender, stage, halfW, halfH, armor, sword, {
+        time,
+        walkBounce,
+        walkAnimTimer,
+        footCycle,
+        jumpStretch,
+        isJumping,
+        isFalling,
+        isMoving,
+        isBlinking,
+        isAttacking,
+        isBlocking: !!opts.isBlocking,
+        hasCrown: !!opts.hasCrown,
+        combArmor: opts.combArmor,
       });
       ctx.restore();
       return;
@@ -16190,6 +16211,195 @@ export class GameRenderer {
       ctx.stroke();
     };
 
+    // Helper: sculpted curved metallic gold wyrm horns for Ancient Dragon Drake skin
+    const drawDragonGoldHorns = (hx: number, hy: number, scale: number) => {
+      if (opts.skin !== 'dragon_scale') return;
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.scale(scale, scale);
+
+      const drawOneHorn = (ox: number, oy: number, angle: number, isBack: boolean) => {
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(angle);
+
+        // Swept curved dragon horn silhouette
+        ctx.fillStyle = isBack ? '#b45309' : '#f59e0b';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 1.2;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-2.6, 1.8);
+        ctx.quadraticCurveTo(-5.8, -5.2, -11.4, -10.2);
+        ctx.quadraticCurveTo(-4.6, -7.8, 2.2, -0.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Bright gleaming 24K gold bevel highlight along upper ridge
+        ctx.fillStyle = isBack ? '#facc15' : '#fef08a';
+        ctx.beginPath();
+        ctx.moveTo(-1.8, -0.4);
+        ctx.quadraticCurveTo(-5.0, -5.2, -9.8, -9.2);
+        ctx.quadraticCurveTo(-4.4, -6.8, 0.8, -0.8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp horn growth ridge notches
+        ctx.strokeStyle = isBack ? '#78350f' : '#92400e';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(-2.2, -1.0);
+        ctx.lineTo(0.2, -2.2);
+        ctx.moveTo(-4.6, -3.5);
+        ctx.lineTo(-2.4, -4.4);
+        ctx.moveTo(-7.0, -6.0);
+        ctx.lineTo(-5.4, -6.8);
+        ctx.stroke();
+
+        // Gleaming horn tip sparkle
+        if (!isBack) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-10.6, -9.6, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      };
+
+      // Far horn behind comb, near horn curving proudly up & back
+      drawOneHorn(2.8, -0.8, 0.24, true);
+      drawOneHorn(-1.8, 0.4, -0.08, false);
+      ctx.restore();
+    };
+
+    // Helper: crispy golden-breaded chicken nugget body texture (keeps regular head, eyes, beak, nostril & legs!)
+    const drawNuggetBodyOverlay = (cx: number, cy: number, rx: number, ry: number, jsVal: number) => {
+      if (opts.skin !== 'chicken_nugget') return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      const rxb = rx + 1.4;
+      const ryb = ry + jsVal + 1.0;
+
+      // Bumpy fried golden-breaded batter perimeter lobes
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      const lobes = 10;
+      for (let i = 0; i <= lobes; i++) {
+        const a = (i / lobes) * Math.PI * 2;
+        const bump = (i % 2 === 0 ? 1.12 : 0.96);
+        const lx = Math.cos(a) * rxb * bump;
+        const ly = Math.sin(a) * ryb * bump;
+        if (i === 0) ctx.moveTo(lx, ly);
+        else {
+          const prevA = ((i - 0.5) / lobes) * Math.PI * 2;
+          const cpR = (i % 2 === 0 ? 1.02 : 1.14);
+          ctx.quadraticCurveTo(
+            Math.cos(prevA) * rxb * cpR,
+            Math.sin(prevA) * ryb * cpR,
+            lx,
+            ly
+          );
+        }
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Golden crispy batter shell
+      const nugGrad = ctx.createLinearGradient(0, -ryb, 0, ryb);
+      nugGrad.addColorStop(0, '#fde047');
+      nugGrad.addColorStop(0.52, '#eab308');
+      nugGrad.addColorStop(1, '#b45309');
+      ctx.fillStyle = nugGrad;
+      ctx.beginPath();
+      for (let i = 0; i <= lobes; i++) {
+        const a = (i / lobes) * Math.PI * 2;
+        const bump = (i % 2 === 0 ? 1.05 : 0.91);
+        const lx = Math.cos(a) * (rxb - 1.3) * bump;
+        const ly = Math.sin(a) * (ryb - 1.2) * bump;
+        if (i === 0) ctx.moveTo(lx, ly);
+        else {
+          const prevA = ((i - 0.5) / lobes) * Math.PI * 2;
+          const cpR = (i % 2 === 0 ? 0.96 : 1.07);
+          ctx.quadraticCurveTo(
+            Math.cos(prevA) * (rxb - 1.3) * cpR,
+            Math.sin(prevA) * (ryb - 1.2) * cpR,
+            lx,
+            ly
+          );
+        }
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp fried breading highlight & toasted amber crumb dimples
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.ellipse(-rx * 0.18, -ry * 0.34, rx * 0.42, ry * 0.2, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#b45309';
+      const crumbs = [
+        [-0.48, -0.12, 1.5],
+        [-0.18, 0.22, 1.8],
+        [0.24, 0.12, 1.6],
+        [0.42, -0.22, 1.3],
+        [-0.36, 0.38, 1.4],
+        [0.06, -0.34, 1.2],
+      ];
+      for (const [fx, fy, cr] of crumbs) {
+        ctx.beginPath();
+        ctx.ellipse(fx * rx, fy * ry, cr, cr * 0.72, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(-rx * 0.42, -ry * 0.24, 1.15, 0, Math.PI * 2);
+      ctx.arc(rx * 0.18, -ry * 0.14, 1.0, 0, Math.PI * 2);
+      ctx.arc(-rx * 0.08, ry * 0.34, 0.95, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    };
+
+    // Helper: crispy glazed roast finish on regular chicken torso for Thanksgiving Roast skin
+    const drawRoastBodyOverlay = (cx: number, cy: number, rx: number, ry: number, jsVal: number) => {
+      if (opts.skin !== 'thanksgiving_roast') return;
+      ctx.save();
+      ctx.translate(cx, cy);
+      // Warm caramelized oven-basted sheen arc
+      ctx.fillStyle = 'rgba(254, 243, 199, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(-rx * 0.12, -ry * 0.36, rx * 0.48, Math.max(2, ry * 0.22), -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      // Subtle roasted bronzing rim along lower curve
+      ctx.strokeStyle = 'rgba(120, 53, 15, 0.48)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx * 0.92, (ry + jsVal) * 0.92, -0.08, 0.25, Math.PI - 0.15);
+      ctx.stroke();
+      // Cracked rosemary herb & black pepper seasoning flecks
+      const herbs = [
+        [-0.36, -0.12, 0.5],
+        [-0.1, 0.18, -0.4],
+        [0.24, -0.08, 0.7],
+        [0.36, 0.24, -0.6],
+        [-0.22, 0.36, 0.2],
+      ];
+      ctx.fillStyle = '#3f6212';
+      for (const [fx, fy, rot] of herbs) {
+        ctx.save();
+        ctx.translate(fx * rx, fy * ry);
+        ctx.rotate(rot);
+        ctx.fillRect(-1.8, -0.6, 3.6, 1.2);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(rx * 0.08, -ry * 0.22, 1.4, 1.4);
+      ctx.fillRect(-rx * 0.44, ry * 0.06, 1.3, 1.3);
+      ctx.restore();
+    };
+
     // Special skin aura behind the character
     if (pal.auraColor) {
       ctx.save();
@@ -16244,6 +16454,8 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.ellipse(2.6, 2.0 + wb, halfW * 0.52, halfH * 0.52, 0.15, 0, Math.PI * 2);
       ctx.fill();
+      drawNuggetBodyOverlay(-0.6, 0.9 + wb, halfW - 1.0, halfH - 2.6, js);
+      drawRoastBodyOverlay(-0.6, 0.9 + wb, halfW - 1.0, halfH - 2.6, js);
 
       // Round chick head
       ctx.fillStyle = bodyMid;
@@ -16256,7 +16468,9 @@ export class GameRenderer {
       ctx.fill();
 
       // Cute fluttering chick wing
-      drawFarmWing(-2.4, 1.6 + wb, 6.2, 4.0, false);
+      if (opts.skin !== 'chicken_nugget') {
+        drawFarmWing(-2.4, 1.6 + wb, 6.2, 4.0, false);
+      }
 
       // Top head tuft & budding comb (spunky tuft + tiny red nub for Rooster; sweet downy curl + rosy cheek for Hen!)
       if (isRooster) {
@@ -16286,6 +16500,7 @@ export class GameRenderer {
           { dx: 0, dy: -0.4, r: 1.15 },
         ]);
       }
+      drawDragonGoldHorns(2.6, -10.6 + wb, 0.56);
 
       // Expressive glossy chick eye & golden beak
       drawFarmEye(6.4, -4.4 + wb, 2.8, 2.6, 1.75);
@@ -16343,6 +16558,8 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.ellipse(2.8, -0.6 + wb, bodyRx * 0.62, bodyRy * 0.62, -0.15, 0, Math.PI * 2);
       ctx.fill();
+      drawNuggetBodyOverlay(-0.4, 1.6 + wb, bodyRx - 0.6, bodyRy - 0.6, js);
+      drawRoastBodyOverlay(-0.4, 1.6 + wb, bodyRx - 0.6, bodyRy - 0.6, js);
 
       // Neck & emerging hackle ruff
       ctx.fillStyle = isRooster ? hackleMid : bodyLight;
@@ -16361,7 +16578,9 @@ export class GameRenderer {
       }
 
       // Layered farm wing
-      drawFarmWing(-3.0, 1.2 + wb, 9.6, 5.5, true);
+      if (opts.skin !== 'chicken_nugget') {
+        drawFarmWing(-3.0, 1.2 + wb, 9.6, 5.5, true);
+      }
 
       // Sleek farm chicken head
       ctx.fillStyle = isRooster ? hackleMid : bodyMid;
@@ -16408,6 +16627,7 @@ export class GameRenderer {
         ctx.ellipse(12.0, -3.4 + wb, 1.3, 1.8, 0.12, 0, Math.PI * 2);
         ctx.fill();
       }
+      drawDragonGoldHorns(6.8, -14.0 + wb, 0.78);
 
       // Glossy eye & golden farm beak
       drawFarmEye(10.6, -8.6 + wb, 3.1, 2.8, 1.9);
@@ -16467,6 +16687,8 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.ellipse(3.8, -0.8 + wb, bodyRx * 0.6, bodyRy * 0.58, -0.16, 0, Math.PI * 2);
       ctx.fill();
+      drawNuggetBodyOverlay(-0.6, 2.0 + wb, bodyRx - 0.6, bodyRy - 0.6, js);
+      drawRoastBodyOverlay(-0.6, 2.0 + wb, bodyRx - 0.6, bodyRy - 0.6, js);
 
       // Flowing feathered neck hackles (proud cape for Rooster, soft scalloped collar for Hen)
       ctx.fillStyle = isRooster ? hackleDark : bodyMid;
@@ -16489,7 +16711,9 @@ export class GameRenderer {
       }
 
       // Detailed cel-shaded farm wing
-      drawFarmWing(-3.8, 0.8 + wb, 12.2, 6.8, true);
+      if (opts.skin !== 'chicken_nugget') {
+        drawFarmWing(-3.8, 0.8 + wb, 12.2, 6.8, true);
+      }
 
       // Expressive farm chicken head
       ctx.fillStyle = isRooster ? hackleMid : bodyMid;
@@ -16541,6 +16765,7 @@ export class GameRenderer {
         ctx.ellipse(14.0, -4.0 + wb, 1.7, 2.3, 0.15, 0, Math.PI * 2);
         ctx.fill();
       }
+      drawDragonGoldHorns(7.8, -17.4 + wb, 0.96);
 
       // Sparkling eye & sharp golden beak
       drawFarmEye(12.6, -10.8 + wb, 3.5, 3.1, 2.15);
@@ -16612,6 +16837,8 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.ellipse(4.8, -0.8 + wb, bodyRx * 0.58, bodyRy * 0.58, -0.18, 0, Math.PI * 2);
       ctx.fill();
+      drawNuggetBodyOverlay(-0.8, 2.2 + wb, bodyRx - 0.6, bodyRy - 0.6, js);
+      drawRoastBodyOverlay(-0.8, 2.2 + wb, bodyRx - 0.6, bodyRy - 0.6, js);
 
       // Rich cascading farm neck hackles
       ctx.fillStyle = isRooster ? hackleDark : bodyMid;
@@ -16635,7 +16862,9 @@ export class GameRenderer {
       }
 
       // Detailed cel-shaded farm wing with wing-bar & flight feathers
-      drawFarmWing(-4.2, 0.6 + wb, 14.4, 8.0, true);
+      if (opts.skin !== 'chicken_nugget') {
+        drawFarmWing(-4.2, 0.6 + wb, 14.4, 8.0, true);
+      }
 
       // Proud farm chicken head
       ctx.fillStyle = isRooster ? hackleMid : bodyMid;
@@ -16704,6 +16933,7 @@ export class GameRenderer {
         ctx.arc(16.0, -5.4 + wb, 0.75, 0, Math.PI * 2);
         ctx.fill();
       }
+      drawDragonGoldHorns(8.6, -20.4 + wb, 1.18);
 
       // Sparkling expressive farm eye & curved golden beak
       drawFarmEye(14.4, -12.6 + wb, 3.9, 3.5, 2.35);
@@ -16875,6 +17105,513 @@ export class GameRenderer {
       ctx.fillRect(Math.round(-halfW * 0.55), Math.round(-halfH * 0.5 + wb), px * 2, px);
       ctx.fillStyle = '#ef4444';
       ctx.fillRect(Math.round(-halfW * 0.72), Math.round(-halfH * 0.42 + wb), px * 1.5, px);
+    } else if (skin === 'buttercream_barnyard') {
+      // Warm vanilla & honey feather flecks
+      ctx.fillStyle = '#fefce8';
+      ctx.fillRect(Math.round(-halfW * 0.34), Math.round(-halfH * 0.18 + wb), px, px);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(Math.round(-halfW * 0.08), Math.round(wb + 2), px, px);
+      ctx.fillRect(Math.round(halfW * 0.16), Math.round(wb - 2), px, px);
+    } else if (skin === 'emerald_clover') {
+      // Crisp spring dewdrop & clover glints
+      const twinkle = Math.floor(time * 4) % 2 === 0;
+      ctx.fillStyle = twinkle ? '#bbf7d0' : '#4ade80';
+      ctx.fillRect(Math.round(-halfW * 0.36), Math.round(wb - 1), px, px);
+      ctx.fillRect(Math.round(halfW * 0.14), Math.round(wb + 2), px, px);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(Math.round(-halfW * 0.05), Math.round(-halfH * 0.25 + wb), px, px);
+    } else if (skin === 'sakura_storm') {
+      // Gently drifting cherry blossom petal pixels
+      const drift = Math.sin(time * 2.8) * 3;
+      ctx.fillStyle = '#fbcfe8';
+      ctx.fillRect(Math.round(-halfW * 0.58 + drift), Math.round(-halfH * 0.32 + wb), px + 0.5, px);
+      ctx.fillStyle = '#f472b6';
+      ctx.fillRect(Math.round(halfW * 0.22 - drift * 0.6), Math.round(-halfH * 0.42 + wb), px, px);
+      ctx.fillStyle = '#fff1f2';
+      ctx.fillRect(Math.round(-halfW * 0.12), Math.round(halfH * 0.15 + wb), px, px);
+    } else if (skin === 'aurora_emperor') {
+      // Shimmering polar teal/emerald/violet ribbon pixels
+      const wave = Math.floor(time * 5) % 3;
+      ctx.fillStyle = wave === 0 ? '#5eead4' : '#a78bfa';
+      ctx.fillRect(Math.round(-halfW * 0.4), Math.round(-halfH * 0.2 + wb), px * 2, px);
+      ctx.fillStyle = wave === 1 ? '#34d399' : '#c4b5fd';
+      ctx.fillRect(Math.round(-halfW * 0.1), Math.round(wb + 2), px * 2, px);
+      ctx.fillStyle = '#f0fdfa';
+      ctx.fillRect(Math.round(halfW * 0.18), Math.round(-halfH * 0.1 + wb), px, px);
+    } else if (skin === 'void_sovereign') {
+      // Radiant obsidian starlight rim sparks
+      const pulse = Math.sin(time * 5);
+      ctx.fillStyle = pulse > 0 ? '#f0abfc' : '#818cf8';
+      ctx.fillRect(Math.round(-halfW * 0.52), Math.round(-halfH * 0.28 + wb + pulse), px, px);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(halfW * 0.14), Math.round(-halfH * 0.22 + wb - pulse), px, px);
+      ctx.fillStyle = '#e879f9';
+      ctx.fillRect(Math.round(-halfW * 0.12), Math.round(halfH * 0.26 + wb), px, px);
+    } else if (skin === 'thanksgiving_roast') {
+      // Gentle rising warm oven steam curls!
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 251, 235, 0.55)';
+      ctx.lineWidth = isBaby ? 1.0 : 1.4;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 2; i++) {
+        const phase = (time * 1.5 + i * 0.5) % 1;
+        const sx = -halfW * 0.28 + i * halfW * 0.42;
+        const sy = -halfH * 0.35 - phase * (isBaby ? 9 : 13) + wb;
+        ctx.globalAlpha = (1 - phase) * 0.65;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 5);
+        ctx.quadraticCurveTo(sx + Math.sin(time * 5 + i * 2) * 3, sy + 2, sx, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (skin === 'chicken_nugget') {
+      // Secret golden crispy sparkle glints!
+      const spark = Math.floor(time * 6) % 3;
+      ctx.fillStyle = spark === 0 ? '#ffffff' : '#fef08a';
+      ctx.fillRect(Math.round(-halfW * 0.55), Math.round(-halfH * 0.3 + wb), px, px);
+      ctx.fillStyle = spark === 1 ? '#ffffff' : '#fde047';
+      ctx.fillRect(Math.round(halfW * 0.24), Math.round(halfH * 0.08 + wb), px, px);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(Math.round(-halfW * 0.14), Math.round(halfH * 0.3 + wb), px, px);
+    }
+  }
+
+  /**
+   * Secret Crispy Chicken Nugget Food Model:
+   * ONE whole lumpy, golden-breaded chicken nugget forming both the body AND head!
+   * Includes golden breaded wings, golden breaded comb on top, golden breaded tail,
+   * glossy red wattle beneath the beak, regular golden chicken legs/claws,
+   * expressive glossy eyes, and curved golden beak with nostril detail!
+   */
+  private renderChickenNuggetModel(
+    ctx: CanvasRenderingContext2D,
+    gender: ChickenGender,
+    stage: GrowthStage,
+    halfW: number,
+    halfH: number,
+    _armor: ArmorType,
+    sword: SwordType,
+    anim: {
+      time: number;
+      walkBounce: number;
+      walkAnimTimer: number;
+      footCycle: number;
+      jumpStretch: number;
+      isJumping: boolean;
+      isFalling: boolean;
+      isMoving: boolean;
+      isBlinking: boolean;
+      isAttacking: boolean;
+      isBlocking: boolean;
+      hasCrown: boolean;
+      combArmor?: CombArmorType;
+    }
+  ) {
+    const isRooster = gender !== 'hen';
+    const {
+      time,
+      walkBounce,
+      walkAnimTimer,
+      footCycle,
+      jumpStretch,
+      isJumping,
+      isFalling,
+      isMoving,
+      isBlinking,
+      isAttacking,
+    } = anim;
+    const stageKey: 'baby' | 'juvenile' | 'teen' | 'adult' =
+      (stage === 'baby' || stage === 'egg') ? 'baby' : stage;
+
+    const wb = walkBounce;
+    const js = jumpStretch;
+    const scale =
+      stageKey === 'baby' ? 0.68 :
+      stageKey === 'juvenile' ? 0.82 :
+      stageKey === 'teen' ? 0.94 : 1.08;
+
+    // Helper: crispy golden-breaded fill gradient
+    const makeBreadedGrad = (topY: number, botY: number) => {
+      const g = ctx.createLinearGradient(0, topY, 0, botY);
+      g.addColorStop(0, '#fef08a');
+      g.addColorStop(0.28, '#facc15');
+      g.addColorStop(0.68, '#d97706');
+      g.addColorStop(1, '#b45309');
+      return g;
+    };
+
+    // Helper: scatter crispy toasted crumb dimples & golden batter flakes
+    const drawCrumbs = (points: Array<[number, number, number]>, col = '#92400e', hiCol = '#fef9c3') => {
+      ctx.fillStyle = col;
+      for (const [cx, cy, r] of points) {
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r, r * 0.72, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = hiCol;
+      for (let i = 0; i < points.length; i += 2) {
+        const [cx, cy, r] = points[i];
+        ctx.beginPath();
+        ctx.arc(cx - r * 0.35, cy - r * 0.35, Math.max(0.65, r * 0.45), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    // Soft warm golden secret aura behind the nugget
+    ctx.save();
+    const auraR = (halfW + 11) * (stageKey === 'adult' ? 1.15 : 1.0);
+    const auraGrad = ctx.createRadialGradient(0, wb, halfW * 0.25, 0, wb, auraR);
+    auraGrad.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
+    auraGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = auraGrad;
+    ctx.beginPath();
+    ctx.arc(0, wb, auraR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(0, halfH - 0.6, 15 * scale, 4.2 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 1. REGULAR GOLDEN-YELLOW CHICKEN LEGS (3-toed claws + rooster spur!)
+    const footY = isJumping ? halfH - 3.2 : halfH - 1.2;
+    const hipY = halfH - (stageKey === 'baby' ? 5.6 : stageKey === 'juvenile' ? 7.6 : stageKey === 'teen' ? 9.0 : 10.6) + wb;
+    const shankW = stageKey === 'baby' ? 2.0 : stageKey === 'juvenile' ? 2.4 : stageKey === 'teen' ? 2.8 : 3.2;
+    const toeLen = stageKey === 'baby' ? 4.2 : stageKey === 'juvenile' ? 5.2 : stageKey === 'teen' ? 6.0 : 6.8;
+    const hasSpurs = isRooster && (stageKey === 'teen' || stageKey === 'adult');
+
+    const drawRegularLeg = (lx: number, isBack: boolean, withSpur: boolean) => {
+      const col = isBack ? '#b45309' : '#f59e0b';
+      const kneeX = lx - shankW * 0.4;
+      const kneeY = hipY + (footY - hipY) * 0.42;
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = shankW + 1.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(lx, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(lx, footY);
+      ctx.stroke();
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = shankW;
+      ctx.beginPath();
+      ctx.moveTo(lx, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(lx, footY);
+      ctx.stroke();
+
+      // Rear spur for teen/adult rooster
+      if (withSpur) {
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(lx - shankW * 0.3, footY - 3.0);
+        ctx.lineTo(lx - shankW * 2.1, footY - 5.2);
+        ctx.lineTo(lx - shankW * 0.4, footY - 1.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 3-toed claws
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = Math.max(1.8, shankW * 0.88);
+      ctx.beginPath();
+      ctx.moveTo(lx, footY);
+      ctx.lineTo(lx - toeLen * 0.55, footY + 0.5);
+      ctx.moveTo(lx, footY);
+      ctx.lineTo(lx + toeLen * 0.92, footY + 0.4);
+      ctx.moveTo(lx, footY);
+      ctx.lineTo(lx + toeLen * 0.65, footY - 1.5);
+      ctx.stroke();
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(1.2, shankW * 0.58);
+      ctx.beginPath();
+      ctx.moveTo(lx, footY);
+      ctx.lineTo(lx - toeLen * 0.55, footY + 0.5);
+      ctx.moveTo(lx, footY);
+      ctx.lineTo(lx + toeLen * 0.92, footY + 0.4);
+      ctx.moveTo(lx, footY);
+      ctx.lineTo(lx + toeLen * 0.65, footY - 1.5);
+      ctx.stroke();
+    };
+    drawRegularLeg(-5.2 * scale + footCycle, true, hasSpurs);
+    drawRegularLeg(5.0 * scale - footCycle, false, hasSpurs);
+
+    // Transform into nugget scale space for crisp unified food silhouette
+    ctx.save();
+    ctx.translate(0, wb);
+    ctx.scale(scale, scale);
+
+    // 2. GOLDEN BREADED TAIL (chunky crispy fried nugget tail puffs!)
+    ctx.save();
+    ctx.translate(-14, 1);
+    const tailWobble = isMoving ? Math.sin(walkAnimTimer * 14) * 0.08 : Math.sin(time * 3) * 0.03;
+    ctx.rotate(tailWobble);
+    ctx.fillStyle = makeBreadedGrad(-15, 7);
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 2.0;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(2, -4);
+    ctx.quadraticCurveTo(-8, -17, -15, -11);
+    ctx.quadraticCurveTo(-18, -7, -13, -3);
+    ctx.quadraticCurveTo(-19, -1, -15, 5);
+    ctx.quadraticCurveTo(-11, 9, -2, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawCrumbs([[-9, -7, 1.8], [-11, 1, 1.6], [-5, 3, 1.4]]);
+    ctx.restore();
+
+    // 3. GOLDEN BREADED COMB ON TOP (crispy fried scalloped nugget comb!)
+    ctx.save();
+    const combBounce = isMoving ? Math.sin(walkAnimTimer * 16) * 0.7 : Math.sin(time * 3.8) * 0.3;
+    const combY = -18.5 + combBounce;
+    ctx.fillStyle = makeBreadedGrad(combY - 7, combY + 4);
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1.9;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4, combY + 3);
+    ctx.quadraticCurveTo(-6, combY - 4, -1.5, combY - 3.5);
+    ctx.quadraticCurveTo(2.5, combY - 10, 6.2, combY - 4.2);
+    ctx.quadraticCurveTo(10.5, combY - 8.5, 11.8, combY - 1.5);
+    ctx.quadraticCurveTo(13.8, combY + 1.5, 10, combY + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawCrumbs([[1.8, combY - 3.8, 1.2], [7.2, combY - 2.6, 1.15]]);
+    ctx.restore();
+
+    // 4. WHOLE CHICKEN NUGGET AS BOTH BODY AND HEAD!
+    // Iconic lumpy, slightly plump fast-food chicken nugget silhouette (boot/bell-bean!)
+    ctx.fillStyle = makeBreadedGrad(-20, 14 + js);
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-12, -5);
+    // Smooth top nugget head hump
+    ctx.bezierCurveTo(-13, -16, -2, -20.5, 8, -17.5);
+    // Bumpy golden brow & rounded front face
+    ctx.bezierCurveTo(16.5, -15, 18.8, -6, 15.8, 2);
+    // Plump fried lower belly curving into classic nugget boot bulge
+    ctx.bezierCurveTo(18.5, 8, 12.5, 15.5 + js, 2, 14.5 + js);
+    ctx.bezierCurveTo(-8.5, 15.2 + js, -17.5, 11 + js, -16.8, 2.5);
+    ctx.bezierCurveTo(-17.8, -2, -15.5, -5.5, -12, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Warm glossy golden batter highlight arc across top & forehead
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.58)';
+    ctx.beginPath();
+    ctx.ellipse(2.5, -12.5, 9.5, 3.6, -0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(254, 249, 195, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(-6.5, 1.5, 5.2, 2.4, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Toasted dark-amber fried breading rim shading along underside
+    ctx.fillStyle = 'rgba(146, 64, 14, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(-1.5, 10.2 + js * 0.5, 12.5, 3.4, 0.04, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crispy authentic fried nugget crumb dimples & golden batter bumps
+    drawCrumbs([
+      [-10.2, -2.5, 2.0],
+      [-7.2, 6.2, 2.2],
+      [-1.4, 9.0, 1.9],
+      [6.2, 7.6, 2.1],
+      [10.2, 2.4, 1.6],
+      [-3.5, -7.8, 1.5],
+      [2.6, -2.2, 1.4],
+      [-11.8, 3.6, 1.5],
+    ]);
+    // Savory pepper specks
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(-5.8, 1.2, 1.4, 1.4);
+    ctx.fillRect(4.5, -5.2, 1.3, 1.3);
+    ctx.fillRect(0.8, 4.4, 1.4, 1.4);
+    ctx.fillRect(-9.2, -6.5, 1.2, 1.2);
+
+    // 5. GOLDEN BREADED WING (flaps responsively when moving/jumping/falling!)
+    let wingAngle = isRooster ? -0.14 : -0.1;
+    if (isJumping) wingAngle = -0.78;
+    else if (isFalling) wingAngle = 0.48 + Math.sin(time * 18) * 0.22;
+    else if (isMoving) wingAngle = -0.12 + Math.sin(walkAnimTimer * 16) * 0.34;
+    else wingAngle = -0.1 + Math.sin(time * 3.5) * 0.05;
+
+    ctx.save();
+    ctx.translate(-3.5, 1.2);
+    ctx.rotate(wingAngle);
+    ctx.fillStyle = makeBreadedGrad(-5.5, 6.5);
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1.9;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(4.5, -3.5);
+    ctx.quadraticCurveTo(-4, -7.5, -10.5, -1.8);
+    ctx.quadraticCurveTo(-12.5, 2.5, -7.5, 5.2);
+    ctx.quadraticCurveTo(-2, 7.6, 5.0, 2.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawCrumbs([[-4.8, 0.2, 1.4], [-1.0, 2.6, 1.2], [-6.8, -1.5, 1.1]]);
+    ctx.restore();
+
+    // Soft rosy cheek blush for hen nugget
+    if (!isRooster) {
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(9.6, -3.2, 2.8, 1.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 6. RED WATTLE ("the red thing under the chicken's beak"!)
+    ctx.fillStyle = '#991b1b';
+    ctx.strokeStyle = '#450a0a';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.ellipse(15.2, 0.4, isRooster ? 2.5 : 1.9, isRooster ? 4.2 : 2.9, 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.ellipse(14.9, 0.0, isRooster ? 1.9 : 1.4, isRooster ? 3.5 : 2.3, 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fca5a5';
+    ctx.beginPath();
+    ctx.arc(14.5, -1.5, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 7. EXPRESSIVE GLOSSY CHICKEN EYE (same style as regular chickens!)
+    const ex = 10.6;
+    const ey = -8.6;
+    const rx = 3.6;
+    const ry = 3.2;
+    const pr = 2.15;
+    if (isBlinking) {
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(ex, ey, rx * 0.72, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, rx + 0.55, ry + 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(ex + rx * 0.14, ey, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isRooster ? '#b45309' : '#92400e';
+      ctx.beginPath();
+      ctx.arc(ex + rx * 0.18, ey + pr * 0.28, pr * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - rx * 0.06, ey - ry * 0.28, Math.max(0.85, pr * 0.44), 0, Math.PI * 2);
+      ctx.arc(ex + rx * 0.34, ey + ry * 0.24, Math.max(0.5, pr * 0.24), 0, Math.PI * 2);
+      ctx.fill();
+      if (!isRooster) {
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.15;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ex - rx * 0.55, ey - ry * 0.72);
+        ctx.lineTo(ex - rx * 1.1, ey - ry * 1.18);
+        ctx.moveTo(ex - rx * 0.1, ey - ry * 0.92);
+        ctx.lineTo(ex - rx * 0.4, ey - ry * 1.45);
+        ctx.stroke();
+      } else if (stageKey === 'teen' || stageKey === 'adult') {
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.45;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ex - rx * 0.9, ey - ry * 1.0);
+        ctx.lineTo(ex + rx * 0.92, ey - ry * 0.62);
+        ctx.stroke();
+      }
+    }
+
+    // 8. GOLDEN BEAK WITH NOSTRIL DOT ("nose"!)
+    const bx = 15.2;
+    const by = -6.2;
+    const blen = 8.4;
+    const bh = 4.4;
+    const mouthOpen = (isAttacking && sword === 'none') ? 2.6 : 0;
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.moveTo(bx - 0.6, by - bh * 0.65);
+    ctx.quadraticCurveTo(bx + blen * 0.62, by - bh * 0.55 - mouthOpen * 0.2, bx + blen, by + bh * 0.06 - mouthOpen * 0.35);
+    ctx.lineTo(bx - 0.4, by + bh * 0.18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.moveTo(bx + 0.4, by - bh * 0.44);
+    ctx.quadraticCurveTo(bx + blen * 0.46, by - bh * 0.35, bx + blen * 0.66, by - bh * 0.12);
+    ctx.lineTo(bx + 0.4, by - bh * 0.12);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.moveTo(bx - 0.4, by + bh * 0.14 + mouthOpen * 0.32);
+    ctx.lineTo(bx + blen * 0.78, by + bh * 0.3 + mouthOpen * 0.6);
+    ctx.lineTo(bx - 0.4, by + bh * 0.68 + mouthOpen * 0.68);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp nostril dot
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath();
+    ctx.arc(bx + blen * 0.22, by - bh * 0.2, Math.max(0.65, bh * 0.14), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle floating golden crispy sparkle glints!
+    const sparkIdx = Math.floor(time * 5) % 3;
+    ctx.fillStyle = sparkIdx === 0 ? '#ffffff' : '#fef08a';
+    ctx.fillRect(-15, -14, 2.2, 2.2);
+    ctx.fillStyle = sparkIdx === 1 ? '#ffffff' : '#fde047';
+    ctx.fillRect(14, -18, 2.2, 2.2);
+    ctx.fillStyle = sparkIdx === 2 ? '#ffffff' : '#facc15';
+    ctx.fillRect(-17, 7, 2.0, 2.0);
+
+    ctx.restore();
+
+    // Equipped Sword / Shield / Comb Armor / Crown
+    if (sword !== 'none') {
+      this.drawSword(ctx, wb, isAttacking, sword, stageKey === 'adult');
+    }
+    if (anim.combArmor && anim.combArmor !== 'none') {
+      this.drawCombArmor(ctx, gender, stage, anim.combArmor, wb, halfW, halfH, time);
+    }
+    if (anim.isBlocking) {
+      this.drawShield(ctx, wb, 'iron', halfW, false);
+    }
+    if (anim.hasCrown) {
+      this.drawCrown(ctx, wb, halfH, stage);
     }
   }
 
@@ -17528,7 +18265,7 @@ export class GameRenderer {
     let auraGlow = pal.aura;
     let hasColorfulSkin = false;
 
-    if (skin && skin !== 'classic' && skin !== 'thanksgiving_roast') {
+    if (skin && skin !== 'classic') {
       hasColorfulSkin = true;
       if (skin === 'phoenix') {
         accentTrim = '#f97316';
@@ -17556,14 +18293,14 @@ export class GameRenderer {
         gemAccent = '#ffffff';
         auraGlow = 'rgba(165, 243, 252, 0.55)';
       } else if (skin === 'dragon_scale') {
-        accentTrim = '#059669';
+        accentTrim = '#facc15';
         gemAccent = '#dc2626';
-        auraGlow = 'rgba(5, 150, 105, 0.5)';
+        auraGlow = 'rgba(250, 204, 21, 0.52)';
       } else if (skin === 'volcanic_magma') {
         accentTrim = '#ea580c';
         gemAccent = '#facc15';
         auraGlow = 'rgba(234, 88, 12, 0.55)';
-      } else if (skin === 'emerald') {
+      } else if (skin === 'emerald' || skin === 'emerald_clover') {
         accentTrim = '#10b981';
         gemAccent = '#6ee7b7';
         auraGlow = 'rgba(16, 185, 129, 0.5)';
@@ -17571,7 +18308,7 @@ export class GameRenderer {
         accentTrim = '#38bdf8';
         gemAccent = '#60a5fa';
         auraGlow = 'rgba(56, 189, 248, 0.5)';
-      } else if (skin === 'rose_quartz') {
+      } else if (skin === 'rose_quartz' || skin === 'sakura_storm') {
         accentTrim = '#f472b6';
         gemAccent = '#fbcfe8';
         auraGlow = 'rgba(244, 114, 182, 0.5)';
@@ -17587,6 +18324,26 @@ export class GameRenderer {
         accentTrim = '#3b82f6';
         gemAccent = '#93c5fd';
         auraGlow = 'rgba(59, 130, 246, 0.45)';
+      } else if (skin === 'buttercream_barnyard') {
+        accentTrim = '#fde68a';
+        gemAccent = '#f43f5e';
+        auraGlow = 'rgba(253, 230, 138, 0.42)';
+      } else if (skin === 'aurora_emperor') {
+        accentTrim = '#2dd4bf';
+        gemAccent = '#a78bfa';
+        auraGlow = 'rgba(45, 212, 191, 0.55)';
+      } else if (skin === 'void_sovereign') {
+        accentTrim = '#818cf8';
+        gemAccent = '#f0abfc';
+        auraGlow = 'rgba(168, 85, 247, 0.6)';
+      } else if (skin === 'thanksgiving_roast') {
+        accentTrim = '#f59e0b';
+        gemAccent = '#fef3c7';
+        auraGlow = 'rgba(245, 158, 11, 0.42)';
+      } else if (skin === 'chicken_nugget') {
+        accentTrim = '#eab308';
+        gemAccent = '#fef08a';
+        auraGlow = 'rgba(250, 204, 21, 0.52)';
       }
     }
 
@@ -17596,21 +18353,18 @@ export class GameRenderer {
     if (isBaby) {
       const babyScale = Math.min(halfW / 12, halfH / 12);
 
-      // Baby Fried Chicken Nugget Skin Adaptation
+      // Baby Thanksgiving Roast Basting Harness
       if (skin === 'thanksgiving_roast') {
         const bW = 10 * babyScale;
         const bH = 8 * babyScale;
         const bX = -bW / 2;
         const bY = -bH / 2 + 1 + walkBounce;
-
-        // Mini fried chicken basting harness
         ctx.fillStyle = pal.dark;
         ctx.fillRect(bX - 1, bY - 1, bW + 2, bH + 2);
         ctx.fillStyle = pal.base;
         ctx.fillRect(bX, bY, bW, bH);
         ctx.fillStyle = pal.bright;
         ctx.fillRect(bX + 1, bY + 1, bW - 2, 2);
-        // Mini basting gem
         ctx.fillStyle = pal.shine;
         ctx.fillRect(bX + bW / 2 - 1.5, bY + bH / 2 - 1.5, 3, 3);
         ctx.fillStyle = gemAccent;

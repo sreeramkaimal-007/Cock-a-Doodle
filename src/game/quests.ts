@@ -381,8 +381,9 @@ export function getBuyAllProgress(saveData: SaveData) {
   const upgradesTotal = 10;
 
   const ownedSkinsSet = new Set(['classic', ...(saveData.unlockedSkins || [])]);
-  const skinsOwned = CHICKEN_SKINS.filter(skin => ownedSkinsSet.has(skin.id)).length;
-  const skinsTotal = CHICKEN_SKINS.length;
+  const nonSecretSkins = CHICKEN_SKINS.filter(skin => skin.rarity !== 'Secret');
+  const skinsOwned = nonSecretSkins.filter(skin => ownedSkinsSet.has(skin.id)).length;
+  const skinsTotal = nonSecretSkins.length;
 
   const emotesOwned = EMOTES.filter(emote => isEmoteUnlocked(emote.id, saveData)).length;
   const emotesTotal = EMOTES.length;
