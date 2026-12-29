@@ -129,7 +129,7 @@ export const STORY_PAGES: StoryPage[] = [
     chapterTitle: 'How It Started',
     scene: 'chick_hatches',
     caption: 'Crack! There It Was—Us!',
-    text: "It was us and he was planning to eat it, but then it suddenly cracked out of it's shell and there it was, us.",
+    text: "He was planning to eat it, but then it suddenly cracked out of it's shell and there it was, us.",
   },
   {
     page: 8,
