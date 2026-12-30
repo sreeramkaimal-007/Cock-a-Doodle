@@ -848,22 +848,37 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
           ctx.fill();
         }
 
-        // Tiny bright RED 3-bump crest on top of head (just like photo!)
-        ctx.fillStyle = '#ef4444';
-        ctx.strokeStyle = '#7f1d1d';
-        ctx.lineWidth = 2.6;
+        // Bright RED 3-bump crest on top of head with crisp highlight & outline
+        const crestGrad = ctx.createLinearGradient(0, -90, 0, -68);
+        crestGrad.addColorStop(0, '#f87171');
+        crestGrad.addColorStop(0.55, '#ef4444');
+        crestGrad.addColorStop(1, '#b91c1c');
+        ctx.fillStyle = crestGrad;
+        ctx.strokeStyle = '#450a0a';
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
         ctx.moveTo(-18, -68);
-        ctx.quadraticCurveTo(-11, -86, -4, -74);
-        ctx.quadraticCurveTo(0, -90, 6, -74);
-        ctx.quadraticCurveTo(13, -84, 18, -68);
+        ctx.quadraticCurveTo(-11, -88, -4, -74);
+        ctx.quadraticCurveTo(0, -92, 6, -74);
+        ctx.quadraticCurveTo(13, -86, 18, -68);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = 'rgba(254, 226, 226, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-6, -80, 2.4, 3.8, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(2, -82, 2.2, 3.2, 0.15, 0, Math.PI * 2);
+        ctx.fill();
 
-        // Stubby rounded yellow side wings sticking out slightly
-        ctx.fillStyle = '#facc15';
-        ctx.strokeStyle = '#a16207';
+        // Stubby rounded golden-yellow side wings with layered feather curves
+        const wingGrad = ctx.createLinearGradient(0, -10, 0, 36);
+        wingGrad.addColorStop(0, '#fef08a');
+        wingGrad.addColorStop(0.55, '#facc15');
+        wingGrad.addColorStop(1, '#ca8a04');
+        ctx.fillStyle = wingGrad;
+        ctx.strokeStyle = '#713f12';
         ctx.lineWidth = 3;
         const wingFlap = walkWingFlap !== 0 ? walkWingFlap : isHappy ? Math.sin(t * 18) * 0.24 : isEating ? Math.sin(t * 14) * 0.08 : 0;
         // Left wing
@@ -871,29 +886,43 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
         ctx.translate(-74, 14);
         ctx.rotate(-0.18 + wingFlap);
         ctx.beginPath();
-        ctx.ellipse(-8, 12, 14, 24, 0.35, 0, Math.PI * 2);
+        ctx.ellipse(-8, 12, 14.5, 24.5, 0.35, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(133, 77, 14, 0.5)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(-8, 18, 9, 0.3, Math.PI - 0.3);
         ctx.stroke();
         ctx.restore();
       // Right wing
       ctx.save();
       ctx.translate(74, 14);
       ctx.rotate(0.18 - wingFlap);
+      ctx.fillStyle = wingGrad;
+      ctx.strokeStyle = '#713f12';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(8, 12, 14, 24, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(8, 12, 14.5, 24.5, -0.35, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(133, 77, 14, 0.5)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(8, 18, 9, 0.3, Math.PI - 0.3);
       ctx.stroke();
       ctx.restore();
 
-      // Big ultra-round chubby yellow body!
-      const bodyGrad = ctx.createRadialGradient(-20, -32, 16, 0, 0, 96);
-      bodyGrad.addColorStop(0, '#fef08a');
-      bodyGrad.addColorStop(0.42, '#facc15');
+      // Big ultra-round chubby golden body with deep warm shading!
+      const bodyGrad = ctx.createRadialGradient(-22, -34, 14, 0, 0, 98);
+      bodyGrad.addColorStop(0, '#fefce8');
+      bodyGrad.addColorStop(0.28, '#fef08a');
+      bodyGrad.addColorStop(0.58, '#facc15');
       bodyGrad.addColorStop(0.88, '#eab308');
-      bodyGrad.addColorStop(1, '#ca8a04');
+      bodyGrad.addColorStop(1, '#b45309');
       ctx.fillStyle = bodyGrad;
-      ctx.strokeStyle = '#854d0e';
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 3.4;
       ctx.beginPath();
       ctx.moveTo(-72, 12);
       ctx.bezierCurveTo(-76, -42, -52, -74, 0, -74);
@@ -904,7 +933,18 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
       ctx.fill();
       ctx.stroke();
 
-      // Soft lower belly fold line (super distinctive from the photo!)
+      // Subtle warm rim sheen along upper body curve
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, -14, 58, Math.PI * 1.15, Math.PI * 1.62);
+      ctx.stroke();
+
+      // Soft lower belly fold line + cute cream tummy patch
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(0, 32, 46, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.strokeStyle = 'rgba(180, 83, 9, 0.32)';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
@@ -912,20 +952,49 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
       ctx.quadraticCurveTo(0, 26, 64, 14);
       ctx.stroke();
 
+      // Stylish crimson merchant bandana / collar with gleaming gold coin pendant!
+      ctx.fillStyle = '#b91c1c';
+      ctx.strokeStyle = '#450a0a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-58, 13);
+      ctx.quadraticCurveTo(0, 28, 58, 13);
+      ctx.quadraticCurveTo(0, 44, -58, 13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(-46, 17);
+      ctx.quadraticCurveTo(0, 29, 46, 17);
+      ctx.quadraticCurveTo(0, 36, -46, 17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.arc(0, 28, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(0, 28, 6.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fefce8';
+      ctx.fillRect(-2.5, 24.5, 2.5, 4);
+
       // Glossy plush top highlight
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
       ctx.beginPath();
       ctx.ellipse(-20, -48, 26, 12, -0.25, 0, Math.PI * 2);
       ctx.fill();
 
-      // Two adorable little brown webbed feet sitting on front of his belly (just like photo!)
+      // Two adorable little brown webbed feet sitting on front of his belly
       const drawFoot = (fx: number, fy: number, rot: number) => {
         ctx.save();
         ctx.translate(fx, fy);
         ctx.rotate(rot);
-        ctx.fillStyle = '#78350f';
+        ctx.fillStyle = '#92400e';
         ctx.strokeStyle = '#451a03';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(0, 10);
         ctx.quadraticCurveTo(-16, 4, -12, -5);
@@ -941,7 +1010,7 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
       drawFoot(-38, 46, -0.2);
       drawFoot(38, 46, 0.2);
 
-      // Iconic SLEEPY HALF-LIDDED SIDEWAYS BLUE EYES (exact match to photo!)
+      // Iconic SLEEPY HALF-LIDDED SIDEWAYS BLUE EYES with crisp highlights
       const blink = Math.sin(t * 0.9) > 0.985 && !isEating && !isDraggingOver && walkEyeDir === 0;
       let eyeShiftX = walkEyeDir !== 0 ? walkEyeDir * 8.5 : 4.5 + Math.sin(t * 0.7) * 1.5;
       if (dragRef.current && walkEyeDir === 0) {
@@ -952,9 +1021,8 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
         ctx.save();
         ctx.translate(ex, eyeY);
         if (isHappy) {
-          // Happy ^ curves when paying out!
           ctx.strokeStyle = '#1e293b';
-          ctx.lineWidth = 3.6;
+          ctx.lineWidth = 3.8;
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(-16, 3);
@@ -968,7 +1036,6 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
           ctx.lineTo(16, 0);
           ctx.stroke();
         } else {
-          // Wide narrow half-lidded sclera shape
           ctx.beginPath();
           ctx.moveTo(-19, -2 + slant);
           ctx.lineTo(19, -2 - slant);
@@ -979,26 +1046,29 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
           ctx.fill();
           ctx.save();
           ctx.clip();
-          // Cool blue iris peeking sideways beneath the sleepy eyelid!
-          ctx.fillStyle = '#3b82f6';
+          const irisGrad = ctx.createRadialGradient(eyeShiftX + 1, 0, 1, eyeShiftX + 2, 1, 8);
+          irisGrad.addColorStop(0, '#60a5fa');
+          irisGrad.addColorStop(0.55, '#2563eb');
+          irisGrad.addColorStop(1, '#1e3a8a');
+          ctx.fillStyle = irisGrad;
           ctx.beginPath();
-          ctx.ellipse(eyeShiftX + 2, isDraggingOver ? 2 : 0.5, 7.2, isDraggingOver ? 7.8 : 6.2, 0, 0, Math.PI * 2);
+          ctx.ellipse(eyeShiftX + 2, isDraggingOver ? 2 : 0.5, 7.4, isDraggingOver ? 8 : 6.4, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = '#1d4ed8';
+          ctx.fillStyle = '#0f172a';
           ctx.beginPath();
-          ctx.ellipse(eyeShiftX + 2, isDraggingOver ? 2 : 0.5, 3.8, 3.8, 0, 0, Math.PI * 2);
+          ctx.ellipse(eyeShiftX + 2, isDraggingOver ? 2 : 0.5, 3.6, 3.6, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
-          ctx.arc(eyeShiftX - 1, -1.5, 1.8, 0, Math.PI * 2);
+          ctx.arc(eyeShiftX - 1, -1.6, 2.0, 0, Math.PI * 2);
+          ctx.arc(eyeShiftX + 4.1, 2.2, 1.0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
-          // Crisp dark outline + heavy lazy top lid line
-          ctx.strokeStyle = '#475569';
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 2.2;
           ctx.stroke();
-          ctx.strokeStyle = '#1e293b';
-          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3.2;
           ctx.beginPath();
           ctx.moveTo(-20, -2.5 + slant);
           ctx.lineTo(20, -2.5 - slant);
@@ -1009,39 +1079,42 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
       drawSleepyEye(-30, -1.5);
       drawSleepyEye(30, 1.5);
 
-      // Cute small round plump RED beak/nose right in center (exact match to photo!)
+      // Cute small round plump RED beak/nose right in center with glossy highlight
       ctx.save();
       ctx.translate(0, -8);
       if (isEating && Math.sin(t * 14) > 0) {
-        // Open happy chomp beak
         ctx.fillStyle = '#7f1d1d';
         ctx.beginPath();
         ctx.ellipse(0, 2, 9.5, 11, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#450a0a';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.stroke();
       } else {
-        const beakGrad = ctx.createRadialGradient(-2.5, -2.5, 1, 0, 0, 10);
-        beakGrad.addColorStop(0, '#f87171');
-        beakGrad.addColorStop(0.55, '#ef4444');
-        beakGrad.addColorStop(1, '#b91c1c');
+        const beakGrad = ctx.createRadialGradient(-2.8, -3, 1, 0, 0, 10.5);
+        beakGrad.addColorStop(0, '#fca5a5');
+        beakGrad.addColorStop(0.45, '#ef4444');
+        beakGrad.addColorStop(1, '#991b1b');
         ctx.fillStyle = beakGrad;
-        ctx.strokeStyle = '#7f1d1d';
-        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#450a0a';
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 8.8, 10.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 9, 10.4, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-2.8, -4.2, 2.6, 1.5, -0.4, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
 
       // Tiny rosy cheeks when happy
       if (isHappy) {
-        ctx.fillStyle = 'rgba(244, 114, 182, 0.42)';
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.48)';
         ctx.beginPath();
-        ctx.ellipse(-48, -10, 9, 5, 0, 0, Math.PI * 2);
-        ctx.ellipse(48, -10, 9, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(-48, -10, 9.5, 5.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(48, -10, 9.5, 5.5, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -1053,15 +1126,14 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
         drawBobbySprite();
       }
 
-      // 4. Cozy Wooden Table in Front of Bobby
+      // 4. Cozy Wooden Table in Front of Bobby with warm grain & brass corner studs
       ctx.save();
-      // Table front skirt shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
       ctx.fillRect(108, 250, 424, 16);
-      // Table top surface
       const tableGrad = ctx.createLinearGradient(0, 210, 0, 256);
-      tableGrad.addColorStop(0, '#d97706');
-      tableGrad.addColorStop(0.5, '#b45309');
+      tableGrad.addColorStop(0, '#f59e0b');
+      tableGrad.addColorStop(0.28, '#d97706');
+      tableGrad.addColorStop(0.68, '#b45309');
       tableGrad.addColorStop(1, '#78350f');
       ctx.fillStyle = tableGrad;
       ctx.strokeStyle = '#291003';
@@ -1074,23 +1146,38 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      // Subtle top wood rim highlight
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(129, 213);
+      ctx.lineTo(511, 213);
+      ctx.stroke();
       // Table front edge
       ctx.fillStyle = '#78350f';
       ctx.fillRect(82, 252, 476, 18);
+      ctx.strokeStyle = '#291003';
+      ctx.lineWidth = 3;
       ctx.strokeRect(82, 252, 476, 18);
-      // Table plank line
+      // Table plank line + brass corner rivets
       ctx.strokeStyle = 'rgba(41, 16, 3, 0.35)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(106, 230);
       ctx.lineTo(534, 230);
       ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      [96, 538].forEach((rx) => {
+        ctx.fillRect(rx, 258, 6, 6);
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(rx, 258, 6, 6);
+      });
       ctx.restore();
 
-      // 5. Ceramic Feeding Bowl on the Table!
+      // 5. Gleaming Ceramic Feeding Bowl on the Table!
       ctx.save();
-      // Bowl shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
       ctx.beginPath();
       ctx.ellipse(BOWL_CX, BOWL_CY + 16, 56, 11, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -1109,11 +1196,12 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
         ctx.restore();
       }
 
-      // Outer bowl base
+      // Outer bowl base with ceramic sheen
       const bowlGrad = ctx.createLinearGradient(BOWL_CX - 50, BOWL_CY, BOWL_CX + 50, BOWL_CY);
-      bowlGrad.addColorStop(0, '#e2e8f0');
-      bowlGrad.addColorStop(0.5, '#f8fafc');
-      bowlGrad.addColorStop(1, '#94a3b8');
+      bowlGrad.addColorStop(0, '#cbd5e1');
+      bowlGrad.addColorStop(0.28, '#ffffff');
+      bowlGrad.addColorStop(0.65, '#f1f5f9');
+      bowlGrad.addColorStop(1, '#64748b');
       ctx.fillStyle = bowlGrad;
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 3;
@@ -1125,12 +1213,16 @@ export const BobbyEarningsModal: React.FC<BobbyEarningsModalProps> = ({
       ctx.fill();
       ctx.stroke();
 
-      // Colored stripe around Bobby's bowl
+      // Colored stripe around Bobby's bowl + gold trim dots
       ctx.fillStyle = feed ? BOBBY_PELLET_MAP[feed.type].accentHex : '#ef4444';
       ctx.fillRect(BOWL_CX - 39, BOWL_CY + 2, 78, 6);
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(BOWL_CX - 39, BOWL_CY + 2, 78, 6);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(BOWL_CX - 28, BOWL_CY + 3.5, 5, 3);
+      ctx.fillRect(BOWL_CX - 2.5, BOWL_CY + 3.5, 5, 3);
+      ctx.fillRect(BOWL_CX + 23, BOWL_CY + 3.5, 5, 3);
 
       // Bowl dark inside rim
       ctx.fillStyle = '#334155';

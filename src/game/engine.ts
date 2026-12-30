@@ -1271,13 +1271,21 @@ export class GameEngine {
             const fy = falcon.y + falcon.height;
             falcon.state = 'defeated';
             this.recordDefeatedWorldEnemy(falcon.id);
-            const surfaceY = this.findSurfaceBelow(fx, fy - 4);
+            const surfaceHit = this.findPlatformBelow(fx, fy - 6);
+            const surfaceY = surfaceHit ? surfaceHit.y : null;
             const isResting = wasPerched || (surfaceY !== null && surfaceY - fy <= 10);
             if (isResting) {
-              // Resting/sitting falcon: blood stays flat right where it sat, no dripping
-              this.spawnBloodSplat(fx, surfaceY !== null && wasPerched ? surfaceY : fy, 'red', 0.95);
+              // Resting/sitting falcon: blood stays flat right where it sat (and rides moving platforms!)
+              this.spawnBloodSplat(
+                fx,
+                surfaceY !== null && wasPerched ? surfaceY : fy,
+                'red',
+                0.95,
+                true,
+                surfaceHit?.platform
+              );
             } else {
-              // Airborne falcon: liquid blood drips and rains down from the sky and splatters on ground below
+              // Airborne falcon: liquid blood drips and rains down from the sky and sticks to platforms below
               this.spawnAirborneFalconBlood(fx, falcon.y + falcon.height * 0.55);
             }
             this.addDefeatExplosion(fx, falcon.y + falcon.height / 2);
@@ -11277,16 +11285,21 @@ export class GameEngine {
     });
   }
 
-  private findSurfaceBelow(x: number, y: number): number | null {
-    let bestY: number | null = null;
+  private findPlatformBelow(x: number, y: number): { platform: Platform; y: number } | null {
+    let best: { platform: Platform; y: number } | null = null;
     for (const p of this.level.platforms) {
       if (x >= p.x && x <= p.x + p.width && p.y >= y) {
-        if (bestY === null || p.y < bestY) {
-          bestY = p.y;
+        if (best === null || p.y < best.y) {
+          best = { platform: p, y: p.y };
         }
       }
     }
-    return bestY;
+    return best;
+  }
+
+  private findSurfaceBelow(x: number, y: number): number | null {
+    const hit = this.findPlatformBelow(x, y);
+    return hit ? hit.y : null;
   }
 
   private spawnAirborneFalconBlood(x: number, y: number) {
@@ -11341,7 +11354,14 @@ export class GameEngine {
     }
   }
 
-  private spawnBloodSplat(x: number, y: number, kind: 'red' | 'zlorp' | 'lizard', scale = 1.0, withParticles = true) {
+  private spawnBloodSplat(
+    x: number,
+    y: number,
+    kind: 'red' | 'zlorp' | 'lizard',
+    scale = 1.0,
+    withParticles = true,
+    attachPlatform?: Platform
+  ) {
     if (this.saveData.disableGore) return;
     const lobeCount = kind === 'red' ? 6 : 7;
     const lobes: BloodSplat['lobes'] = [];
@@ -11367,10 +11387,23 @@ export class GameEngine {
         r: (2 + Math.random() * 2.6) * scale,
       });
     }
+    // Auto-attach to a moving platform underneath if caller didn't specify one explicitly
+    let targetPlatform = attachPlatform;
+    if (!targetPlatform) {
+      for (const p of this.level.platforms) {
+        if (p.isMoving && x >= p.x - 4 && x <= p.x + p.width + 4 && Math.abs(p.y - y) <= 10) {
+          targetPlatform = p;
+          break;
+        }
+      }
+    }
+    const clampedX = targetPlatform
+      ? Math.max(targetPlatform.x + 6, Math.min(targetPlatform.x + targetPlatform.width - 6, x))
+      : x;
     this.bloodSplats.push({
       id: `splat_${Math.random().toString(36).slice(2, 9)}`,
-      x,
-      y: y + 1,
+      x: clampedX,
+      y: (targetPlatform ? targetPlatform.y : y) + 1,
       radiusX: 20 * scale,
       radiusY: 7 * scale,
       life: 5.0,
@@ -11379,7 +11412,19 @@ export class GameEngine {
       scale,
       lobes,
       droplets,
+      ...(targetPlatform
+        ? {
+            attachedPlatformId: targetPlatform.id,
+            platformOffsetX: clampedX - targetPlatform.x,
+            platformOffsetY: 1,
+          }
+        : {}),
     });
+    if (withParticles) {
+      audio.playBloodSplat(scale, kind);
+    } else if (Math.random() < 0.35) {
+      audio.playBloodDrip(scale);
+    }
     if (this.bloodSplats.length > 48) {
       this.bloodSplats = this.bloodSplats.slice(this.bloodSplats.length - 48);
     }
@@ -11412,22 +11457,24 @@ export class GameEngine {
 
   private updateBloodSplats(dt: number) {
     if (this.bloodSplats.length === 0) return;
-    const toConvert: { x: number; y: number; scale: number }[] = [];
+    const toConvert: { x: number; y: number; scale: number; platform?: Platform }[] = [];
     for (let i = this.bloodSplats.length - 1; i >= 0; i--) {
       const s = this.bloodSplats[i];
       if (s.isDrip) {
+        const prevY = s.y;
         s.vy = Math.min(540, (s.vy || 0) + 520 * dt);
         s.x += (s.vx || 0) * dt;
         s.vx = (s.vx || 0) * 0.96;
         s.y += s.vy * dt;
         s.dripLength = Math.min(34 * s.scale, Math.max(10 * s.scale, (s.vy || 0) * 0.068 * Math.max(0.65, s.scale)));
-        const landingY = this.findSurfaceBelow(s.x, s.y - s.vy * dt - 2);
-        if (landingY !== null && s.y >= landingY) {
+        // Generous vertical sweep so drips reliably catch upward-moving platforms too
+        const hit = this.findPlatformBelow(s.x, prevY - 8);
+        if (hit !== null && s.y >= hit.y - 2) {
           if (s.scale >= 0.72) {
-            toConvert.push({ x: s.x, y: landingY, scale: Math.max(0.55, s.scale * 0.85) });
+            toConvert.push({ x: s.x, y: hit.y, scale: Math.max(0.55, s.scale * 0.85), platform: hit.platform });
           } else {
-            // Smaller drops still splash gently onto the surface
-            toConvert.push({ x: s.x, y: landingY, scale: 0.42 });
+            // Smaller drops still splash gently onto the surface (and stick if moving!)
+            toConvert.push({ x: s.x, y: hit.y, scale: 0.42, platform: hit.platform });
           }
           this.bloodSplats.splice(i, 1);
           continue;
@@ -11435,6 +11482,13 @@ export class GameEngine {
         if (s.y > this.level.worldHeight + 120) {
           this.bloodSplats.splice(i, 1);
           continue;
+        }
+      } else if (s.attachedPlatformId) {
+        // Keep splat firmly stuck to its moving platform until it fades away!
+        const plat = this.level.platforms.find(p => p.id === s.attachedPlatformId);
+        if (plat) {
+          s.x = plat.x + (s.platformOffsetX ?? 0);
+          s.y = plat.y + (s.platformOffsetY ?? 1);
         }
       }
       s.life -= dt;
@@ -11444,10 +11498,10 @@ export class GameEngine {
     }
     for (const hit of toConvert) {
       if (hit.scale >= 0.6) {
-        this.spawnBloodSplat(hit.x, hit.y, 'red', hit.scale, true);
+        this.spawnBloodSplat(hit.x, hit.y, 'red', hit.scale, true, hit.platform);
       } else {
         // Smaller rain drops softly add tiny wet crimson puddles without heavy particle bursts
-        this.spawnBloodSplat(hit.x, hit.y, 'red', 0.45, false);
+        this.spawnBloodSplat(hit.x, hit.y, 'red', 0.45, false, hit.platform);
       }
     }
   }

@@ -120,8 +120,8 @@
 
 /* ═══════════════════════════════════════════════════════════════════
    HANDCRAFTED 8-BIT BEVELED PIXEL BUTTONS (OUTSIDE + RICH INSIDE)
-   Every button gets stepped inner highlights, top sheen band, corner
-   pixel rivets, deep bottom lip, and tactile press sink!
+   Iconic yellow button with bold red outline + upgraded inner rivets,
+   layered sunlit sheen, golden micro-border, and crisp active sink!
    ═══════════════════════════════════════════════════════════════════ */
 
 button:not(.no-pixel-btn) {
@@ -132,22 +132,31 @@ button:not(.no-pixel-btn) {
   outline-offset: 0px;
   background-color: #facc15 !important;
   background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.06) 0px,
+      rgba(255, 255, 255, 0.06) 2px,
+      transparent 2px,
+      transparent 8px
+    ),
     linear-gradient(
       to bottom,
-      #fef08a 0%,
-      #fef08a 16%,
-      #facc15 16%,
-      #eab308 72%,
-      #ca8a04 72%,
+      #fef9c3 0%,
+      #fef08a 14%,
+      #fde047 18%,
+      #facc15 58%,
+      #eab308 74%,
+      #ca8a04 86%,
       #a16207 100%
     ) !important;
   color: #270b02 !important;
   image-rendering: pixelated;
   box-shadow:
-    inset 2px 2px 0 #fef9c3,
-    inset -2px -3px 0 #854d0e,
-    0 4px 0 #450a0a !important;
-  transition: transform 65ms steps(2), filter 85ms steps(2), box-shadow 65ms steps(2);
+    inset 3px 3px 0 #fefce8,
+    inset -3px -4px 0 #854d0e,
+    0 4px 0 #450a0a,
+    0 6px 0 rgba(0, 0, 0, 0.35) !important;
+  transition: transform 65ms steps(2), filter 90ms steps(2), box-shadow 65ms steps(2), border-color 90ms steps(2);
 }
 
 button:not(.no-pixel-btn)::after {
@@ -155,10 +164,16 @@ button:not(.no-pixel-btn)::after {
   position: absolute;
   inset: 3px;
   pointer-events: none;
-  border: 1px solid rgba(254, 249, 195, 0.55);
+  border: 1px solid rgba(254, 249, 195, 0.68);
+  background:
+    /* Four crisp 8-bit brass/gold corner pixel rivets inside every button */
+    linear-gradient(#fffbeb, #b45309) 2px 2px / 3px 3px no-repeat,
+    linear-gradient(#fffbeb, #b45309) calc(100% - 2px) 2px / 3px 3px no-repeat,
+    linear-gradient(#fef08a, #78350f) 2px calc(100% - 2px) / 3px 3px no-repeat,
+    linear-gradient(#fef08a, #78350f) calc(100% - 2px) calc(100% - 2px) / 3px 3px no-repeat;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -1px 0 rgba(133, 77, 14, 0.4);
+    inset 0 2px 0 rgba(255, 255, 255, 0.58),
+    inset 0 -2px 0 rgba(120, 53, 15, 0.42);
 }
 
 button:not(.no-pixel-btn) .pixel-text-outline,
@@ -185,7 +200,7 @@ button:not(.no-pixel-btn) [class*="text-rose-4"],
 button:not(.no-pixel-btn) [class*="text-purple-"],
 button:not(.no-pixel-btn) [class*="text-lime-"] {
   color: #270b02 !important;
-  text-shadow: 0 1px 0 rgba(254, 249, 195, 0.65) !important;
+  text-shadow: 0 1px 0 rgba(254, 249, 195, 0.78) !important;
 }
 
 button:not(.no-pixel-btn) [class*="bg-rose-950"],
@@ -201,19 +216,24 @@ button:not(.no-pixel-btn) [class*="bg-red-950"] * {
 }
 
 button:not(.no-pixel-btn):not(:disabled):hover {
-  filter: brightness(1.08);
+  filter: brightness(1.09) saturate(1.06);
   border-color: #ef4444 !important;
   outline-color: #b91c1c !important;
+  box-shadow:
+    inset 3px 3px 0 #ffffff,
+    inset -3px -4px 0 #92400e,
+    0 4px 0 #450a0a,
+    0 0 14px rgba(250, 204, 21, 0.42) !important;
 }
 
 button:not(.no-pixel-btn):not(:disabled):active,
 .px-btn-pressed {
-  transform: translateY(2px) !important;
+  transform: translateY(3px) !important;
   filter: brightness(0.95);
   box-shadow:
     inset 2px 2px 0 #854d0e,
     inset -2px -2px 0 #fef08a,
-    0 2px 0 #450a0a !important;
+    0 1px 0 #450a0a !important;
 }
 
 button:not(.no-pixel-btn):focus-visible {
@@ -221,8 +241,8 @@ button:not(.no-pixel-btn):focus-visible {
   outline: 2px solid #dc2626 !important;
   box-shadow:
     0 0 0 4px #fef08a,
-    inset 2px 2px 0 #fef9c3,
-    inset -2px -3px 0 #854d0e !important;
+    inset 3px 3px 0 #fef9c3,
+    inset -3px -4px 0 #854d0e !important;
 }
 
 /* Signature Crafted 8-Bit Yellow Arcade Buttons with Bold Red Outline */
@@ -240,13 +260,21 @@ button:not(.no-pixel-btn):focus-visible {
   outline-offset: 0px;
   background-color: #facc15 !important;
   background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.08) 0px,
+      rgba(255, 255, 255, 0.08) 2px,
+      transparent 2px,
+      transparent 8px
+    ),
     linear-gradient(
       to bottom,
-      #fef08a 0%,
-      #fef08a 16%,
-      #facc15 16%,
-      #eab308 72%,
-      #ca8a04 72%,
+      #fef9c3 0%,
+      #fef08a 14%,
+      #fde047 18%,
+      #facc15 58%,
+      #eab308 74%,
+      #ca8a04 86%,
       #a16207 100%
     ) !important;
   color: #270b02 !important;
@@ -255,27 +283,28 @@ button:not(.no-pixel-btn):focus-visible {
   letter-spacing: 0.04em;
   overflow: hidden;
   box-shadow:
-    inset 3px 3px 0 #fef9c3,
+    inset 3px 3px 0 #fefce8,
     inset -3px -4px 0 #854d0e,
-    0 4px 0 #450a0a !important;
+    0 4px 0 #450a0a,
+    0 6px 0 rgba(0, 0, 0, 0.38) !important;
 }
 
 .px-btn::before {
   content: '';
   position: absolute;
   top: 2px;
-  left: 4px;
-  right: 4px;
+  left: 5px;
+  right: 5px;
   height: 3px;
   background:
     linear-gradient(
       90deg,
-      rgba(255, 255, 255, 0.85) 0px,
-      rgba(255, 255, 255, 0.85) 3px,
-      rgba(255, 255, 255, 0.42) 3px,
-      rgba(255, 255, 255, 0.42) calc(100% - 3px),
-      rgba(255, 255, 255, 0.85) calc(100% - 3px),
-      rgba(255, 255, 255, 0.85) 100%
+      rgba(255, 255, 255, 0.95) 0px,
+      rgba(255, 255, 255, 0.95) 4px,
+      rgba(255, 255, 255, 0.5) 4px,
+      rgba(255, 255, 255, 0.5) calc(100% - 4px),
+      rgba(255, 255, 255, 0.95) calc(100% - 4px),
+      rgba(255, 255, 255, 0.95) 100%
     );
   pointer-events: none;
 }
@@ -531,6 +560,109 @@ canvas {
   will-change: transform;
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   3D SECRET STORYBOOK PAGE-FLIPPING ANIMATIONS
+   ═══════════════════════════════════════════════════════════════════ */
+
+@keyframes storybookFlipNext {
+  0% {
+    transform: perspective(1600px) rotateY(0deg);
+    box-shadow: -2px 0 12px rgba(69, 26, 3, 0.25);
+  }
+  48% {
+    transform: perspective(1600px) rotateY(-92deg) scaleY(1.015);
+    box-shadow: -18px 0 32px rgba(69, 26, 3, 0.45);
+  }
+  100% {
+    transform: perspective(1600px) rotateY(-180deg);
+    box-shadow: 2px 0 10px rgba(69, 26, 3, 0.15);
+  }
+}
+
+@keyframes storybookFlipPrev {
+  0% {
+    transform: perspective(1600px) rotateY(0deg);
+    box-shadow: 2px 0 12px rgba(69, 26, 3, 0.25);
+  }
+  48% {
+    transform: perspective(1600px) rotateY(92deg) scaleY(1.015);
+    box-shadow: 18px 0 32px rgba(69, 26, 3, 0.45);
+  }
+  100% {
+    transform: perspective(1600px) rotateY(180deg);
+    box-shadow: -2px 0 10px rgba(69, 26, 3, 0.15);
+  }
+}
+
+@keyframes storybookPageSettle {
+  0% {
+    opacity: 0.72;
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.storybook-leaf-next {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  animation: storybookFlipNext 0.56s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.storybook-leaf-prev {
+  transform-origin: right center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  animation: storybookFlipPrev 0.56s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.storybook-page-settle {
+  animation: storybookPageSettle 0.34s ease-out;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   AD PROGRESS BAR & REVEAL POLISH
+   ═══════════════════════════════════════════════════════════════════ */
+
+@keyframes adProgressStripe {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 28px 0;
+  }
+}
+
+@keyframes adRevealPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.ad-progress-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.22) 0px,
+    rgba(255, 255, 255, 0.22) 7px,
+    transparent 7px,
+    transparent 14px
+  );
+  background-size: 28px 28px;
+  animation: adProgressStripe 0.9s linear infinite;
+}
+
+.ad-reveal-pop {
+  animation: adRevealPop 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .poison-screen-vignette,
   .poison-screen-border,
@@ -540,7 +672,12 @@ canvas {
   .retry-feather-drift,
   .retry-spark-glow,
   .coin-hud-bounce,
-  .coin-hud-icon-pop {
+  .coin-hud-icon-pop,
+  .storybook-leaf-next,
+  .storybook-leaf-prev,
+  .storybook-page-settle,
+  .ad-progress-stripe,
+  .ad-reveal-pop {
     animation: none;
   }
   .poison-screen-vignette,

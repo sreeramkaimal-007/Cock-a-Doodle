@@ -1013,102 +1013,187 @@ const SilkiePortraitCanvas: React.FC<{ size?: number; isSpeaking?: boolean }> = 
 
       ctx.clearRect(0, 0, size, size);
 
-      // Warm sunlit royal-amber studio backdrop with glowing halo
+      // Warm sunlit royal-amber studio backdrop with glowing sunburst halo
       ctx.fillStyle = '#090d16';
       ctx.fillRect(0, 0, size, size);
 
-      const grad = ctx.createRadialGradient(cx, cy * 0.88, 3, cx, cy, size * 0.56);
-      grad.addColorStop(0, '#fef9c3');
-      grad.addColorStop(0.45, '#f59e0b');
-      grad.addColorStop(0.85, '#7c2d12');
-      grad.addColorStop(1, '#31102f');
+      const grad = ctx.createRadialGradient(cx, cy * 0.85, 3, cx, cy, size * 0.6);
+      grad.addColorStop(0, '#fefce8');
+      grad.addColorStop(0.38, '#fbbf24');
+      grad.addColorStop(0.76, '#b45309');
+      grad.addColorStop(1, '#3b0f26');
       ctx.fillStyle = grad;
       ctx.fillRect(1, 1, size - 2, size - 2);
 
-      // Soft studio rim halo behind Sam
-      ctx.fillStyle = 'rgba(254, 249, 195, 0.25)';
+      // Rotating crisp golden sunburst rays behind Silkie Sam
+      ctx.save();
+      ctx.translate(cx, cy - 2);
+      ctx.rotate(time * 0.14);
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.16)';
+      for (let i = 0; i < 8; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        const a1 = (i / 8) * Math.PI * 2;
+        const a2 = a1 + 0.24;
+        ctx.lineTo(Math.cos(a1) * size * 0.85, Math.sin(a1) * size * 0.85);
+        ctx.lineTo(Math.cos(a2) * size * 0.85, Math.sin(a2) * size * 0.85);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Soft luminous rim halo behind Sam
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.28)';
       ctx.beginPath();
-      ctx.arc(cx, cy - 1, size * 0.38, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 1, size * 0.39, 0, Math.PI * 2);
       ctx.fill();
 
-      // Silkie Chicken Body: Ultra-fluffy snowy white cloud plumage with shaded depth
+      // Silkie Chicken Body: Ultra-fluffy snowy white cloud plumage with crisp outline & shaded depth
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 18, 20.5, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.fillStyle = '#cbd5e1';
       ctx.beginPath();
-      ctx.arc(cx, cy + 18, 18.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy + 18, 18.8, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#f8fafc';
       ctx.beginPath();
-      ctx.arc(cx - 3, cy + 16, 16, 0, Math.PI * 2);
+      ctx.arc(cx - 2.5, cy + 15.5, 16.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Fluffy feather puffs
+      // Fluffy shoulder feather puffs with subtle slate rim
       const puffs = [
-        [-12, 12, 8], [12, 12, 8], [-6, 18, 7], [6, 18, 7], [0, 22, 8]
+        [-13, 12, 8.2], [13, 12, 8.2], [-6.5, 18, 7.2], [6.5, 18, 7.2], [0, 22, 8.2]
       ];
       puffs.forEach(([px, py, pr]) => {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(cx + px, cy + py + 0.8, pr + 0.9, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(cx + px, cy + py, pr, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      // Dark Slate Face & Beak (Iconic Silkie characteristic: melanistic skin)
-      ctx.fillStyle = '#1e293b';
+      // Royal crimson-and-gold merchant waistcoat collar peek at bottom
+      ctx.fillStyle = '#7f1d1d';
+      ctx.strokeStyle = '#450a0a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 17, cy + 31);
+      ctx.lineTo(cx - 10, cy + 20);
+      ctx.lineTo(cx, cy + 25);
+      ctx.lineTo(cx + 10, cy + 20);
+      ctx.lineTo(cx + 17, cy + 31);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Gold embroidered trim on waistcoat
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy + 21);
+      ctx.lineTo(cx, cy + 25.5);
+      ctx.lineTo(cx + 10, cy + 21);
+      ctx.stroke();
+
+      // Dark Slate Face & Beak (Iconic Silkie characteristic: melanistic skin with subtle cool sheen)
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 2, 12.2, 11.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const faceGrad = ctx.createRadialGradient(cx - 3, cy - 2, 2, cx, cy + 2, 12);
+      faceGrad.addColorStop(0, '#475569');
+      faceGrad.addColorStop(0.6, '#1e293b');
+      faceGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = faceGrad;
       ctx.beginPath();
       ctx.ellipse(cx, cy + 2, 11, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Signature Turquoise / Sky-Blue Earlobe (Biological hallmark of Silkie chickens with glossy sheen)
+      // Signature Turquoise / Sky-Blue Earlobe (Biological hallmark with luminous sheen & crisp rim)
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(cx - 7.1, cy + 4.1, 4.7, 5.7, -0.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#0891b2';
       ctx.beginPath();
-      ctx.ellipse(cx - 7, cy + 4, 3.8, 4.8, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(cx - 7, cy + 4, 3.9, 4.9, -0.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#06b6d4';
+      ctx.fillStyle = '#22d3ee';
       ctx.beginPath();
-      ctx.ellipse(cx - 7.2, cy + 3.6, 3.0, 3.8, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(cx - 7.3, cy + 3.5, 3.0, 3.8, -0.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#a5f3fc';
+      ctx.fillStyle = '#cffafe';
       ctx.beginPath();
-      ctx.arc(cx - 7.8, cy + 2.4, 1.3, 0, Math.PI * 2);
+      ctx.arc(cx - 8, cy + 2.1, 1.4, 0, Math.PI * 2);
       ctx.fill();
 
-      // Friendly, sparkling anime eye
+      // Friendly sparkling merchant eye with warm gold monocle frame!
       const isBlinking = isSpeaking ? (Math.sin(time * 12) > 0.88) : false;
       if (!isBlinking) {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.ellipse(cx + 2, cy - 1, 4.5, 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 2, cy - 1, 4.7, 4.2, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#0f172a';
         ctx.beginPath();
-        ctx.arc(cx + 2.5, cy - 1, 2.8, 0, Math.PI * 2);
+        ctx.arc(cx + 2.6, cy - 1, 2.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(cx + 2.9, cy - 0.5, 1.1, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(cx + 1.8, cy - 2.2, 1.2, 0, Math.PI * 2);
-        ctx.arc(cx + 3.4, cy - 0.2, 0.6, 0, Math.PI * 2);
+        ctx.arc(cx + 1.8, cy - 2.3, 1.35, 0, Math.PI * 2);
+        ctx.arc(cx + 3.5, cy - 0.1, 0.7, 0, Math.PI * 2);
         ctx.fill();
       } else {
         // Happy squint while chirping
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 1.9;
         ctx.beginPath();
-        ctx.arc(cx + 2, cy - 1, 3.2, Math.PI * 0.15, Math.PI * 0.85);
+        ctx.arc(cx + 2, cy - 1, 3.3, Math.PI * 0.15, Math.PI * 0.85);
         ctx.stroke();
       }
 
-      // Animated beak chatter when speaking
+      // Stylish 24K gold merchant monocle + delicate chain
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx + 2.1, cy - 1, 5.4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#eab308';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 2.8, cy + 1.5);
+      ctx.quadraticCurveTo(cx - 4.5, cy + 10, cx - 2, cy + 19);
+      ctx.stroke();
+
+      // Animated beak chatter when speaking (crisp dark outline + glossy highlight)
       const mouthFlap = isSpeaking ? Math.abs(Math.sin(time * 18)) * 2.5 : 0;
-      ctx.fillStyle = '#0f172a';
-      // Upper beak
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.moveTo(cx + 7.5, cy - 0.6);
+      ctx.lineTo(cx + 18.2, cy + 3.5 - mouthFlap * 0.3);
+      ctx.lineTo(cx + 7.5, cy + 7.6 + mouthFlap);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#1e293b';
       ctx.beginPath();
       ctx.moveTo(cx + 8, cy);
       ctx.lineTo(cx + 17, cy + 3.5 - mouthFlap * 0.3);
       ctx.lineTo(cx + 8, cy + 4);
       ctx.closePath();
       ctx.fill();
-      // Lower beak
       ctx.beginPath();
       ctx.moveTo(cx + 8, cy + 4 + mouthFlap * 0.5);
       ctx.lineTo(cx + 15, cy + 4.5 + mouthFlap * 0.8);
@@ -1116,69 +1201,102 @@ const SilkiePortraitCanvas: React.FC<{ size?: number; isSpeaking?: boolean }> = 
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(cx + 8, cy + 2.5, 5, 1);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(cx + 8.5, cy + 1.6, 5.2, 1.1);
 
-      // Walnut / Mulberry Comb under crest
+      // Walnut / Mulberry Comb under crest with glossy ruby sheen
       ctx.fillStyle = '#4a044e';
       ctx.beginPath();
-      ctx.ellipse(cx, cy - 7, 5, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy - 7, 5.4, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#a21caf';
+      ctx.beginPath();
+      ctx.ellipse(cx - 1.2, cy - 7.8, 2.2, 1.2, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Glorious Fluffy Silkie Pom-Pom Crest (Crown of clouds with animated speech bounce!)
+      // Glorious Fluffy Silkie Pom-Pom Crest (Crown of clouds with dark outline & speech bounce!)
       const bob = isSpeaking ? Math.sin(time * 14) * 1.2 : 0;
       const crestPuffs = [
         [0, -14 + bob, 9], [-8, -12 + bob, 8], [8, -12 + bob, 8],
         [-5, -18 + bob, 7], [5, -18 + bob, 7], [0, -21 + bob, 6],
         [-12, -7 + bob, 6], [12, -7 + bob, 6]
       ];
+      // Outer crisp ink silhouette
+      crestPuffs.forEach(([px, py, pr]) => {
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(cx + px, cy + py, pr + 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      // Soft cool underside shading
       crestPuffs.forEach(([px, py, pr]) => {
         ctx.fillStyle = '#e2e8f0';
         ctx.beginPath();
-        ctx.arc(cx + px, cy + py, pr + 1, 0, Math.PI * 2);
+        ctx.arc(cx + px, cy + py, pr + 0.8, 0, Math.PI * 2);
         ctx.fill();
+      });
+      // Pure snow top puffs
+      crestPuffs.forEach(([px, py, pr]) => {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(cx + px, cy + py, pr, 0, Math.PI * 2);
+        ctx.arc(cx + px - 0.6, cy + py - 0.8, pr - 0.4, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      // Merchant crimson bowtie with gleaming gold coin pin
-      ctx.fillStyle = '#b91c1c';
+      // Merchant crimson bowtie with gleaming gold coin pin & crisp highlight
+      ctx.fillStyle = '#450a0a';
       ctx.beginPath();
-      ctx.moveTo(cx - 8, cy + 25);
+      ctx.moveTo(cx - 9.2, cy + 25.8);
       ctx.lineTo(cx, cy + 22);
-      ctx.lineTo(cx - 8, cy + 19);
+      ctx.lineTo(cx - 9.2, cy + 18.2);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(cx + 8, cy + 25);
+      ctx.moveTo(cx + 9.2, cy + 25.8);
       ctx.lineTo(cx, cy + 22);
-      ctx.lineTo(cx + 8, cy + 19);
+      ctx.lineTo(cx + 9.2, cy + 18.2);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#ef4444';
+
+      ctx.fillStyle = '#dc2626';
       ctx.beginPath();
-      ctx.moveTo(cx - 6, cy + 23.6);
-      ctx.lineTo(cx - 1, cy + 22);
-      ctx.lineTo(cx - 6, cy + 20.4);
+      ctx.moveTo(cx - 7.8, cy + 24.8);
+      ctx.lineTo(cx, cy + 22);
+      ctx.lineTo(cx - 7.8, cy + 19.2);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(cx + 6, cy + 23.6);
-      ctx.lineTo(cx + 1, cy + 22);
-      ctx.lineTo(cx + 6, cy + 20.4);
+      ctx.moveTo(cx + 7.8, cy + 24.8);
+      ctx.lineTo(cx, cy + 22);
+      ctx.lineTo(cx + 7.8, cy + 19.2);
       ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f87171';
+      ctx.fillRect(cx - 6.5, cy + 20.4, 3.2, 1.3);
+      ctx.fillRect(cx + 3.3, cy + 20.4, 3.2, 1.3);
+
+      // Gleaming gold medallion center pin
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 22, 3.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#facc15';
       ctx.beginPath();
       ctx.arc(cx, cy + 22, 2.7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fef9c3';
-      ctx.fillRect(cx - 1, cy + 20.8, 1.3, 1.3);
+      ctx.fillStyle = '#fefce8';
+      ctx.fillRect(cx - 1.1, cy + 20.7, 1.4, 1.4);
 
-      // Glossy inner portrait highlight rim
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      // Subtle floating gold studio sparkles
+      const spA = 0.55 + 0.45 * Math.sin(time * 4.5);
+      const spB = 0.55 + 0.45 * Math.sin(time * 3.7 + 2.1);
+      ctx.fillStyle = `rgba(254, 249, 195, ${spA.toFixed(2)})`;
+      ctx.fillRect(size * 0.16, size * 0.22, 2.5, 2.5);
+      ctx.fillStyle = `rgba(254, 249, 195, ${spB.toFixed(2)})`;
+      ctx.fillRect(size * 0.81, size * 0.18, 2, 2);
+
+      // Crisp golden inner portrait rim
+      ctx.strokeStyle = 'rgba(254, 249, 195, 0.52)';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(2, 2, size - 4, size - 4);
 
@@ -1197,7 +1315,7 @@ const SilkiePortraitCanvas: React.FC<{ size?: number; isSpeaking?: boolean }> = 
     <canvas
       ref={canvasRef}
       style={{ width: size, height: size }}
-      className="rounded-xl border-2 border-yellow-400 shadow-md block bg-amber-950 select-none"
+      className="border-[3px] border-yellow-400 shadow-[0_3px_0_#78350f,inset_0_0_0_1px_#451a03] block bg-amber-950 select-none"
     />
   );
 };
@@ -5599,9 +5717,9 @@ export const GameModals: React.FC<ModalProps> = ({
                     <button
                       type="button"
                       onClick={onOpenOldGame}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-fuchsia-950/90 hover:bg-fuchsia-900 border border-fuchsia-300/80 text-fuchsia-100 font-pixel-arcade text-[8px] font-bold tracking-wide shadow-[0_2px_0_#4a044e] active:translate-y-0.5 transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 font-pixel-arcade text-[8.5px] font-bold tracking-wide cursor-pointer"
                     >
-                      <BookOpen className="w-3 h-3 shrink-0" />
+                      <BookOpen className="w-3.5 h-3.5 shrink-0" />
                       <span>OPEN STORYBOOK (32 PG)</span>
                     </button>
                   </div>

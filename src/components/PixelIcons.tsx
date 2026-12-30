@@ -273,38 +273,66 @@ export const PixelCoop: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', siz
   </svg>
 );
 
-// 18. Pixel Coins (Golden Pellet Coin with a chicken feed pellet in the middle)
+// 18. Pixel Coins (Detailed 16x16 Golden Pellet Coin with embossed chicken feed pellet in center)
 export const PixelCoins: React.FC<PixelIconProps> = ({ className = 'w-4 h-4', size }) => (
-  <svg viewBox="0 0 12 12" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
-    {/* Dark rim */}
-    <rect x="3" y="1" width="6" height="1" fill="#3b1302" />
-    <rect x="1" y="2" width="2" height="1" fill="#3b1302" />
-    <rect x="9" y="2" width="2" height="1" fill="#3b1302" />
-    <rect x="0" y="3" width="1" height="6" fill="#3b1302" />
-    <rect x="11" y="3" width="1" height="6" fill="#3b1302" />
-    <rect x="1" y="9" width="2" height="1" fill="#3b1302" />
-    <rect x="9" y="9" width="2" height="1" fill="#3b1302" />
-    <rect x="3" y="10" width="6" height="1" fill="#3b1302" />
+  <svg viewBox="0 0 16 16" className={className} style={{ width: size, height: size, shapeRendering: 'crispEdges' }}>
+    {/* Crisp ink outline */}
+    <rect x="5" y="0" width="6" height="1" fill="#2a0f02" />
+    <rect x="3" y="1" width="2" height="1" fill="#2a0f02" />
+    <rect x="11" y="1" width="2" height="1" fill="#2a0f02" />
+    <rect x="2" y="2" width="1" height="1" fill="#2a0f02" />
+    <rect x="13" y="2" width="1" height="1" fill="#2a0f02" />
+    <rect x="1" y="3" width="1" height="2" fill="#2a0f02" />
+    <rect x="14" y="3" width="1" height="2" fill="#2a0f02" />
+    <rect x="0" y="5" width="1" height="6" fill="#2a0f02" />
+    <rect x="15" y="5" width="1" height="6" fill="#2a0f02" />
+    <rect x="1" y="11" width="1" height="2" fill="#2a0f02" />
+    <rect x="14" y="11" width="1" height="2" fill="#2a0f02" />
+    <rect x="2" y="13" width="1" height="1" fill="#2a0f02" />
+    <rect x="13" y="13" width="1" height="1" fill="#2a0f02" />
+    <rect x="3" y="14" width="2" height="1" fill="#2a0f02" />
+    <rect x="11" y="14" width="2" height="1" fill="#2a0f02" />
+    <rect x="5" y="15" width="6" height="1" fill="#2a0f02" />
 
-    {/* Gold coin body */}
-    <rect x="3" y="2" width="6" height="1" fill="#facc15" />
-    <rect x="1" y="3" width="10" height="6" fill="#facc15" />
-    <rect x="3" y="9" width="6" height="1" fill="#d97706" />
+    {/* Outer warm gold bevel */}
+    <rect x="5" y="1" width="6" height="14" fill="#eab308" />
+    <rect x="3" y="2" width="10" height="12" fill="#eab308" />
+    <rect x="2" y="3" width="12" height="10" fill="#eab308" />
+    <rect x="1" y="5" width="14" height="6" fill="#eab308" />
 
-    {/* Top shiny highlight */}
+    {/* Inner bright gold face & amber shade rim */}
+    <rect x="5" y="2" width="6" height="12" fill="#facc15" />
+    <rect x="3" y="3" width="10" height="10" fill="#facc15" />
+    <rect x="2" y="5" width="12" height="6" fill="#facc15" />
+    <rect x="5" y="13" width="6" height="1" fill="#b45309" />
+    <rect x="11" y="12" width="2" height="1" fill="#b45309" />
+    <rect x="13" y="6" width="1" height="5" fill="#b45309" />
+
+    {/* Top-left bright specular shine */}
+    <rect x="5" y="1" width="4" height="1" fill="#fef08a" />
     <rect x="3" y="2" width="3" height="1" fill="#fef08a" />
-    <rect x="1" y="3" width="2" height="2" fill="#fef08a" />
-    <rect x="2" y="3" width="1" height="1" fill="#ffffff" />
+    <rect x="2" y="3" width="2" height="2" fill="#fef08a" />
+    <rect x="3" y="3" width="1" height="1" fill="#ffffff" />
 
-    {/* Bottom shade rim */}
-    <rect x="9" y="5" width="2" height="3" fill="#b45309" />
-    <rect x="3" y="8" width="6" height="1" fill="#b45309" />
+    {/* Embossed recessed ring */}
+    <rect x="5" y="3" width="6" height="1" fill="#ca8a04" />
+    <rect x="4" y="4" width="1" height="8" fill="#ca8a04" />
+    <rect x="11" y="4" width="1" height="8" fill="#fde047" />
+    <rect x="5" y="12" width="6" height="1" fill="#fde047" />
 
-    {/* CHICKEN FEED PELLET IN THE MIDDLE */}
-    <rect x="4" y="4" width="4" height="4" fill="#451a03" />
-    <rect x="4" y="4" width="3" height="3" fill="#78350f" />
-    <rect x="5" y="5" width="2" height="2" fill="#b45309" />
-    <rect x="5" y="5" width="1" height="1" fill="#fde68a" />
+    {/* Unmistakable diagonal toasted chicken feed pellet in the center */}
+    <rect x="7" y="4" width="3" height="1" fill="#451a03" />
+    <rect x="6" y="5" width="5" height="2" fill="#451a03" />
+    <rect x="5" y="7" width="6" height="2" fill="#451a03" />
+    <rect x="5" y="9" width="5" height="2" fill="#451a03" />
+    <rect x="6" y="11" width="3" height="1" fill="#451a03" />
+    <rect x="7" y="5" width="3" height="1" fill="#92400e" />
+    <rect x="6" y="6" width="4" height="3" fill="#92400e" />
+    <rect x="6" y="9" width="3" height="2" fill="#78350f" />
+    <rect x="7" y="5" width="2" height="1" fill="#d97706" />
+    <rect x="6" y="6" width="2" height="2" fill="#d97706" />
+    <rect x="7" y="6" width="1" height="1" fill="#fde68a" />
+    <rect x="8" y="8" width="1" height="1" fill="#b45309" />
   </svg>
 );
 export const PixelPelletCoin = PixelCoins;

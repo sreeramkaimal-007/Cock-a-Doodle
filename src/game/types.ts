@@ -647,6 +647,9 @@ export interface BloodSplat {
   vy?: number;
   targetY?: number | null;
   dripLength?: number;
+  attachedPlatformId?: string;
+  platformOffsetX?: number;
+  platformOffsetY?: number;
 }
 
 export interface Particle {

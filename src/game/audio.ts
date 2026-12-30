@@ -336,11 +336,12 @@ class AudioManager {
     if (!this.ctx || !this.sfxGain) return;
 
     const now = this.ctx.currentTime;
-    // Dual-harmonic shimmering bell chime (B5 -> E6 + octave sparkle)
+    // Sparkling golden pellet-coin chime (rich B5 -> E6 bell + crisp metallic shimmer)
     const tones = [
-      { freq: 987.77, delay: 0, dur: 0.14, vol: 0.24, type: 'triangle' as OscillatorType },
-      { freq: 1318.51, delay: 0.065, dur: 0.24, vol: 0.26, type: 'sine' as OscillatorType },
-      { freq: 2637.02, delay: 0.07, dur: 0.16, vol: 0.09, type: 'sine' as OscillatorType },
+      { freq: 987.77, delay: 0, dur: 0.14, vol: 0.22, type: 'triangle' as OscillatorType },
+      { freq: 1318.51, delay: 0.055, dur: 0.26, vol: 0.25, type: 'sine' as OscillatorType },
+      { freq: 1975.53, delay: 0.06, dur: 0.18, vol: 0.11, type: 'triangle' as OscillatorType },
+      { freq: 2637.02, delay: 0.075, dur: 0.22, vol: 0.09, type: 'sine' as OscillatorType },
     ];
     tones.forEach(t => {
       if (!this.ctx || !this.sfxGain) return;
@@ -349,7 +350,7 @@ class AudioManager {
       osc.type = t.type;
       osc.frequency.setValueAtTime(t.freq, now + t.delay);
       gain.gain.setValueAtTime(t.vol, now + t.delay);
-      gain.gain.exponentialRampToValueAtTime(0.004, now + t.delay + t.dur);
+      gain.gain.exponentialRampToValueAtTime(0.003, now + t.delay + t.dur);
       osc.connect(gain);
       gain.connect(this.sfxGain);
       osc.start(now + t.delay);
@@ -1113,6 +1114,85 @@ class AudioManager {
     osc2.start(now);
     osc1.stop(now + 0.31);
     osc2.stop(now + 0.31);
+  }
+
+  private lastBloodSfxTime = 0;
+
+  /**
+   * Wet liquid splatter & droplet squelch SFX for blood impacts (enemies, falcons, alien goo).
+   * Throttled lightly so overlapping rain droplets never clip or overwhelm the mix.
+   */
+  public playBloodSplat(scale = 1.0, kind: 'red' | 'zlorp' | 'lizard' = 'red') {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastBloodSfxTime < 65) return;
+    this.lastBloodSfxTime = nowMs;
+
+    const now = this.ctx.currentTime;
+    const vol = Math.min(0.42, 0.22 + scale * 0.14);
+    const isAlien = kind === 'zlorp' || kind === 'lizard';
+    const splashFreq = isAlien ? 1480 + Math.random() * 420 : 880 + Math.random() * 340;
+
+    // 1. Wet splash noise burst
+    this.playNoiseBurst(0.075, splashFreq, 'bandpass', vol * 0.72, this.sfxGain, 0);
+    // 2. Trailing tiny droplet fizz
+    this.playNoiseBurst(0.05, splashFreq * 1.9, 'highpass', vol * 0.32, this.sfxGain, 0.032);
+
+    // 3. Soft fleshy squelch drop tone
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = isAlien ? 'sawtooth' : 'sine';
+    const startF = isAlien ? 320 + Math.random() * 90 : 210 + Math.random() * 65;
+    osc.frequency.setValueAtTime(startF, now);
+    osc.frequency.exponentialRampToValueAtTime(isAlien ? 95 : 58, now + 0.095);
+    gain.gain.setValueAtTime(vol * (isAlien ? 0.26 : 0.45), now);
+    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.105);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.115);
+
+    // 4. Tiny secondary liquid plop bubble
+    const plop = this.ctx.createOscillator();
+    const plopGain = this.ctx.createGain();
+    plop.type = 'sine';
+    const pFreq = isAlien ? 520 + Math.random() * 140 : 390 + Math.random() * 120;
+    plop.frequency.setValueAtTime(pFreq, now + 0.045);
+    plop.frequency.exponentialRampToValueAtTime(pFreq * 1.55, now + 0.082);
+    plopGain.gain.setValueAtTime(vol * 0.22, now + 0.045);
+    plopGain.gain.exponentialRampToValueAtTime(0.004, now + 0.09);
+    plop.connect(plopGain);
+    plopGain.connect(this.sfxGain);
+    plop.start(now + 0.045);
+    plop.stop(now + 0.1);
+  }
+
+  /**
+   * Subtle wet blood droplet plink when small airborne falcon blood rain drops land on surfaces.
+   */
+  public playBloodDrip(scale = 0.5) {
+    if (!this.soundEnabled) return;
+    this.initContext();
+    if (!this.ctx || !this.sfxGain) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastBloodSfxTime < 90) return;
+    this.lastBloodSfxTime = nowMs;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    const baseFreq = 460 + Math.random() * 220;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.048);
+    gain.gain.setValueAtTime(Math.min(0.14, 0.06 + scale * 0.08), now);
+    gain.gain.exponentialRampToValueAtTime(0.003, now + 0.058);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.065);
   }
 
   public playChickenCluck() {
@@ -2252,31 +2332,33 @@ class AudioManager {
   private getFilterCutoffForTheme(theme: string): number {
     switch (theme) {
       case 'ambient_plains':
-        return 2150;
+        return 2350;
       case 'ambient_trail':
-        return 2400;
+        return 2550;
       case 'ambient_jungle':
-        return 1900;
+        return 2050;
       case 'ambient_arctic':
-        return 3050;
+        return 3200;
       case 'ambient_volcanic':
-        return 1380;
+        return 1620;
       case 'ambient_sanctuary':
-        return 2750;
+        return 3350;
       case 'ambient_desert':
-        return 2250;
+        return 2400;
       case 'ambient_coast':
-        return 2850;
+        return 3000;
+      case 'ambient_swamp':
+        return 1780;
       case 'ambient_wasteland':
-        return 2650;
+        return 3150;
       case 'boss':
-        return 4200;
+        return 4250;
       case 'reptilian_boss':
-        return 4500;
+        return 4600;
       case 'menu_epic':
-        return 3650;
+        return 3800;
       case 'victory':
-        return 3900;
+        return 4050;
       default:
         return 3400;
     }

@@ -152,43 +152,72 @@ const PixelHeart: React.FC<{ fillState: 'full' | 'half' | 'empty'; poisoned?: bo
   );
 };
 
-// Retro 8-bit Pixelated Coin Component
+// Retro 16-bit Pixelated Pellet Coin Component (unmistakable chicken feed pellet embossed in center)
 const PixelCoin: React.FC<{ className?: string }> = ({ className = 'w-5 h-5 sm:w-6 sm:h-6' }) => (
   <svg
-    viewBox="0 0 10 10"
+    viewBox="0 0 16 16"
     className={className}
     style={{ shapeRendering: 'crispEdges' }}
   >
-    <rect x="3" y="0" width="4" height="1" fill="#3b1302" />
-    <rect x="1" y="1" width="2" height="1" fill="#3b1302" />
-    <rect x="7" y="1" width="2" height="1" fill="#3b1302" />
-    <rect x="0" y="2" width="1" height="1" fill="#3b1302" />
-    <rect x="9" y="2" width="1" height="1" fill="#3b1302" />
-    <rect x="0" y="3" width="1" height="4" fill="#3b1302" />
-    <rect x="9" y="3" width="1" height="4" fill="#3b1302" />
-    <rect x="0" y="7" width="1" height="1" fill="#3b1302" />
-    <rect x="9" y="7" width="1" height="1" fill="#3b1302" />
-    <rect x="1" y="8" width="2" height="1" fill="#3b1302" />
-    <rect x="7" y="8" width="2" height="1" fill="#3b1302" />
-    <rect x="3" y="9" width="4" height="1" fill="#3b1302" />
+    {/* Crisp dark ink outline */}
+    <rect x="5" y="0" width="6" height="1" fill="#2a0f02" />
+    <rect x="3" y="1" width="2" height="1" fill="#2a0f02" />
+    <rect x="11" y="1" width="2" height="1" fill="#2a0f02" />
+    <rect x="2" y="2" width="1" height="1" fill="#2a0f02" />
+    <rect x="13" y="2" width="1" height="1" fill="#2a0f02" />
+    <rect x="1" y="3" width="1" height="2" fill="#2a0f02" />
+    <rect x="14" y="3" width="1" height="2" fill="#2a0f02" />
+    <rect x="0" y="5" width="1" height="6" fill="#2a0f02" />
+    <rect x="15" y="5" width="1" height="6" fill="#2a0f02" />
+    <rect x="1" y="11" width="1" height="2" fill="#2a0f02" />
+    <rect x="14" y="11" width="1" height="2" fill="#2a0f02" />
+    <rect x="2" y="13" width="1" height="1" fill="#2a0f02" />
+    <rect x="13" y="13" width="1" height="1" fill="#2a0f02" />
+    <rect x="3" y="14" width="2" height="1" fill="#2a0f02" />
+    <rect x="11" y="14" width="2" height="1" fill="#2a0f02" />
+    <rect x="5" y="15" width="6" height="1" fill="#2a0f02" />
 
-    <rect x="3" y="1" width="4" height="1" fill="#facc15" />
-    <rect x="1" y="2" width="8" height="6" fill="#facc15" />
-    <rect x="3" y="8" width="4" height="1" fill="#d97706" />
+    {/* Outer warm gold bevel */}
+    <rect x="5" y="1" width="6" height="14" fill="#eab308" />
+    <rect x="3" y="2" width="10" height="12" fill="#eab308" />
+    <rect x="2" y="3" width="12" height="10" fill="#eab308" />
+    <rect x="1" y="5" width="14" height="6" fill="#eab308" />
 
-    <rect x="3" y="1" width="3" height="1" fill="#fef08a" />
-    <rect x="1" y="2" width="2" height="1" fill="#fef08a" />
-    <rect x="1" y="3" width="1" height="2" fill="#fef08a" />
-    <rect x="2" y="2" width="1" height="1" fill="#ffffff" />
+    {/* Inner coin face bright gold & shadow rim */}
+    <rect x="5" y="2" width="6" height="12" fill="#facc15" />
+    <rect x="3" y="3" width="10" height="10" fill="#facc15" />
+    <rect x="2" y="5" width="12" height="6" fill="#facc15" />
+    <rect x="5" y="13" width="6" height="1" fill="#b45309" />
+    <rect x="11" y="12" width="2" height="1" fill="#b45309" />
+    <rect x="13" y="6" width="1" height="5" fill="#b45309" />
 
-    <rect x="8" y="4" width="1" height="3" fill="#b45309" />
-    <rect x="7" y="7" width="2" height="1" fill="#b45309" />
-    <rect x="3" y="8" width="4" height="1" fill="#b45309" />
+    {/* Top-left bright specular shine */}
+    <rect x="5" y="1" width="4" height="1" fill="#fef08a" />
+    <rect x="3" y="2" width="3" height="1" fill="#fef08a" />
+    <rect x="2" y="3" width="2" height="2" fill="#fef08a" />
+    <rect x="3" y="3" width="1" height="1" fill="#ffffff" />
 
-    <rect x="3" y="3" width="4" height="4" fill="#451a03" />
-    <rect x="3.5" y="3.5" width="3" height="3" fill="#78350f" />
-    <rect x="4" y="4" width="2" height="2" fill="#b45309" />
-    <rect x="4" y="4" width="1" height="1" fill="#fde68a" />
+    {/* Embossed recessed ring around pellet */}
+    <rect x="5" y="3" width="6" height="1" fill="#ca8a04" />
+    <rect x="4" y="4" width="1" height="8" fill="#ca8a04" />
+    <rect x="11" y="4" width="1" height="8" fill="#fde047" />
+    <rect x="5" y="12" width="6" height="1" fill="#fde047" />
+
+    {/* Distinct diagonal cylindrical chicken feed pellet in center */}
+    <rect x="7" y="4" width="3" height="1" fill="#451a03" />
+    <rect x="6" y="5" width="5" height="2" fill="#451a03" />
+    <rect x="5" y="7" width="6" height="2" fill="#451a03" />
+    <rect x="5" y="9" width="5" height="2" fill="#451a03" />
+    <rect x="6" y="11" width="3" height="1" fill="#451a03" />
+    {/* Pellet toasted body */}
+    <rect x="7" y="5" width="3" height="1" fill="#92400e" />
+    <rect x="6" y="6" width="4" height="3" fill="#92400e" />
+    <rect x="6" y="9" width="3" height="2" fill="#78350f" />
+    {/* Grain highlights & pellet rib */}
+    <rect x="7" y="5" width="2" height="1" fill="#d97706" />
+    <rect x="6" y="6" width="2" height="2" fill="#d97706" />
+    <rect x="7" y="6" width="1" height="1" fill="#fde68a" />
+    <rect x="8" y="8" width="1" height="1" fill="#b45309" />
   </svg>
 );
 
